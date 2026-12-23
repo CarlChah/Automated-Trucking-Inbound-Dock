@@ -1240,6 +1240,7 @@ export class DockSim {
         DAY,
       detention = (all.over / 60) * c.detRate,
       cost = labor + equipment + facility + detention,
+      loads = here.filter(u => (u.dropped ?? u).tl.loaded != null).length,
       pallets = emptied.reduce((a, u) => a + u.pallets, 0);
     return {
       onTime: here.length ? (100 * here.filter(u => Math.abs(u.tl.arrive - u.appt) <= 30).length) / here.length : null,
@@ -1281,7 +1282,7 @@ export class DockSim {
       link: { ...this.link, offline: this.offline() },
       // trailers loaded, and % of trucks that left with a load
       out: {
-        loads: here.filter(u => (u.dropped ?? u).tl.loaded != null).length,
+        loads,
         pct: all.left ? (100 * here.filter(u => u.tl.out != null && u.full).length) / all.left : null,
       },
       reefers: { n: cold.length, late: cold.filter(u => waited(u) > c.reeferMax).length },
@@ -1310,7 +1311,7 @@ export class DockSim {
       facility,
       detention,
       cost,
-      costPerPallet: pallets ? cost / pallets : null,
+      costPerPallet: pallets ? cost / (pallets + loads * c.outPallets) : null,
       finished: this.done,
     };
   }

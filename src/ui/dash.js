@@ -158,7 +158,7 @@ export const CARDS = {
     value: k => k.costPerPallet,
     show: v => (v == null ? '–' : `$${v.toFixed(2)}`),
     low: true,
-    note: () => 'everything included',
+    note: k => (k.out.loads ? 'pallets in and out' : 'everything included'),
   },
   cost: {
     name: 'Cost so far today',

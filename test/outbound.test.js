@@ -73,3 +73,9 @@ test('the answer names a limit and what to add', async () => {
   assert.equal(milesFull(100), 100);
   assert.equal(milesFull(null), 50);
 });
+
+test('the cost per pallet counts what goes out as well as what comes in', () => {
+  const cfg = { ...DEFAULTS, ...SETUPS.dark.set, outbound: 40 };
+  const k = run(cfg).kpis();
+  assert.ok(Math.abs(k.costPerPallet - k.cost / (k.pallets + k.out.loads * cfg.outPallets)) < 1e-9);
+});
