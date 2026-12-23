@@ -38,7 +38,7 @@ The same 40 trucks a day through four sites, averaged over ten simulated days wi
 - **See the traffic.** Colour on the ground shows where vehicles drove, where they stopped for people and where they waited for a clear path.
 - **Compare two sites live.** Drag a line across the picture to see your site and another one side by side, with the same trucks on the same clock.
 - **Follow one load.** A short tour plays one truck's day in about ten steps, from the highway to the van that delivers its parcels.
-- **Test it.** Break a door, stop a robot, start a snowstorm, cut the fleet link, or send a fake truck to the gate.
+- **Test it.** Break a door, stop a robot, start a snowstorm, cut the fleet link, or send a fake truck to the gate. Snow settles while the storm lasts, and driverless trucks wait it out.
 - **Get the answer.** One page answers all seven questions for your site. Each has a clear result, the numbers behind it, and the changes to make in order. One click puts them on your site.
 - **Share a report.** One file with a picture of your site, the answers and the numbers. It opens in any browser and prints on three pages.
 - **Pick your numbers.** The dashboard shows six at a time, with ready-made sets for the whole site, doors, last mile, yard and money.
@@ -57,6 +57,8 @@ New here? **Show me around** explains the page in seven stops.
 | **An answer**, with what to change first | **The dashboard**, six numbers you choose |
 | ![Seven questions about one site, each with its answer](docs/all-answers.jpg) | ![The first page of a report, with a picture of the site](docs/report.jpg) |
 | **All answers** for your site on one page | **A report** you can send to others |
+| ![Driverless trucks lined up in a snowy yard at night, after waiting out a storm](docs/snow.jpg) | ![Two trailers at the doors, one with a robot unloading it, above a chart of every door](docs/doors.jpg) |
+| **After a snowstorm**, when all the trucks that waited arrive at once | **The doors**, and when each one was in use |
 
 ## Connecting trucks
 
