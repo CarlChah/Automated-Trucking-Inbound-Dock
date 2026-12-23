@@ -7,7 +7,7 @@ import { h, icon, put, s } from './dom.js';
 const hour = v => `${String(v % 24).padStart(2, '0')}:00`, pct = v => `${v}%`, dollars = v => `$${v}`, mins = v => `${v} min`, each = v => `${v}/h`;
 // label, how to print the value, and which part of the dock to look at when it changes
 const CONTROLS = {
-  volume: ['Trucks a day', null, 'gate'], share: ['Driverless trucks', pct, 'gate'], dropShare: ['Driver trucks that drop', pct, 'yard'], reefer: ['Refrigerated', pct, 'doors'], floor: ['Floor-loaded', pct, 'doors'],
+  volume: ['Trucks a day', null, 'gate'], share: ['Driverless trucks', pct, 'gate'], dropShare: ['Driver trucks that drop', pct, 'yard'], reefer: ['Refrigerated', pct, 'doors'], floor: ['Floor-loaded', pct, 'doors'], outbound: ['Trailers loaded again', pct, 'doors'], outPallets: ['Pallets on each load out', null, 'doors'],
   threat: ['Arrivals with a problem', pct, 'gate'], reviewMin: ['Remote review', mins, 'gate'], assist: ['Moves that need remote help', pct, 'yard'], assistMin: ['Length of remote help', mins, 'yard'],
   avPace: ['Speed next to a driver', pct, 'yard'], avGap: ['Extra room it keeps', v => `${v} ft`, 'yard'], footfall: ['People crossing, per hour', null, 'yard'], avStop: ['Stop for a person', v => `${v} s`, 'yard'],
   routeMiles: ['One way', v => `${v} miles`], routeSpeed: ['Average speed, with stops', v => `${v} mph`], uptime: ['Part of the day it can work', pct],
@@ -19,7 +19,7 @@ const CONTROLS = {
   driverSpread: ['Driver arrivals, ±', mins], avSpread: ['Driverless arrivals, ±', mins], gateManual: ['Staffed gate', mins, 'gate'], gateAuto: ['Automated gate', mins, 'gate'], launchMin: ['Launch inspection', mins, 'gate'], reeferMax: ['Cold trailer may wait', mins], free: ['Free time', mins], detRate: ['Detention, per hour', dollars], wage: ['Wage, per hour', dollars], benefits: ['Benefits on top', pct],
   robotDay: ['Robot, per day', dollars], cartDay: ['Cart, per day', dollars], yardDay: ['Self-driving yard tractor, per day', dollars], gateDay: ['Automated gate, per day', dollars], doorDay: ['Door, per day', dollars], stallDay: ['Stall, per day', dollars],
 };
-const SPEEDS = ['rate', 'caseRate', 'robotRate', 'caseRobotRate', 'liftRate', 'cartRate', 'sortRate', 'sortRobotRate', 'gateManual', 'gateAuto', 'launchMin'], LIMITS = ['free', 'reeferMax', 'driverSpread'];
+const SPEEDS = ['rate', 'caseRate', 'robotRate', 'caseRobotRate', 'liftRate', 'cartRate', 'sortRate', 'sortRobotRate', 'gateManual', 'gateAuto', 'launchMin', 'outPallets'], LIMITS = ['free', 'reeferMax', 'driverSpread'];
 const COSTS = ['wage', 'benefits', 'detRate', 'robotDay', 'cartDay', 'yardDay', 'gateDay', 'doorDay', 'stallDay', 'sortDay', 'bayDay'];
 export const LIVERY = ['#17a673', '#2f7df6', '#e4572e', '#8b5cf6', '#f2b705', '#eef0f2'];
 
@@ -43,8 +43,8 @@ export class Setup {
 
   /* ---------- the steps ---------- */
   ask() {
-    const art = { ready: ['driverless', 'gate'], jam: ['yard', 'person'], grow: ['truck', 'truck'], route: ['route', 'truck'], bad: ['snow', 'alert'], best: ['target', 'robot'] };
-    return h('div.starts.six', Object.entries(QUESTIONS).map(([k, q]) => h(`button.start.q-${k}`, { type: 'button', 'aria-pressed': String(this.goal.value === k), onclick: () => { this.goal.set(this.goal.value === k ? null : k); this.draw(); } }, h('span.art', art[k].map(n => icon(n, 26))), h('b', q.name), h('small', q.text))));
+    const art = { ready: ['driverless', 'gate'], jam: ['yard', 'person'], grow: ['truck', 'truck'], route: ['route', 'truck'], bad: ['snow', 'alert'], best: ['target', 'robot'], send: ['truck', 'upload'] };
+    return h('div.starts.seven', Object.entries(QUESTIONS).map(([k, q]) => h(`button.start.q-${k}`, { type: 'button', 'aria-pressed': String(this.goal.value === k), onclick: () => { this.goal.set(this.goal.value === k ? null : k); this.draw(); } }, h('span.art', art[k].map(n => icon(n, 26))), h('b', q.name), h('small', q.text))));
   }
   start() {
     const c = this.cfg(), same = set => Object.entries(set).every(([k, v]) => c[k] === v), art = { today: ['person', 'truck'], lane: ['driverless', 'route'], hub: ['driverless', 'robot', 'person'], dark: ['driverless', 'robot', 'van'] };
@@ -82,7 +82,7 @@ export class Setup {
     const plan = k => s('svg.plan', { viewBox: '0 0 60 40' }, s('rect', { x: 10, y: 9, width: 40, height: 20, rx: 1.5 }), LAYOUTS[k].walls(3, 3).flatMap(([wall, type, n], gi, all) => Array.from({ length: n }, (_, i) => { const per = all.filter(g => g[0] === wall).length, at = per > 1 ? 14 + gi * 20 + i * 5 : wall === 'E' ? 11 + i * 6 : 30 - (n - 1) * 3 + i * 6; return s('rect', { class: type, ...(wall === 'E' ? { x: 50, y: at, width: 7, height: 4 } : { x: at - 2, y: 29, width: 4, height: 7 }) }); })));
     return [
       this.group('Door layout', this.tiles('layout', Object.entries(LAYOUTS).map(([k, l]) => [k, l.name, null, plan(k)]), 'overview', '.two')),
-      this.group('Doors and floor', this.dial('doors'), this.dial('autoDoors'), this.dial('staging')),
+      this.group('Doors and floor', this.dial('doors'), this.dial('autoDoors'), this.dial('staging'), this.dial('outbound')),
       this.group('Yard', this.dial('stalls'), this.dial('yardTractors'), this.dial('pads'), this.toggle('autoYard', 'Self-driving yard tractors', 'Work all 24 hours', 'yard')),
       this.group('Gate and bookings', this.toggle('autoGate', 'Automated gate', 'Cameras and signed messages, no booth', 'gate'), this.toggle('level', 'Spread bookings evenly', 'The same number every hour')),
     ];

@@ -26,8 +26,8 @@ export function doorPlan(box, doors, now, end, onPick) {
     const y = i * row + (row - bar) / 2; g.push(s('text.axis', { x: 0, y: y + bar / 2 + 3.5 }, d.id));
     for (const v of d.visits) {
       const e = v.t1 ?? now; if (e < 0 || v.t0 > end) continue; const color = v.u.driverless ? 'var(--av)' : 'var(--driver)', part = (a, b, cls, style) => (b > a && s(`rect.${cls}`, { x: x(a), y, width: Math.max(1, x(b) - x(a) - 0.8), height: bar, rx: 2.5, style }));
-      const s0 = v.start ?? e, e0 = v.end ?? (v.start == null ? e : now), group = s('g.pick', { onclick: () => onPick(v.u) }, part(v.t0, s0, 'idle'), v.start != null && part(v.start, e0, 'work', { fill: color }), part(e0, e, 'idle'));
-      hover(group, () => [`${v.u.id} at ${d.id}`, `${clock(Math.max(0, v.t0))} to ${v.t1 == null ? 'now' : clock(v.t1)}`, v.start == null ? 'Waiting to be unloaded' : `Unloading ${Math.round(e0 - v.start)} min, waiting ${Math.round(s0 - v.t0 + e - e0)} min`]); g.push(group);
+      const out = v.load ? Math.min(v.load[1], now) - v.load[0] : 0, s0 = v.start ?? e, e0 = v.end ?? (v.start == null ? e : now), group = s('g.pick', { onclick: () => onPick(v.u) }, part(v.t0, s0, 'idle'), v.start != null && part(v.start, e0, 'work', { fill: color }), part(e0, e, 'idle'), v.load && part(v.load[0], Math.min(v.load[1], now), 'work', { fill: 'var(--yard)' }));
+      hover(group, () => [`${v.u.id} at ${d.id}`, `${clock(Math.max(0, v.t0))} to ${v.t1 == null ? 'now' : clock(v.t1)}`, v.start == null ? 'Waiting to be unloaded' : `Unloading ${Math.round(e0 - v.start)} min, waiting ${Math.round(s0 - v.t0 + e - e0 - out)} min`, v.load && `Loading ${Math.round(out)} min for the way out`].filter(Boolean)); g.push(group);
     }
     if (d.down > now) g.push(s('rect.out', { x: x(now), y, width: Math.max(2, x(d.down) - x(now)), height: bar, rx: 2.5 }));
   });

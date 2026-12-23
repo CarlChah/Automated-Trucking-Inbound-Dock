@@ -1,6 +1,6 @@
 // Answers: each tab takes one question, runs the days it needs and says what it found, with the numbers behind it.
 import { CLOSE, LEVERS, TARGETS, changes } from '../advisor.js';
-import { QUESTIONS, STYLES, askBad, askBest, askGrowth, askJam, askReady, askRoute, routeTimes } from '../answers.js';
+import { QUESTIONS, STYLES, askBad, askBest, askGrowth, askJam, askReady, askRoute, askSend, milesFull, routeTimes } from '../answers.js';
 import { report } from './report.js';
 import { average, compareSetups } from '../score.js';
 import { SETUPS } from '../config.js';
@@ -8,7 +8,7 @@ import { hover, lines, strip } from './charts.js';
 import { button, count, h, icon, minutes, put, money, percent, saveFile } from './dom.js';
 
 const ROWS = [
-  ['Truck time on site', k => k.all.turn, minutes, 'low'], ['Trucks held past free time', k => k.all.heldPct, percent, 'low'], ['Arrival to empty trailer', k => k.toEmpty, minutes, 'low'], ['From truck to van', k => k.vans.handoff, minutes, 'low'], ['Vans leaving on time', k => k.vans.onTime, percent, 'high'], ['Doors in use', k => k.doorUse, percent], ['Staff hours', k => k.laborHours, count, 'low'],
+  ['Truck time on site', k => k.all.turn, minutes, 'low'], ['Trucks held past free time', k => k.all.heldPct, percent, 'low'], ['Arrival to empty trailer', k => k.toEmpty, minutes, 'low'], ['From truck to van', k => k.vans.handoff, minutes, 'low'], ['Vans leaving on time', k => k.vans.onTime, percent, 'high'], ['Trucks leaving with a load', k => k.out.pct || null, v => (v == null ? '–' : percent(v)), 'high'], ['Doors in use', k => k.doorUse, percent], ['Staff hours', k => k.laborHours, count, 'low'],
   ['Cost a day', k => k.cost, money, 'low'], ['Cost per pallet', k => k.costPerPallet, v => (v == null ? '–' : `$${v.toFixed(2)}`), 'low'],
 ];
 const rest = () => new Promise(r => setTimeout(r));
@@ -27,7 +27,7 @@ export class Improve {
   async solve(key, o) {
     const { routeMiles, routeSpeed, uptime, ...site } = this.app.config(), id = JSON.stringify([site, this.targets, [...this.allowed], this.app.source()]); if (this.id !== id) { this.id = id; this.known = {}; }
     const { known, app } = this, cfg = app.config(), { from, values } = app.volumes(), more = { targets: { ...this.targets }, ...o }; if (key === 'route') { const times = known.route ??= await routeTimes(app.days(4), cfg, more); if (!times) { known.route = undefined; return null; } return { ...askRoute(times, app.config(), from), times }; }
-    if (known[key]) return known[key]; const r = await { ready: () => askReady(app.days(3), cfg, more), jam: () => askJam((v, n) => app.days(n, v), cfg, { values: values.filter((_, i) => i % 2 === 0), from, ...more }), grow: () => askGrowth(v => app.days(3, v), cfg, { values, from, ...more }), bad: () => askBad(app.days(4), cfg, more), best: () => askBest(app.days(3), cfg, { ...more, allowed: [...this.allowed] }) }[key](); if (r) known[key] = r; return r;
+    if (known[key]) return known[key]; const r = await { ready: () => askReady(app.days(3), cfg, more), jam: () => askJam((v, n) => app.days(n, v), cfg, { values: values.filter((_, i) => i % 2 === 0), from, ...more }), grow: () => askGrowth(v => app.days(3, v), cfg, { values, from, ...more }), send: () => askSend(app.days(3), cfg, more), bad: () => askBad(app.days(4), cfg, more), best: () => askBest(app.days(3), cfg, { ...more, allowed: [...this.allowed] }) }[key](); if (r) known[key] = r; return r;
   }
   steady(run, bar) {   // keeps the page responsive while days run, and stops when the visitor moves on
     let last = performance.now(); return { onStep: p => { bar.style.width = `${Math.min(97, (p.done + 1) / p.of * 100)}%`; return this.run === run; }, pause: async () => { if (performance.now() - last > 24) { await rest(); last = performance.now(); } } };
@@ -41,7 +41,7 @@ export class Improve {
   // Every question at once, one after the other.
   async all() {
     const run = this.run, keys = Object.keys(QUESTIONS), cards = Object.fromEntries(keys.map(k => [k, h('article.reply')])), top = h('div.headline'), save = button('Download the report', () => this.save(), { cls: 'primary', ico: 'download', disabled: true }); let good = 0;
-    const say = (n, text) => put(top, h('b', n), h('span', text)); say('…', 'Six questions about your site. Each one runs many days.'); put(this.body, h('div.over', top, save), h('div.replies', keys.map(k => put(cards[k], h('small', QUESTIONS[k].name), h('div.progress', h('i')), h('p', QUESTIONS[k].text)))));
+    const say = (n, text) => put(top, h('b', n), h('span', text)); say('…', 'Every question about your site, one after the other. Each one runs many days.'); put(this.body, h('div.over', top, save), h('div.replies', keys.map(k => put(cards[k], h('small', QUESTIONS[k].name), h('div.progress', h('i')), h('p', QUESTIONS[k].text)))));
     await rest(); for (const k of keys) {
       const r = await this.solve(k, this.steady(run, cards[k].querySelector('.progress i'))); if (!r || this.run !== run) return; good += r.good; put(cards[k], h('small', QUESTIONS[k].name), h(`h3.${r.good ? 'good' : 'bad'}`, icon(r.good ? 'check' : 'alert', 20), r.title), h('p', r.text), button('See the numbers', () => this.show(k), { cls: 'small' }));
     }
@@ -79,6 +79,14 @@ export class Improve {
       rest().then(() => box.isConnected && box.append(lines(box, few, Object.entries(STYLES).map(([k, s]) => ({ name: s.name, color: tone[k], values: r.curves[k].map(v => (v < high ? v : null)) })), { yLabel: v => String(Math.round(v)), target: this.targets.turn, targetName: 'Target' })));
       return [r.assumed ? h('p.note', 'Your site has no driverless trucks yet, so this answer uses half of them.') : null, h('div.split-answer', h('section', h('h3', 'Truck time on site by trucks a day, minutes'), box, h('p.note', 'If the lines stay together, careful driving is not what limits the site.')),
         h('section', h('h3', `An average day with ${from} ${from === 1 ? 'truck' : 'trucks'}`), h('div.tablebox', h('table.compare.small', h('thead', h('tr', h('th'), Object.values(STYLES).map(s => h('th', s.name)))), h('tbody', rows.map(([name, f, show]) => h('tr', h('th', name), Object.keys(STYLES).map(k => h(`td${k === 'yours' ? '.mine' : ''}`, h('b', f(r.at[k]) == null ? '–' : show(f(r.at[k])))))))))), h('div.row', button('Change how careful they are', () => { this.app.mode('setup'); this.app.step('drive'); }, { ico: 'tune' }), button('See it on the yard', () => this.app.traffic(), { ico: 'heat' }))))].filter(Boolean);
+    });
+  }
+  send() {
+    this.answer('send', r => {
+      const xs = r.now.map(x => x.v), box = h('div.fill'), miles = h('div.fill'), high = this.targets.turn * 2.5, low = v => (v != null && v < high ? v : null), after = f => xs.map(v => { const p = r.path.find(q => q.v === v); return p ? f(p.k) : null; }), plain = f => xs.map(v => { const i = r.plain.findIndex(q => q.v >= v), b = r.plain[i], a = r.plain[i - 1]; const y = f(b.k), x = a && f(a.k); return b.v === v ? y : x == null || y == null ? null : (x + y) / 2; }), now = f => xs.map(v => { const p = r.now.find(q => q.v === v); return p ? f(p.k) : null; }); rest().then(() => {
+        const draw = (el, f, y, more, conventional) => el.isConnected && el.append(lines(el, xs, [...(conventional ? [{ name: 'Conventional site', color: 'var(--driver)', values: plain(f) }] : []), { name: 'Your site now', color: 'var(--warn)', values: now(f) }, ...(r.steps.length ? [{ name: 'With changes', color: 'var(--glow)', values: after(f) }] : [])], { xLabel: v => `${v}%`, yLabel: y, ...more }));
+        draw(box, k => low(k.all.turn), v => String(Math.round(v)), { target: this.targets.turn, targetName: 'Target' }, true); draw(miles, k => low(k.toEmpty), v => String(Math.round(v)), { target: this.targets.empty, targetName: 'Target' }, true); });
+      return [h('div.split-answer', h('section', h('h3', 'Truck time on site, minutes'), box, h('h3', 'Arrival to empty trailer, minutes'), miles, h('p.note', 'Share of emptied trailers that are loaded again, from none to all. A truck that drops its trailer takes a loaded one and goes. A truck that waits at the door also waits for its load.')), this.steps(r, r.from, v => `${v}% loaded again`))];
     });
   }
   async route() {
@@ -120,8 +128,8 @@ export class Improve {
     rest().then(rest).then(() => {
       if (this.run !== run) return; const cfg = this.app.config(), days = this.app.days(10), list = compareSetups(days, cfg); for (const [i, x] of this.saved.entries()) list.push({ key: `s${i}`, name: x.name, saved: i, k: average(days, { ...cfg, ...x.cfg }) });
       const head = h('tr', h('th'), list.map(x => h(`th${x.key === 'yours' ? '.mine' : ''}`, x.name, x.saved != null ? button('', () => { this.saved.splice(x.saved, 1); this.store.set('saved', this.saved); this.compare(); }, { ico: 'close', cls: 'ghost small', title: `Remove ${x.name}` }) : x.key === 'yours' ? null : button('Use', () => { this.app.apply(SETUPS[x.key].set, true); this.show('compare'); }, { cls: 'small' }))));
-      const rows = ROWS.map(([name, f, show, better]) => { const v = list.map(x => f(x.k)), known = v.filter(x => x != null), best = !better || !known.length ? null : better === 'low' ? Math.min(...known) : Math.max(...known), top = Math.max(...v.filter(x => x != null), 1e-9); return h('tr', h('th', name), v.map((x, i) => h(`td${list[i].key === 'yours' ? '.mine' : ''}${best != null && x != null && Math.abs(x - best) <= Math.abs(best) * 0.001 ? '.best' : ''}`, h('b', show(x)), h('i', { style: { width: `${(x ?? 0) / top * 100}%` } })))); });
-      put(this.body, h('div.tablebox', h('table.compare', h('thead', head), h('tbody', rows, h('tr', h('th', 'Keeps up'), list.map(x => h(`td${x.key === 'yours' ? '.mine' : ''}`, x.k.finished ? 'Yes' : 'No')))))), h('div.row', button('Save your set-up here', () => { this.saved = [...this.saved, { name: `Saved ${this.saved.length + 1}`, cfg }].slice(-4); this.store.set('saved', this.saved); this.compare(); }, { ico: 'check' }), button('Download as CSV', () => saveFile('handoff-comparison.csv', [['', ...list.map(x => x.name)], ...ROWS.map(([n, f]) => [n, ...list.map(x => f(x.k)?.toFixed(2) ?? '')])].map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\r\n'), 'text/csv'), { ico: 'down' }), h('span.note', 'Average of ten days with the same trucks. Best value in each row is marked.')));
+      const rows = ROWS.filter(([, f]) => list.some(x => f(x.k) != null)).map(([name, f, show, better]) => { const v = list.map(x => f(x.k)), known = v.filter(x => x != null), best = !better || !known.length ? null : better === 'low' ? Math.min(...known) : Math.max(...known), top = Math.max(...v.filter(x => x != null), 1e-9); return h('tr', h('th', name), v.map((x, i) => h(`td${list[i].key === 'yours' ? '.mine' : ''}${best != null && x != null && Math.abs(x - best) <= Math.abs(best) * 0.001 ? '.best' : ''}`, h('b', show(x)), h('i', { style: { width: `${(x ?? 0) / top * 100}%` } })))); });
+      put(this.body, h('div.tablebox', h('table.compare', h('thead', head), h('tbody', rows, h('tr', h('th', 'Keeps up'), list.map(x => h(`td${x.key === 'yours' ? '.mine' : ''}`, x.k.finished ? 'Yes' : 'No')))))), h('div.row', button('Save your set-up here', () => { this.saved = [...this.saved, { name: `Saved ${this.saved.length + 1}`, cfg }].slice(-4); this.store.set('saved', this.saved); this.compare(); }, { ico: 'check' }), button('Download as CSV', () => saveFile('handoff-comparison.csv', [['', ...list.map(x => x.name)], ...ROWS.filter(([, f]) => list.some(x => f(x.k) != null)).map(([n, f]) => [n, ...list.map(x => f(x.k)?.toFixed(2) ?? '')])].map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\r\n'), 'text/csv'), { ico: 'down' }), h('span.note', 'Average of ten days with the same trucks. Best value in each row is marked.')));
     });
   }
 

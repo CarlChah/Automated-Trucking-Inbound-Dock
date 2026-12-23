@@ -142,6 +142,7 @@ export function problems(cfg, base) {
   const pallets = base.some(t => t.fixedType && t.fixedType !== 'floor') || (open && (cfg.floor < 100 || cfg.reefer > 0));
   if (loose && !cfg.crews && !cfg.caseRobots) out.push('Nobody can unload the floor-loaded trailers. Add a crew or a case robot.');
   if (pallets && !cfg.crews && !cfg.robots) out.push('Nobody can unload the pallets. Add a crew or a pallet robot.');
+  if (cfg.outbound && !cfg.crews && !cfg.robots) out.push('Nobody can load the trailers going out. Add a crew or a pallet robot.');
   if (cfg.lastMile && !cfg.sorters && !cfg.sortRobots) out.push('Nobody sorts the freight for the vans. Add a sorter or a sorting robot.');
   if (!cfg.lifts && !cfg.carts) out.push('Nobody puts pallets away, so the floor will fill up. Add a forklift driver or a cart.');
   return out;

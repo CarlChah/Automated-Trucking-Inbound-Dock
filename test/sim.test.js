@@ -75,9 +75,10 @@ test('200 random docks: nothing overlaps, no trailer is lost and no yard locks u
     for (const key of ['volume', 'share', 'dropShare', 'doors', 'autoDoors', 'stalls', 'yardTractors', 'pads', 'shiftHours', 'assist', 'launchMin']) { const [lo, hi, st] = RANGES[key]; c[key] = lo + Math.floor(R() * ((hi - lo) / st + 1)) * st; }
     c.crews = 1 + Math.floor(R() * 6); c.robots = Math.floor(R() * 4); c.caseRobots = Math.floor(R() * 3); c.lifts = 1 + Math.floor(R() * 5); c.staging = 60 + Math.floor(R() * 10) * 20;
     Object.assign(c, { weather: pick(Object.keys(WEATHER)), pattern: pick(Object.keys(PATTERNS)), doorsDown: Math.floor(R() * 4), level: R() < 0.3, breaks: R() < 0.8, reefer: pick([0, 30, 70]), floor: pick([0, 20, 50]), noShow: 5, fault: 20, qc: 15, link: R() < 0.7, security: pick(Object.keys(SECURITY)), threat: 15 });
+    c.outbound = [0, 40, 100][n % 3];
     const events = R() < 0.5 ? Object.keys(EVENTS).map(type => ({ type, t: Math.floor(R() * DAY) })) : [];
     const label = `dock ${n}: ${JSON.stringify(c)}`, sim = new DockSim(buildDay(sampleDay(n, c.volume, c.pattern), c, n), c, events);
-    while (sim.queue.next && sim.queue.next.t < 40 * DAY) sim.advance(sim.queue.next.t);   // far past the last arrival
+    while (sim.queue.next && sim.queue.next.t < 60 * DAY) sim.advance(sim.queue.next.t);   // far past the last arrival
     assert.ok(sim.trucks.every(u => u.st === 'gone' && u.tl.unloaded != null), `every truck leaves and is unloaded · ${label}`);
     for (const d of sim.doors) for (let i = 1; i < d.visits.length; i++) assert.ok(d.visits[i].t0 >= d.visits[i - 1].t1, `one unit at a door · ${label}`);
     for (const w of [...sim.unloaders, ...sim.tractors]) for (let i = 1; i < w.jobs.length; i++) assert.ok(w.jobs[i][0] >= w.jobs[i - 1][1] - 1e-9, `one job at a time · ${label}`);

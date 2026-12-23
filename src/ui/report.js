@@ -1,4 +1,4 @@
-// A report that stands on its own: one HTML file with a picture of the site, the six answers and the numbers. It prints on two or three pages.
+// A report that stands on its own: one HTML file with a picture of the site, the answers and the numbers. It prints on two or three pages.
 import { LEVERS } from '../advisor.js';
 import { QUESTIONS } from '../answers.js';
 

@@ -12,6 +12,7 @@ export const QUESTIONS = {
   ready: { name: 'Can my site take driverless trucks?', short: 'Driverless trucks', text: 'Raises the share of driverless trucks step by step and finds what has to change.', start: 'today', view: 'gate' },
   jam:   { name: 'Do careful trucks cause a jam?', short: 'Careful trucks', text: 'Compares trucks that drive like a person with trucks that drive slowly, keep room and stop for people.', start: 'hub', view: 'yard' },
   grow:  { name: 'How many trucks a day can it take?', short: 'Trucks a day', text: 'Adds trucks until something breaks, and lists what to add next.', start: 'hub', view: 'overview' },
+  send:  { name: 'Can it send loads out too?', short: 'Loads out', text: 'Loads the emptied trailers again, so trucks do not drive back empty, and finds where the doors run out.', start: 'hub', set: { outbound: 40 }, view: 'doors' },
   route: { name: 'How many trucks does the route need?', short: 'Fleet size', text: 'Compares driverless trucks at your site with trucks that have a driver, on a route you choose.', start: 'dark', view: 'gate' },
   bad:   { name: 'Does it survive a bad day?', short: 'Bad days', text: 'Tries storms, broken doors, stopped robots, a lost link and more.', start: 'dark', view: 'doors' },
   best:  { name: 'What is the cheapest way to run it?', short: 'Lowest cost', text: 'Searches hundreds of set-ups for the cheapest one that meets your targets.', start: 'hub', view: 'inside' },
@@ -30,6 +31,20 @@ export async function askReady(days, cfg, { targets = TARGETS, ...more } = {}) {
   return { ...r, from, limit: top ?? null, title: all ? 'Yes, all of its trucks can be driverless' : top == null ? 'Not as it is' : `Yes, up to ${top}% of its trucks`,
     text: all && !low ? 'The site meets every target at any share, without changes.' : all ? `It works best when most of them are. Below ${low}%, ${why(low - 10)}, because trucks with a driver need more people here.` : top == null ? `${from ? `At ${from}% driverless` : 'Even without driverless trucks'}, ${why(from)}. ${next}` : `${low ? `It meets every target between ${low}% and ${top}%. ` : ''}At ${top + 10}%, ${why(top + 10)}. ${next}`, good: top != null };
 }
+
+/* ---------- loads going out ---------- */
+// Raises the share of trailers that are loaded again. A conventional site with the same trucks is run next to it.
+export async function askSend(days, cfg, { targets = TARGETS, onStep = () => true, pause = async () => {} } = {}) {
+  const values = Array.from({ length: 11 }, (_, i) => i * 10), some = values.filter(v => v % 20 === 0), of = values.length + some.length, from = Math.floor(cfg.outbound / 10) * 10, plain = [];
+  for (const [i, v] of some.entries()) { plain.push({ v, k: average(days, { ...cfg, ...SETUPS.today.set, outbound: v }) }); await pause(); if (onStep({ done: i, of }) === false) return null; }
+  const r = await growth(() => days, cfg, { key: 'outbound', values, from, targets, pause, onStep: p => onStep({ done: some.length + p.done, of }) }); if (!r) return null;
+  const ok = r.now.filter(x => x.miss < CLOSE).map(x => x.v), top = ok.at(-1), at = v => r.now.find(x => x.v === v)?.k, why = v => weakest(at(v), targets).text, reach = r.path.at(-1)?.v ?? null, base = { ...r, plain, from, limit: top ?? null };
+  if (!cfg.crews && !cfg.robots) return { ...base, steps: [], title: 'Nobody here can load a trailer', text: 'Case robots only unload. Add a crew or a pallet robot.', good: false };
+  const next = top === 100 ? '' : reach === 100 ? 'With the changes in the list, every trailer can leave with a load.' : reach != null && reach > (top ?? -1) ? `With the changes in the list, ${reach}% of them can.` : 'No single change fixes that.', left = top ? at(top).out.pct : 0;
+  return { ...base, title: top === 100 ? 'Yes, every trailer can leave with a load' : top ? `Yes, up to ${top}% of the trailers` : 'Not as it is', good: !!top,
+    text: `${top ? `Then ${Math.round(milesFull(left))}% of the miles carry freight, not 50%. ` : ''}${top === 100 ? '' : top == null ? `${cap(why(0))}, even without loads going out. ` : `At ${top + 10}%, ${why(top + 10)}. `}${next}`.trim() };
+}
+export const milesFull = pct => 50 + (pct ?? 0) / 2;   // every truck comes in full; pct of them also leave full
 
 /* ---------- careful driving ---------- */
 export const STYLES = { person: { name: 'Like a person', set: { avPace: 100, avGap: 0, avStop: 8 } }, yours: { name: 'Your setting', set: {} }, extra: { name: 'Extra careful', set: { avPace: 50, avGap: 30, avStop: 60 } } };

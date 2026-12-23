@@ -12,6 +12,7 @@ import { SITE, buildBays, buildDoors, buildHomes, buildPads, buildStalls, queueS
 const FEET = 1.5;            // one unit of the site plan
 const DRIVER_STOP = 8;       // s a driver waits for somebody on foot: a wave, and they go
 const HOOK = 4, UNHOOK = 3; // min to couple or uncouple a trailer: lines, landing gear, checks
+const SEAL = 5;             // min after the last pallet of a load going out: straps, seal, papers
 const SETUP = 5;            // min per trailer before pallets move: door, plate, first count
 const COLD = 8;             // more min for a refrigerated trailer: temperature check and log
 const PAPERWORK = 5;        // min for a driver to sign out; driverless trucks close electronically
@@ -58,7 +59,7 @@ export class DockSim {
     this.cfg = cfg; this.t = -DAY; this.queue = new EventQueue(); this.log = []; this.events = [...events];
     this.doors = buildDoors(cfg); this.stalls = buildStalls(cfg.stalls); this.pads = buildPads(cfg.pads); this.bays = buildBays();
     const team = (n, name, kind) => Array.from({ length: n }, (_, k) => ({ id: `${name} ${k + 1}`, k, kind, robot: kind !== 'crew', unit: null, out: -Infinity, jobs: [], breaks: kind === 'crew' && cfg.breaks ? breaks(cfg, k) : [] }));
-    this.unloaders = [...team(cfg.crews, 'Crew', 'crew'), ...team(cfg.robots, 'Robot', 'pallet'), ...team(cfg.caseRobots, 'Case robot', 'case')];
+    this.unloaders = [...team(cfg.crews, 'Crew', 'crew'), ...team(cfg.robots, 'Robot', 'pallet'), ...team(cfg.caseRobots, 'Case robot', 'case')]; this.loaders = cfg.crews + cfg.robots > 0;
     this.staging = { stock: 0, coming: 0, t: -DAY, put: 0, peak: 0, blocked: 0, wake: null, log: [] };
     this.storm = cfg.weather === 'clear' ? null : { kind: WEATHER[cfg.weather], from: cfg.stormStart * 60, to: (cfg.stormStart + cfg.stormHours) * 60 };
     this.tractors = buildHomes(cfg.yardTractors).map((home, k) => ({ id: `T${k + 1}`, x: home.x, y: home.y, h: home.h, home, at: home, bare: true, task: null, jobs: [] }));
@@ -189,7 +190,7 @@ export class DockSim {
       this.link.planned += u.scored ? 1 : 0; let wait = 0;
       if (u.mode === 'live') {
         const due = this.trucks.filter(v => v !== u && v.mode === 'live' && v.driverless && ['planned', 'approach'].includes(v.st) && v.arrive <= u.arrive), team = this.unloaders.filter(w => w.robot || this.onShift(u.arrive));
-        const units = [...this.waiting, ...this.doors.map(d => d.unit).filter(x => x && x.st === 'docked'), ...due], work = units.reduce((a, x) => a + this.workTime(team[0] ?? this.unloaders[0] ?? { kind: 'crew' }, x), 0) + team.reduce((a, w) => a + (w.unit ? Math.max(0, w.jobs[w.jobs.length - 1][1] - this.t) : 0), 0);
+        const units = [...this.waiting, ...this.doors.map(d => d.unit).filter(x => x && x.st === 'docked'), ...due], who = team[0] ?? this.unloaders[0] ?? { kind: 'crew' }, work = units.reduce((a, x) => a + this.workTime(who, x) + (this.sends(x) ? this.loadTime(who) : 0), 0) + team.reduce((a, w) => a + (w.unit ? Math.max(0, w.jobs[w.jobs.length - 1][1] - this.t) : 0), 0);
         wait = work / Math.min(this.doors.length, team.length || 1) - (u.arrive - this.t);
       } else {
         const inbound = this.trucks.filter(v => v !== u && v.mode === 'drop' && ['planned', 'approach', 'gateQueue', 'toGate', 'gate'].includes(v.st)).length; if (this.stalls.filter(s => !s.unit).length - 1 <= inbound) wait = 30;
@@ -275,12 +276,13 @@ export class DockSim {
     s.unit = trailer; u.dropped = trailer; u.stall = null; u.bare = true; this.waiting.push(trailer);
     this.note(u, `${u.id} dropped its trailer in ${s.id}`);
     if (u.assist) this.note(u, `${u.id} needed remote help to park (${u.assist} min)`, 'warn');
-    // take an empty trailer back out if one is ready
-    const e = this.stalls.find(q => q.unit && q.unit.st === 'empty');
+    // take a trailer back out if one is ready
+    const e = this.readyStall();
     if (!e) { this.leave(u); return; }
     const box = e.unit; box.st = 'claimed'; u.st = 'hooking';
-    this.drive(u, e, () => this.after(HOOK, () => { e.unit = null; box.st = 'gone'; u.bare = false; u.empty = true; u.hauls = box; this.leave(u); }));
+    this.drive(u, e, () => this.after(HOOK, () => { e.unit = null; box.st = 'gone'; u.bare = false; u.empty = !box.full; u.full = box.full; u.hauls = box; this.leave(u); }));
   }
+  readyStall(full = true) { const list = this.stalls.filter(q => q.unit?.st === 'empty'); return list.find(q => !!q.unit.full === full) ?? list[0]; }   // a parked trailer that may leave, one with a load first
 
   /* ---------- doors ---------- */
   fits(d, u) { return d.type === 'both' || d.type === (u.driverless || u.trailer ? 'auto' : 'driver'); }
@@ -316,14 +318,28 @@ export class DockSim {
     const c = this.cfg, loose = u.type === 'floor', rate = { crew: loose ? c.caseRate : c.rate, pallet: c.robotRate, case: c.caseRobotRate }[w.kind];
     return SETUP + (u.type === 'reefer' ? COLD : 0) + (u.qc ? c.qcMin : 0) + (w.robot && u.fault ? c.faultMin : 0) + u.pallets * (loose ? CASES : 1) / rate * 60;
   }
+  endOf(w, min) {   // when work of `min` minutes is done, with the breaks that fall inside it
+    let end = this.t + min; const day = this.t - this.shiftMin();
+    for (const d of [day, day + DAY]) for (const [from, off] of w.breaks) if (d + from >= this.t && d + from < end) end += off;
+    return end;
+  }
+  // Loads going out. The freight stands ready behind the door. Whether a trailer gets one depends on the truck alone, so a higher share only adds loads.
+  sends(u) { return this.cfg.outbound > 0 && !u.stranger && this.loaders && rng(hash(`${u.key}|out`))() * 100 < this.cfg.outbound; }
+  loadTime(w) { return this.cfg.outPallets / (w.kind === 'pallet' ? this.cfg.robotRate : this.cfg.rate) * 60 + SEAL; }
+  startLoading() {
+    for (const u of this.doors.map(d => d.unit).filter(u => u?.st === 'toLoad').sort((a, b) => this.priority(a) - this.priority(b))) {
+      const w = this.unloaders.filter(w => w.kind !== 'case' && this.ready(w)).sort((a, b) => this.loadTime(a) - this.loadTime(b))[0]; if (!w) return;
+      const end = this.endOf(w, this.loadTime(w)), visit = u.door.visits[u.door.visits.length - 1]; visit.load = [this.t, end]; Object.assign(u.tl, { load: this.t, loadNeed: end - this.t }); w.unit = u; u.st = 'loading'; u.by = w; w.jobs.push([this.t, end]);
+      this.at(end, () => { w.unit = null; u.tl.loaded = this.t; u.empty = false; u.full = true; this.note(u, `${u.id} loaded at ${u.door.id} with ${this.cfg.outPallets} pallets going out`); this.release(u); });
+    }
+  }
   startUnloading() {
     const queue = this.doors.map(d => d.unit).filter(u => u && u.st === 'docked').sort((a, b) => this.priority(a) - this.priority(b)), s = this.staging;
     for (const u of queue) {
       const w = this.unloaders.filter(w => this.ready(w) && this.canUnload(w, u)).sort((a, b) => this.workTime(a, u) - this.workTime(b, u))[0]; if (!w) continue;
       const over = s.stock + s.coming + u.pallets - this.cfg.staging;
       if (over > 1e-6) { u.tl.noRoom ??= this.t; this.wakeWhenCleared(over); continue; }
-      let end = this.t + this.workTime(w, u); const day = this.t - this.shiftMin();
-      for (const d of [day, day + DAY]) for (const [from, min] of w.breaks) if (d + from >= this.t && d + from < end) end += min;
+      const end = this.endOf(w, this.workTime(w, u));
       const visit = u.door.visits[u.door.visits.length - 1], took = end - this.t; s.coming += u.pallets; if (u.tl.noRoom != null) s.blocked += this.t - u.tl.noRoom;
       Object.assign(visit, { start: this.t, by: w }); Object.assign(u.tl, { start: this.t, need: took }); w.unit = u; u.st = 'unloading'; u.by = w; w.jobs.push([this.t, end]);
       if (u.qc) this.note(u, `${u.id} opened for a quality check`, 'info');
@@ -354,10 +370,15 @@ export class DockSim {
   unloaded(u) {
     u.tl.unloaded = this.t; u.empty = true; if (u.trailer) u.of.tl.unloaded = this.t;
     this.note(u, `${u.id} unloaded at ${u.door.id} by ${u.by.id.toLowerCase()}, ${u.pallets} pallets`);
+    if (this.sends(u)) { u.st = 'toLoad'; return; }
+    this.release(u);
+  }
+  release(u) {   // the work at the door is done
     if (u.trailer) { u.st = 'pull'; return; }   // waits for a yard tractor
     if (u.driverless) { this.leave(u); return; }
     u.st = 'paperwork'; this.after(PAPERWORK, () => this.leave(u));
   }
+  freeFor(u) { return this.cfg.free * (u.tl.load != null ? 2 : 1); }   // free time counts once for unloading and once for loading
   clearDoor(u) { const d = u.door; if (!d) return; d.visits[d.visits.length - 1].t1 = this.t; d.unit = null; }
 
   /* ---------- yard tractors ---------- */
@@ -382,8 +403,8 @@ export class DockSim {
     }
   }
   collectEmpty() {   // the yard is full: a carrier picks up one of the empties already parked
-    const s = this.stalls.find(q => q.unit && q.unit.st === 'empty'); if (!s) return null;
-    this.note(s.unit, `Yard full: the empty trailer in ${s.id} was collected`, 'info'); s.unit.st = 'gone'; s.unit = null;
+    const s = this.readyStall(false); if (!s) return null;
+    this.note(s.unit, `Yard full: the ${s.unit.full ? 'loaded' : 'empty'} trailer in ${s.id} was collected`, 'info'); s.unit.st = 'gone'; s.unit = null;
     return s;
   }
 
@@ -408,11 +429,11 @@ export class DockSim {
     this.drive(u, null, () => { u.st = 'gone'; }, [...roads(start, { x: SITE.rx1, y: SITE.ry1 }), gate, { x: SITE.gateOut, y: SITE.roadOut }, { x: SITE.far, y: SITE.roadOut }]);
     u.tl.exitGate = u.move.t0 + Math.max(0, u.move.route.time - (SITE.gateOut - SITE.far + 50) / (380 * (this.weather()?.pace ?? 1) * (selfDriving(u, this.cfg) ? this.cfg.avPace / 100 : 1)));
     this.at(u.tl.exitGate, () => {
-      u.tl.out = this.t; if (u.stranger) u.tl.unloaded = this.t; const over = this.t - u.tl.arrive - this.cfg.free;
+      u.tl.out = this.t; if (u.stranger) u.tl.unloaded = this.t; const over = this.t - u.tl.arrive - this.freeFor(u);
       if (over > 0 && !u.stranger) this.note(u, `${u.id} left ${Math.round(over)} min past free time`, 'bad');
     });
   }
-  dispatch() { this.settle(); this.launchChecks(); this.pullEmpties(); this.assignDoors(); this.holdWaiting(); this.startUnloading(); this.lastMile.dispatch(); }
+  dispatch() { this.settle(); this.launchChecks(); this.pullEmpties(); this.assignDoors(); this.holdWaiting(); this.startLoading(); this.startUnloading(); this.lastMile.dispatch(); }
 
   /* ---------- results ---------- */
   // Where the time from the gate to an empty trailer goes: average minutes in each stage.
@@ -426,8 +447,8 @@ export class DockSim {
     const c = this.cfg, now = this.t, end = Math.min(now, DAY), mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
     const here = this.scored.filter(u => u.tl.arrive != null), stay = u => (u.tl.out ?? now) - u.tl.arrive;
     const group = list => {
-      const left = list.filter(u => u.tl.out != null), held = list.filter(u => stay(u) > c.free + 1e-6);
-      return { n: list.length, left: left.length, turn: mean(left.map(stay)), held: held.length, heldPct: list.length ? 100 * held.length / list.length : null, over: list.reduce((a, u) => a + Math.max(0, stay(u) - c.free), 0) };
+      const left = list.filter(u => u.tl.out != null), held = list.filter(u => stay(u) > this.freeFor(u) + 1e-6);
+      return { n: list.length, left: left.length, turn: mean(left.map(stay)), held: held.length, heldPct: list.length ? 100 * held.length / list.length : null, over: list.reduce((a, u) => a + Math.max(0, stay(u) - this.freeFor(u)), 0) };
     };
     const driver = group(here.filter(u => !u.driverless)), av = group(here.filter(u => u.driverless)), all = group(here);
     const emptied = here.filter(u => u.tl.unloaded != null), toEmpty = emptied.map(u => u.tl.unloaded - u.tl.arrive);
@@ -455,7 +476,7 @@ export class DockSim {
       onTime: here.length ? 100 * here.filter(u => Math.abs(u.tl.arrive - u.appt) <= 30).length / here.length : null,
       doorWait: mean(here.map(u => (u.dropped ?? u).tl.docked != null && u.mode === 'live' ? u.tl.docked - u.tl.gate : null).filter(x => x != null)),
       dwell: mean(here.filter(u => u.dropped?.tl.docked != null).map(u => u.dropped.tl.docked - u.tl.gate)),
-      risk: here.filter(u => u.tl.out == null && stay(u) >= 0.75 * c.free && stay(u) <= c.free).length, onSite: this.trucks.filter(u => u.tl.arrive != null && u.tl.out == null).length,
+      risk: here.filter(u => u.tl.out == null && stay(u) >= 0.75 * this.freeFor(u) && stay(u) <= this.freeFor(u)).length, onSite: this.trucks.filter(u => u.tl.arrive != null && u.tl.out == null).length,
       yardNow: this.stalls.filter(s => s.unit).length, doorsNow: this.doors.filter(d => d.unit).length,
       moves: yardDuty > 0 ? this.tractors.reduce((a, T) => a + T.jobs.filter(([s, e]) => e != null && s >= 0 && s < DAY).length, 0) / this.tractors.length / (yardDuty / 480) : null,   // per tractor per 8 hours
       total: this.scored.length, arrived: here.length, unloaded: emptied.length, pallets, driver, av, all,
@@ -463,6 +484,7 @@ export class DockSim {
       toEmpty: mean(toEmpty), toEmptyMax: toEmpty.length ? Math.max(...toEmpty) : null,
       night: here.filter(u => !this.onShift(u.tl.arrive)).length, turnedAway: here.filter(u => u.turnedAway).length,
       care: { ...this.care, perTruck: here.length ? (this.care.stopped + this.care.slower + this.care.room) / here.length : 0 }, assists: here.filter(u => u.assist).length, noShows: this.noShows, link: { ...this.link, offline: this.offline() },
+      out: { loads: here.filter(u => (u.dropped ?? u).tl.loaded != null).length, pct: all.left ? 100 * here.filter(u => u.tl.out != null && u.full).length / all.left : null },   // trailers loaded, and % of trucks that left with a load
       reefers: { n: cold.length, late: cold.filter(u => waited(u) > c.reeferMax).length },
       staging: { now: this.stockAt(now), peak: this.staging.peak, blocked: this.staging.blocked }, stages: this.stages(), vans: this.lastMile.kpis(),
       crewUse: share(crews, duty), robotUse: share(robots, end), unloadUse: this.unloaders.length ? 100 * busy(this.unloaders) / Math.max(1, crews.length * duty + robots.length * end) : null,

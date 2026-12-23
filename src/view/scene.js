@@ -110,6 +110,7 @@ export function createScene(canvas) {
   const truckOrVan = (sim, u, t) => (u.van ? onRoad(u, sim.lastMile.posAt(u, t)) : u.st === 'approach' ? line(queueSpot(0).x + roadLeft(Math.max(0, u.arrive - t)), 0) : u.home ? sim.posAt(u, t) : onRoad(u, sim.posAt(u, t)));   // for reading speeds
   const line = (x, y) => ({ x, y, h: Math.PI, cab: { x: x - 9, y, h: Math.PI } });
   const spots = new Map();     // key → where a vehicle is now, for labels, picking and the follow camera
+  const OPEN = ['docked', 'unloading', 'toLoad', 'loading'], opened = u => OPEN.includes(u.st);   // the trailer doors are open to the building
   function vehicles(sim, t, dt) {
     spots.clear(); const trailers = new Set();
     for (const s of sim.stalls) if (s.unit?.trailer) trailers.add(s.unit); for (const d of sim.doors) if (d.unit?.trailer) trailers.add(d.unit); for (const T of sim.tractors) if (T.towing) trailers.add(T.towing);
@@ -117,9 +118,9 @@ export function createScene(canvas) {
     const box = (key, u, p, open) => { const g = unit(`${key}/box`, `box${u.type}${u.carrier}`, () => makeTrailer(u.type, u.carrier)); place(g, p.x, p.y, p.h); g.userData.open(open); };
     for (const u of sim.trucks) {
       if (u.st === 'scheduled' || u.st === 'gone') continue; const p = truckPose(sim, u, t, dt); if (u.st !== 'gateQueue' && (u.st === 'approach' ? u.arrive - t > 0.6 : outOfSight(p))) continue;
-      tractor(u.key, u.driverless ? 'av' : 'driver', u.driverless ? colors.av : colors.driver, p); if (!u.bare) box(u.key, u.hauls ?? u, p, u.st === 'docked' || u.st === 'unloading'); spots.set(u.key, { ...p, unit: u });
+      tractor(u.key, u.driverless ? 'av' : 'driver', u.driverless ? colors.av : colors.driver, p); if (!u.bare) box(u.key, u.hauls ?? u, p, opened(u)); spots.set(u.key, { ...p, unit: u });
     }
-    for (const u of trailers) { const p = sim.posAt(u, t), key = `${u.key}|t`; box(key, u, p, u.st === 'docked' || u.st === 'unloading'); if (!u.tow) spots.set(key, { ...p, unit: u, trailer: true }); }
+    for (const u of trailers) { const p = sim.posAt(u, t), key = `${u.key}|t`; box(key, u, p, opened(u)); if (!u.tow) spots.set(key, { ...p, unit: u, trailer: true }); }
     for (const T of sim.tractors) { const p = sim.posAt(T, t); tractor(T.id, cfg.autoYard ? 'yardRobot' : 'yard', '', p); spots.set(T.id, { ...p, unit: T, yard: true }); }
   }
 
@@ -130,7 +131,7 @@ export function createScene(canvas) {
     for (let i = 0; i < part.length; i++) { if (s <= part[i] || i === part.length - 1) { const a = points[i], b = points[i + 1], k = part[i] ? Math.min(1, s / part[i]) : 0; return { x: mix(a.x, b.x, k), y: mix(a.y, b.y, k), h: Math.atan2(b.y - a.y, b.x - a.x) }; } s -= part[i]; }
   }
   function floor(sim, t, speed) {
-    let n = 0; const put = (x, y, up, turn, cold) => { if (n >= 900) return; dummy.position.set(X(x), up, Z(y)); dummy.rotation.set(0, -turn, 0); dummy.updateMatrix(); pallets.setMatrixAt(n, dummy.matrix); pallets.setColorAt(n++, tint.set(cold === 'reefer' ? '#cfe6f7' : cold === 'floor' ? '#f3d9b0' : '#ffffff')); };
+    let n = 0; const put = (x, y, up, turn, cold) => { if (n >= 900) return; dummy.position.set(X(x), up, Z(y)); dummy.rotation.set(0, -turn, 0); dummy.updateMatrix(); pallets.setMatrixAt(n, dummy.matrix); pallets.setColorAt(n++, tint.set(cold === 'reefer' ? '#cfe6f7' : cold === 'floor' ? '#f3d9b0' : cold === 'out' ? '#b9f0d6' : '#ffffff')); };
     const visits = [], now = Math.max(t, sim.t);
     for (const d of sim.doors) for (const v of d.visits.slice(-6)) if (v.start != null) { const p = clamp((t - v.start) / v.u.tl.need, 0, 1); visits.push({ d, v, p, done: p * v.u.pallets, last: Math.min(t, v.start + v.u.tl.need) }); }
     let left = sim.stockAt(now); for (const q of visits) if (q.p < 1) left += Math.max(0, q.done - Math.floor(q.p * 4) / 4 * q.v.u.pallets);
@@ -140,14 +141,14 @@ export function createScene(canvas) {
       const w = laneWidth(sim.doors, d), cols = Math.max(1, Math.floor(w / 3.1)), rows = Math.floor((LANE.depth - 1) / 3.3); let i = 0;
       for (const [k, type] of piles) for (let j = 0; j < k; j++, i++) { const level = Math.floor(i / (cols * rows)), s = i % (cols * rows), row = rows - 1 - Math.floor(s / cols), c = s % cols; if (level > 2) break; const p = lane(d, (c - (cols - 1) / 2) * 3.1, 2 + row * 3.3); put(p.x, p.y, 0.36 + level * 2.7, d.ny ? Math.PI / 2 : 0, type); }
     }
-    for (const d of sim.doors) {   // freight still in the trailers, seen through the open top, and the people or robots emptying them
-      const u = d.unit; if (!u || (u.st !== 'docked' && u.st !== 'unloading')) continue; const p = sim.posAt(u, t), share = u.st === 'unloading' ? clamp((t - u.tl.start) / u.tl.need, 0, 1) : 0, rest = Math.ceil(u.pallets * (1 - share)), c = Math.cos(p.h), s = Math.sin(p.h);
-      for (let j = 0; j < rest; j++) { const a = TRAILER.FRONT - 1.9 - Math.floor(j / 2) * 1.83, b = (j % 2 ? 1 : -1) * 1.25; put(p.x + c * a - s * b, p.y + s * a + c * b, TRAILER.FLOOR + 0.1, p.h, u.type); }
-      if (u.st !== 'unloading') continue; const into = Math.atan2(-d.ny, -d.nx), v = d.visits[d.visits.length - 1];
-      if (u.type === 'floor') { const q = lane(d, 0, 1.5); place(unit(`${d.id}/loose${u.by.robot}`, 'loose', () => makeLoose(u.by.robot)), q.x, q.y, into, 0.3); continue; }
-      const trip = Math.max(u.tl.need / u.pallets, speed * 0.028), k = (t - v.start) / trip, f = k % 1, w = laneWidth(sim.doors, d), deep = 6 + hash(Math.floor(k) + d.wx) * 16;
+    for (const d of sim.doors) {   // freight still in the trailers, seen through the open top, and the people or robots emptying or filling them
+      const u = d.unit; if (!u || !opened(u) || u.st === 'toLoad') continue; const p = sim.posAt(u, t), fill = u.st === 'loading', share = fill ? clamp(1 - (t - u.tl.load) / u.tl.loadNeed, 0, 1) : u.st === 'unloading' ? clamp((t - u.tl.start) / u.tl.need, 0, 1) : 0, n0 = fill ? cfg.outPallets : u.pallets, rest = fill ? Math.floor(n0 * (1 - share)) : Math.ceil(n0 * (1 - share)), c = Math.cos(p.h), s = Math.sin(p.h);
+      for (let j = 0; j < rest; j++) { const a = TRAILER.FRONT - 1.9 - Math.floor(j / 2) * 1.83, b = (j % 2 ? 1 : -1) * 1.25; put(p.x + c * a - s * b, p.y + s * a + c * b, TRAILER.FLOOR + 0.1, p.h, fill ? 'out' : u.type); }
+      if (u.st === 'docked') continue; const into = Math.atan2(-d.ny, -d.nx), v = d.visits[d.visits.length - 1];
+      if (u.type === 'floor' && !fill) { const q = lane(d, 0, 1.5); place(unit(`${d.id}/loose${u.by.robot}`, 'loose', () => makeLoose(u.by.robot)), q.x, q.y, into, 0.3); continue; }
+      const trip = Math.max((fill ? u.tl.loadNeed : u.tl.need) / n0, speed * 0.028), k = (t - (fill ? u.tl.load : v.start)) / trip, f = k % 1, w = laneWidth(sim.doors, d), deep = 6 + hash(Math.floor(k) + d.wx) * 16;
       const inside = { x: d.wx + d.nx * (3 + share * 19), y: d.wy + d.ny * (3 + share * 19) }, spot = lane(d, (hash(Math.floor(k) * 3 + d.wy) - 0.5) * (w - 4), deep), out = f < 0.5, q = walk([inside, lane(d, 0, 1), spot], out ? f * 2 : 2 - f * 2);
-      const g = unit(`${d.id}/lift`, u.by.robot ? 'liftR' : 'lift', () => makeLift(u.by.robot)), up = 0.3 + 2.4 * (1 - smooth(-2, 6, (d.wx - q.x) * d.nx + (d.wy - q.y) * d.ny)); place(g, q.x, q.y, out ? q.h + Math.PI : q.h + Math.PI, up); g.userData.load.visible = out;
+      const g = unit(`${d.id}/lift`, u.by.robot ? 'liftR' : 'lift', () => makeLift(u.by.robot)), up = 0.3 + 2.4 * (1 - smooth(-2, 6, (d.wx - q.x) * d.nx + (d.wy - q.y) * d.ny)); place(g, q.x, q.y, out ? q.h + Math.PI : q.h + Math.PI, up); g.userData.load.visible = out !== fill;
     }
     const busy = [...onLane.keys()], shift = sim.onShift(t), movers = [...(shift ? Array.from({ length: cfg.lifts }, (_, i) => [i, false]) : []), ...Array.from({ length: cfg.carts }, (_, i) => [i, true])], F = site.free, rows = site.rows.length ? site.rows : [(F.y0 + F.y1) / 2];
     for (const [i, cart] of movers) {   // from a staging lane to a rack and back
@@ -200,9 +201,9 @@ export function createScene(canvas) {
   /* ---------- doors and gate ---------- */
   function equipment(sim, t) {
     site.doors.forEach((d, i) => {
-      const live = sim.doors[i], u = live.unit, down = t < (live.down ?? -Infinity), here = u && (u.st === 'docked' || u.st === 'unloading' || u.st === 'paperwork' || u.st === 'pull' || (u.st === 'padQueue' && !u.move)), panel = site.panels[i], target = here && !(down && !u) ? 0.1 : 1;
+      const live = sim.doors[i], u = live.unit, down = t < (live.down ?? -Infinity), here = u && (opened(u) || u.st === 'paperwork' || u.st === 'pull' || (u.st === 'padQueue' && !u.move)), panel = site.panels[i], target = here && !(down && !u) ? 0.1 : 1;
       panel.userData.k = mix(panel.userData.k ?? 1, target, 0.12); panel.scale.y = panel.userData.k; panel.position.y = 9 - 3.4 * panel.userData.k; panel.updateMatrix();
-      site.lamps[i].material.emissive.set(down ? '#ff3b30' : !u ? '#35e08a' : u.st === 'unloading' ? '#ffb020' : '#5aa9ff'); site.lamps[i].material.emissiveIntensity = down && Math.floor(performance.now() / 400) % 2 ? 0.2 : 2;
+      site.lamps[i].material.emissive.set(down ? '#ff3b30' : !u ? '#35e08a' : u.st === 'unloading' || u.st === 'loading' ? '#ffb020' : '#5aa9ff'); site.lamps[i].material.emissiveIntensity = down && Math.floor(performance.now() / 400) % 2 ? 0.2 : 2;
     });
     if (site.sheet) { const g = sim.gate.busy; site.sheet.visible = g?.st === 'gate'; site.sheet.position.z = Z(238 + Math.sin(performance.now() / 260) * 18); }
     const near = u => { const p = spots.get(u.key); return p && p.y > 205 && p.y < 262 && Math.abs(p.x - SITE.gateOut) < 6; }, open = [t - sim.gate.openAt < 0.22 && t >= sim.gate.openAt, sim.trucks.some(u => u.st === 'leaving' && near(u))];

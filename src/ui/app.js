@@ -59,7 +59,7 @@ function change(set, focus) {
 }
 // Picking a question also loads a site that suits it, unless the visitor already made one of their own.
 function aim(goal) {
-  state.goal = goal; store.set('goal', goal); if (goal && !state.data && mixName() !== 'Your own set-up') { Object.assign(state.cfg, cleanConfig({ ...state.cfg, ...SETUPS[QUESTIONS[goal].start].set })); store.set('cfg', state.cfg); rebuild(PREVIEW); }
+  state.goal = goal; store.set('goal', goal); if (goal && !state.data && mixName() !== 'Your own set-up') { Object.assign(state.cfg, cleanConfig({ ...state.cfg, outbound: DEFAULTS.outbound, ...SETUPS[QUESTIONS[goal].start].set, ...QUESTIONS[goal].set })); store.set('cfg', state.cfg); rebuild(PREVIEW); }
   if (goal) scene?.view(QUESTIONS[goal].view); expect(); refresh(true);
 }
 function watch(x) { apply(x.set ?? {}, true); mode('live'); if (x.events) { sim = new DockSim(day, state.cfg, x.events); foresee(); } jump(Math.max(0, x.from - 20)); toast(`Watching: ${x.name.toLowerCase()}. ${x.text}.`); }
@@ -163,8 +163,8 @@ function drawTruck() {
     put(box, h('header', h('b', `Van ${u.id}`), h(`span.tag${state.cfg.fleet === 'auto' ? '.av' : '.driver'}`, FLEETS[state.cfg.fleet].name.replace(/s$/, '')), close), h('p', stateOf(u)), h('dl', h('dt', 'Leaves at'), h('dd', clock(u.due)), u.load ? [h('dt', 'Load'), h('dd', `${Math.round(u.load * 40)} parcels`), h('dt', 'Oldest freight'), h('dd', `in since ${clock(Math.min(...u.freight.map(f => f.arrive)))}`)] : null),
       u.st === 'loading' ? h('div.meter', h('div', h('span', 'Loaded'), h('b', percent(Math.min(100, (state.t - u.tl.start) / u.tl.need * 100)))), h('i', h('em', { style: { width: `${Math.min(100, (state.t - u.tl.start) / u.tl.need * 100)}%` } }))) : null); return;
   }
-  const tl = u.tl, stay = tl.arrive != null ? (tl.out ?? state.t) - tl.arrive : null, free = state.cfg.free, kind = { dry: 'Dry pallets', reefer: 'Refrigerated', floor: 'Loose cases' }[u.type];
-  put(box, h('header', h('b', u.id), h(`span.tag${u.driverless ? '.av' : '.driver'}`, u.trailer ? 'Trailer' : u.driverless ? 'Driverless' : 'With a driver'), close), h('p', stateOf(u)), h('dl', h('dt', 'Carrier'), h('dd', u.carrier), u.stranger ? null : [h('dt', 'Load'), h('dd', `${u.pallets} pallets, ${kind.toLowerCase()}`)], h('dt', 'Slot'), h('dd', `${clock(u.appt)}${u.paced ? `, moved ${Math.round(u.paced)} min` : ''}`), h('dt', tl.arrive != null ? 'Arrived' : 'Due'), h('dd', clock(tl.arrive ?? u.arrive ?? u.appt))),
+  const tl = u.tl, stay = tl.arrive != null ? (tl.out ?? state.t) - tl.arrive : null, free = sim.freeFor(u), kind = { dry: 'Dry pallets', reefer: 'Refrigerated', floor: 'Loose cases' }[u.type];
+  put(box, h('header', h('b', u.id), h(`span.tag${u.driverless ? '.av' : '.driver'}`, u.trailer ? 'Trailer' : u.driverless ? 'Driverless' : 'With a driver'), close), h('p', stateOf(u)), h('dl', h('dt', 'Carrier'), h('dd', u.carrier), u.stranger ? null : [h('dt', 'Load'), h('dd', `${u.pallets} pallets, ${kind.toLowerCase()}`), u.full || u.st === 'loading' ? [h('dt', 'Going out'), h('dd', `${state.cfg.outPallets} pallets`)] : null], h('dt', 'Slot'), h('dd', `${clock(u.appt)}${u.paced ? `, moved ${Math.round(u.paced)} min` : ''}`), h('dt', tl.arrive != null ? 'Arrived' : 'Due'), h('dd', clock(tl.arrive ?? u.arrive ?? u.appt))),
     stay != null && !u.trailer && !u.stranger ? h('div.meter', h('div', h('span', 'Time on site'), h('b', minutes(stay))), h('i', h('em', { class: stay > free ? 'bad' : stay > free * 0.75 ? 'warn' : '', style: { width: `${Math.min(100, stay / free * 100)}%` } })), h('small', stay > free ? `${Math.round(stay - free)} min past free time` : `${Math.round(free - stay)} min of free time left`)) : null);
 }
 const verify = async u => { fleet ??= DemoFleet.create(); return (await fleet).check(u); };
