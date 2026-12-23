@@ -97,10 +97,11 @@ export class LastMile {
     this.line.sort((a, b) => a.due - b.due);
   }
 
+  // pallets sorted an hour
   rate(t) {
     const c = this.sim.cfg;
     return (this.sim.onShift(t) ? c.sorters * c.sortRate : 0) + c.sortRobots * c.sortRobotRate;
-  } // pallets sorted an hour
+  }
   take(n, arrive, key) {
     if (this.share) this.freight.push({ n: n * this.share, arrive, key });
   }

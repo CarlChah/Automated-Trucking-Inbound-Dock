@@ -61,10 +61,11 @@ test('forged identities are refused', async () => {
     bad = async truck =>
       failed(await w.dock.checkArrival(await truckMessage(truck, SITE, 'arrival', w.data, NOW), NOW));
   assert.deepEqual(await bad({ ...w.truck, key: thief }), ['identity']); // a stolen credential without the truck's key
+  // a fleet that only uses a trusted name
   assert.deepEqual(
     await bad({ id: 'T1', key: thief, credential: await issueCredential(stranger, 'T1', thief.jwk, NOW) }),
     ['identity'],
-  ); // a fleet that only uses a trusted name
+  );
   assert.deepEqual(
     await bad({
       id: 'T1',
@@ -73,10 +74,11 @@ test('forged identities are refused', async () => {
     }),
     ['identity'],
   );
+  // expired
   assert.deepEqual(
     await bad({ ...w.truck, credential: await issueCredential(w.fleet, 'T1', w.truck.key.jwk, NOW - 30 * 86400) }),
     ['identity'],
-  ); // expired
+  );
   assert.deepEqual(await bad({ ...w.truck, id: 'T9' }), ['identity']); // a real truck using another truck's name
   w.dock.revoked.add('T1');
   assert.deepEqual(await bad(w.truck), ['identity']);

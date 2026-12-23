@@ -102,9 +102,10 @@ export class Traffic {
       }
   }
 
+  // [place, minutes]
   get busiest() {
     return Object.entries(this.places)
       .filter(([k]) => k !== 'vans')
       .sort((a, b) => b[1] - a[1])[0];
-  } // [place, minutes]
+  }
 }

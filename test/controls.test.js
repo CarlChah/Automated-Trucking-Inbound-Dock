@@ -61,12 +61,13 @@ test('every slider and button changes its setting, unless it says why not', () =
   });
   for (const key of Object.keys(RANGES)) {
     let el;
+    // a few settings have no slider
     try {
       el = deck.dial(key);
     } catch (e) {
       if (/not iterable|undefined/.test(e.message)) continue;
       throw e;
-    } // a few settings have no slider
+    }
     const all = [...el.all()],
       slide = all.find(x => x.tag === 'input'),
       [less, more] = all.filter(x => x.tag === 'button');

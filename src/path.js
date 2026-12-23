@@ -104,11 +104,12 @@ function pose(leg, s) {
   return { ...on(0), h, cab: { x: hitch.x, y: hitch.y, h: Math.atan2(nose.y - hitch.y, nose.x - hitch.x) } };
 }
 
+// a van has no hinge
 function rigid(leg, s) {
   const a = leg.at(s - 4.5 * leg.gear),
     b = leg.at(s + 4.5 * leg.gear);
   return { ...leg.at(s), h: Math.atan2(b.y - a.y, b.x - a.x) };
-} // a van has no hinge
+}
 export const parked = (x, y, h) => ({ x, y, h, cab: { x: x + Math.cos(h) * 9, y: y + Math.sin(h) * 9, h } });
 
 export class Route {
@@ -163,6 +164,7 @@ export class Route {
     return t - lost;
   }
 
+  // in reverse, or just parked in reverse
   backing(t) {
     let d = this.stops.length ? this.driven(t) : t;
     for (const l of this.legs) {
@@ -170,7 +172,7 @@ export class Route {
       d -= l.time;
     }
     return !!this.legs.length && this.legs[this.legs.length - 1].gear < 0;
-  } // in reverse, or just parked in reverse
+  }
   // The stop it is making at time t: { t0, t1 } in route minutes, or null.
   stopAt(t) {
     let lost = 0;

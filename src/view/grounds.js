@@ -748,6 +748,7 @@ const tyreMarks = new THREE.MeshBasicMaterial({
 });
 
 const tapeGrey = new THREE.MeshStandardMaterial({ color: '#56606c', roughness: 0.9 });
+// the gate's scanner
 const beamSheet = new THREE.MeshBasicMaterial({
   color: '#2ff0b0',
   transparent: true,
@@ -755,7 +756,7 @@ const beamSheet = new THREE.MeshBasicMaterial({
   side: THREE.DoubleSide,
   depthWrite: false,
   blending: THREE.AdditiveBlending,
-}); // the gate's scanner
+});
 const nightInside = new THREE.MeshBasicMaterial({
   color: '#ffe2ae',
   transparent: true,

@@ -8,6 +8,7 @@ export const CX = 215,
   CY = 150; // site point at the centre of the scene
 export const X = x => x - CX,
   Z = y => y - CY;
+// each lane: where, direction, speed in units a second
 const FREEWAY = {
   y0: -262,
   y1: -196,
@@ -19,7 +20,7 @@ const FREEWAY = {
   ],
   from: -1500,
   to: 1900,
-}; // each lane: where, direction, speed in units a second
+};
 const NOISE = `float hash2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float noise2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash2(i), hash2(i + vec2(1, 0)), f.x), mix(hash2(i + vec2(0, 1)), hash2(i + vec2(1, 1)), f.x), f.y); }
   float cloud2(vec2 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { v += a * noise2(p); p = p * 2.03 + 17.0; a *= 0.5; } return v; }`;
@@ -87,6 +88,7 @@ function lumpy(geo, by, seed) {
   return geo;
 }
 
+// darker underneath
 function shaded(geo, low, high) {
   const p = geo.attributes.position,
     c = geo.attributes.color;
@@ -101,7 +103,7 @@ function shaded(geo, low, high) {
     c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k);
   }
   return geo;
-} // darker underneath
+}
 const broad = () => {
   const k = new Kit();
   for (const [x, y, z, r, s] of [
@@ -192,6 +194,7 @@ export function buildLand(scene) {
   add(shed.geometry(), paint, true);
 
   /* hills on the horizon */
+  // the roads run through gaps
   const pass = z => {
     let k = 1;
     for (const [y, w] of [
@@ -201,7 +204,7 @@ export function buildLand(scene) {
     ])
       k *= 1 - Math.exp(-(((z - Z(y)) / w) ** 4));
     return k;
-  }; // the roads run through gaps
+  };
   const ridge = (radius, high, color, phase) => {
     const n = 240,
       p = [],

@@ -190,6 +190,7 @@ export function planTour(make, from) {
   }
   steps.sort((a, b) => a.t0 - b.t0);
   const list = [];
+  // the clock never runs back
   for (const s of steps) {
     const last = list[list.length - 1];
     if (last && s.t0 < last.t1 && s.t0 - last.t0 > (last.t1 - last.t0) / 2) {
@@ -201,7 +202,7 @@ export function planTour(make, from) {
       s.t0 = last.t1;
     }
     list.push(s);
-  } // the clock never runs back
+  }
   return { id: u.id, key: u.key, arrive: u.tl.arrive, steps: list, i: 0, hold: 0, van: van?.id };
 }
 

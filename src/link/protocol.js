@@ -77,9 +77,10 @@ export class Dock {
     this.used = new Set();
   }
 
+  // { load, truck, trailer, from, to } with times in seconds
   book(b) {
     this.bookings.set(b.load, b);
-  } // { load, truck, trailer, from, to } with times in seconds
+  }
   // Checks one arrival message in order. Every result is kept, so a person can see why a truck was stopped.
   // sensed: what the gate's own cameras see, { trailer }.
   async checkArrival(token, now, sensed = {}) {

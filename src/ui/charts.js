@@ -22,10 +22,11 @@ export function hover(el, text) {
 }
 
 const clock = m => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(Math.floor(m) % 60).padStart(2, '0')}`;
+// the next round step for an axis
 const tidy = v => {
   const p = 10 ** Math.floor(Math.log10(v));
   return [1, 1.5, 2, 2.5, 3, 4, 5, 7.5, 10].find(k => k * p >= v - 1e-9) * p;
-}; // the next round step for an axis
+};
 export const frame = (box, minH = 90) => ({ W: Math.max(240, box.clientWidth), H: Math.max(minH, box.clientHeight) });
 const hourMarks = (x, y, end, every) => {
   const out = [];
@@ -250,11 +251,12 @@ export function strip(values, { target, format, better = 'low' }) {
     g = [];
   g.push(s('rect.band', { x: x(q(0.05)), y: 7, width: Math.max(3, x(q(0.95)) - x(q(0.05))), height: 24, rx: 4 }));
   if (target != null) g.push(s('line.goal', { x1: x(target), x2: x(target), y1: 4, y2: 34 }));
+  // days with nearly the same value sit above and below each other
   const lanes = [
     [19, -99],
     [12.5, -99],
     [25.5, -99],
-  ]; // days with nearly the same value sit above and below each other
+  ];
   v.forEach(a => {
     const lane = lanes.find(l => x(a) - l[1] > 6.5) ?? lanes.reduce((p, l) => (l[1] < p[1] ? l : p));
     lane[1] = x(a);

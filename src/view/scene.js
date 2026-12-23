@@ -945,6 +945,7 @@ export function createScene(canvas) {
     lens(false);
   };
 
+  // the wide lens of a vehicle's own camera
   function lens(on) {
     if (on === camera.fov > 40) return;
     camera.fov = on ? 64 : 36;
@@ -952,7 +953,7 @@ export function createScene(canvas) {
     if (on) camera.layers.enable(LAYER.sensed);
     else if (!lidar.on) camera.layers.disable(LAYER.sensed);
     if (!on && !lidar.on) lidar.track([]);
-  } // the wide lens of a vehicle's own camera
+  }
   function sense(on) {
     if (on) lidar.start();
     else lidar.stop();
@@ -1025,10 +1026,11 @@ export function createScene(canvas) {
     lidar.track(list);
   }
 
+  // look at one place, in site units
   function gaze(at, from) {
     leave();
     fly(pointOf(at), pointOf(from));
-  } // look at one place, in site units
+  }
   function cameraStep(dt) {
     if (flight) {
       const k = ease(clamp((performance.now() - flight.t0) / flight.ms, 0, 1));
@@ -1196,7 +1198,8 @@ export function createScene(canvas) {
     },
     get target() {
       return controls.target;
-    }, // clip: draw only this part of the width, for two sites in one picture
+    },
+    // clip: draw only this part of the width, for two sites in one picture
     // like: another scene whose camera this one copies
     render(sim, t, { dt = 0.016, speed = 30, selected = null, hover = null, sky: kind, like = null } = {}) {
       frame++;
@@ -1246,6 +1249,6 @@ export function createScene(canvas) {
     get fancy() {
       return fancy;
     },
-    info: () => renderer.info.render,
+    info: () => ({ ...renderer.info.render, ...renderer.info.memory }),
   };
 }

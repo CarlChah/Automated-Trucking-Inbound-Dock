@@ -945,10 +945,11 @@ function startTour() {
   showStep(0);
 }
 
+// keeps the subject clear of the tour's panel
 const aside = () => {
   if (tour) innerWidth > 760 ? scene.shift(0.13, 0) : scene.shift(0, 0.16);
   else scene?.shift(0, 0);
-}; // keeps the subject clear of the tour's panel
+};
 function endTour() {
   tour = null;
   aside();
@@ -1202,12 +1203,13 @@ function loop(now) {
       if (tag.textContent !== text) tag.textContent = text;
     }
     slow = slow * 0.95 + dt * 0.05;
+    // a slow graphics card gets fewer pixels
     if (slow > 0.04 && now > 6000 && (scene.fancy || quality > 0.8)) {
       if (scene.fancy && !versus.on) scene.plain();
       else quality = Math.max(0.8, quality - 0.3);
       slow = 0;
       resize();
-    } // a slow graphics card gets fewer pixels
+    }
   }
   drawRide();
   if (tour) {

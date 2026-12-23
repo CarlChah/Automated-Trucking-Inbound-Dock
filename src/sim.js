@@ -160,11 +160,12 @@ export class DockSim {
     this.scored = this.trucks.filter(u => u.scored);
     this.liveTrucks = day.some(a => a.mode === 'live');
     this.waiting = []; // trucks and dropped trailers that need a door
+    // shift changes and ends of breaks; dispatch() does the rest
     const wakes = new Set([
       0,
       cfg.shiftHours * 60,
       ...this.unloaders.flatMap(w => w.breaks.map(([from, min]) => from + min)),
-    ]); // shift changes and ends of breaks; dispatch() does the rest
+    ]);
     for (const m of wakes) this.daily(cfg.shiftStart * 60 - DAY + m);
     if (cfg.doorsDown)
       this.at(9 * 60, () =>
@@ -218,9 +219,10 @@ export class DockSim {
     return this;
   }
 
+  // minutes since the first shift began
   shiftMin(t = this.t) {
     return (((t - this.cfg.shiftStart * 60) % DAY) + DAY) % DAY;
-  } // minutes since the first shift began
+  }
   onShift(t = this.t) {
     return this.shiftMin(t) < this.cfg.shiftHours * 60;
   }
@@ -563,10 +565,11 @@ export class DockSim {
       u.missed = true;
       this.note(u.stranger ? null : u, `Let in without noticing: ${u.id} ${THREATS[u.threat].text}`, 'bad');
     }
+    // it got in, looks around from a holding bay and leaves
     if (u.stranger) {
       u.st = 'flagged';
       return false;
-    } // it got in, looks around from a holding bay and leaves
+    }
     return true;
   }
 
@@ -709,10 +712,11 @@ export class DockSim {
     );
   }
 
+  // a parked trailer that may leave, one with a load first
   readyStall(full = true) {
     const list = this.stalls.filter(q => q.unit?.st === 'empty');
     return list.find(q => !!q.unit.full === full) ?? list[0];
-  } // a parked trailer that may leave, one with a load first
+  }
 
   /* ---------- doors ---------- */
   fits(d, u) {
@@ -900,9 +904,10 @@ export class DockSim {
   }
 
   /* ---------- staging floor ---------- */
+  // pallets an hour
   putRate(t) {
     return (this.onShift(t) ? this.cfg.lifts * this.cfg.liftRate : 0) + this.cfg.carts * this.cfg.cartRate;
-  } // pallets an hour
+  }
   // Freight leaves the staging floor for the racks or for the sorting area. Between two events every rate is constant, because each shift change is an event.
   flow(t) {
     const s = this.staging,
@@ -961,10 +966,11 @@ export class DockSim {
 
   release(u) {
     // the work at the door is done
+    // waits for a yard tractor
     if (u.trailer) {
       u.st = 'pull';
       return;
-    } // waits for a yard tractor
+    }
     if (u.driverless) {
       this.leave(u);
       return;
@@ -973,9 +979,10 @@ export class DockSim {
     this.after(PAPERWORK, () => this.leave(u));
   }
 
+  // free time counts once for unloading and once for loading
   freeFor(u) {
     return this.cfg.free * (u.tl.load != null ? 2 : 1);
-  } // free time counts once for unloading and once for loading
+  }
   clearDoor(u) {
     const d = u.door;
     if (!d) return;
@@ -1029,12 +1036,13 @@ export class DockSim {
     );
   }
 
+  // stall → door
   fetch(T, u, d) {
     this.take(u, d);
     u.st = 'fetching';
     u.door = d;
     this.tow(T, u, d, () => this.arriveAtDoor(u, d));
-  } // stall → door
+  }
   pullEmpties() {
     // door → stall
     for (const d of this.doors) {
@@ -1064,11 +1072,12 @@ export class DockSim {
 
   /* ---------- way out ---------- */
   leave(u) {
+    // stays put until a pad is free
     if (u.driverless && (this.cfg.launchMin > 0 || this.weather()?.hold)) {
       u.st = 'padQueue';
       this.padQueue.push(u);
       return;
-    } // stays put until a pad is free
+    }
     this.exit(u);
   }
 
@@ -1270,10 +1279,11 @@ export class DockSim {
       assists: here.filter(u => u.assist).length,
       noShows: this.noShows,
       link: { ...this.link, offline: this.offline() },
+      // trailers loaded, and % of trucks that left with a load
       out: {
         loads: here.filter(u => (u.dropped ?? u).tl.loaded != null).length,
         pct: all.left ? (100 * here.filter(u => u.tl.out != null && u.full).length) / all.left : null,
-      }, // trailers loaded, and % of trucks that left with a load
+      },
       reefers: { n: cold.length, late: cold.filter(u => waited(u) > c.reeferMax).length },
       staging: { now: this.stockAt(now), peak: this.staging.peak, blocked: this.staging.blocked },
       stages: this.stages(),

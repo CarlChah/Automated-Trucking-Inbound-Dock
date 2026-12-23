@@ -3,13 +3,14 @@ import * as THREE from 'three';
 import { GRID } from '../traffic.js';
 import { X, Z } from './land.js';
 
+// green, yellow, orange, red
 const RAMP = [
   [0, 47, 240, 176, 0],
   [0.12, 47, 240, 176, 120],
   [0.4, 255, 214, 64, 190],
   [0.7, 255, 128, 40, 215],
   [1, 255, 52, 72, 235],
-]; // green, yellow, orange, red
+];
 export const RED = 18; // minutes on one spot that count as full red
 const color = v => {
   let i = 1;
