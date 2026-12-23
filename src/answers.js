@@ -5,6 +5,7 @@ import { trucksNeeded, tripsADay } from './fleet.js';
 import { average } from './score.js';
 
 const mins = m => (m < 100 ? `${Math.round(m)} min` : `${Math.floor(Math.round(m) / 60)} h ${String(Math.round(m) % 60).padStart(2, '0')}`);
+const trucks = n => `${n} ${n === 1 ? 'truck' : 'trucks'}`;
 const cap = s => s[0].toUpperCase() + s.slice(1);
 
 export const QUESTIONS = {
@@ -19,7 +20,7 @@ export const QUESTIONS = {
 /* ---------- how far can it go ---------- */
 export async function askGrowth(at, cfg, { values, from, targets = TARGETS, ...more }) {
   const r = await growth(at, cfg, { values, from, targets, ...more }); if (!r) return null; const last = values.at(-1), past = r.broke && (r.limit == null || r.limit < from);
-  return { ...r, title: past ? `It is past its limit at ${from} trucks a day` : r.broke ? `It can take ${r.limit} trucks a day` : `It can take at least ${last} trucks a day`,
+  return { ...r, title: past ? `It is past its limit at ${trucks(from)} a day` : r.broke ? `It can take ${trucks(r.limit)} a day` : `It can take at least ${trucks(last)} a day`,
     text: past ? `${cap(r.broke.text)}. The list shows what fixes that.` : r.broke ? `You plan ${from}. At ${r.broke.v}, ${r.broke.text}.` : 'Nothing breaks in the range that was tried.', good: !past };
 }
 export async function askReady(days, cfg, { targets = TARGETS, ...more } = {}) {
@@ -38,9 +39,10 @@ export async function askJam(at, cfg, { values, from, onStep = () => true, pause
     at0[k] = average(at(from, 6), { ...used, ...s.set, volume: from }); await pause(); if (onStep({ done: done++, of }) === false) return null; curves[k] = [];
     for (const v of values) { curves[k].push(average(at(v, 2), { ...used, ...s.set, volume: v }).all.turn); await pause(); if (onStep({ done: done++, of }) === false) return null; }
   }
-  const { person, yours, extra } = at0, adds = yours.all.turn - person.all.turn, worst = extra.all.turn - person.all.turn, jam = yours.care.queue > person.care.queue + 1.5 || adds > 0.15 * person.all.turn, parts = [['its inspection', used.launchMin && used.share ? used.launchMin : 0], ['waiting for a door', yours.doorWait ?? 0], ['the gate', yours.wait ?? 0]].sort((a, b) => b[1] - a[1])[0];
-  return { at: at0, curves, values, share: used.share, assumed: used !== cfg, adds, jam, title: jam ? 'Yes, they slow the site down' : 'No, not at this size',
-    text: `Careful driving ${adds < 0.5 ? 'adds almost nothing to' : `adds about ${mins(adds)} to`} a visit of ${mins(yours.all.turn)}. Extra careful trucks would add ${mins(Math.max(0, worst))}. ${jam ? '' : `What really takes the time is ${parts[0]}, at ${mins(parts[1])}.`}`.trim(), good: !jam };
+  const { person, yours, extra } = at0, adds = yours.all.turn - person.all.turn, worst = extra.all.turn - person.all.turn, jam = yours.care.queue > person.care.queue + 1.5 || adds > 0.15 * person.all.turn, parts = [['its inspection', yours.av.turn != null ? used.launchMin : 0], ['waiting for a door', yours.doorWait ?? 0], ['the gate', yours.wait ?? 0]].sort((a, b) => b[1] - a[1])[0];
+  const base = { at: at0, curves, values, share: used.share, assumed: used !== cfg, adds, jam }; if (!yours.finished) return { ...base, title: 'The site is too full to tell', text: 'Freight is left over at the end of the day, however the trucks drive. "Trucks a day" shows what fixes that.', good: false };
+  return { ...base, title: jam ? 'Yes, they slow the site down' : 'No, not at this size',
+    text: `Careful driving ${adds < 0.5 ? 'adds almost nothing to' : `adds about ${mins(adds)} to`} a visit of ${mins(yours.all.turn)}. Extra careful trucks would add ${mins(Math.max(0, worst))}. ${jam || parts[1] < 1 ? '' : `What really takes the time is ${parts[0]}, at ${mins(parts[1])}.`}`.trim(), good: !jam };
 }
 
 /* ---------- the fleet that serves it ---------- */
@@ -50,7 +52,7 @@ export async function routeTimes(days, cfg, { onStep = () => true, pause = async
 }
 export function askRoute(times, cfg, loads) {
   const trip = (kind, more) => ({ miles: cfg.routeMiles, speed: cfg.routeSpeed, usable: cfg.uptime, site: times[kind], driver: kind === 'driver', loads, ...more }), need = (kind, more) => trucksNeeded(trip(kind, more)), av = Math.ceil(need('av')), driver = Math.ceil(need('driver')), hour = need('av', { site: times.av + 60 }) - need('av');
-  return { av, driver, trips: { av: tripsADay(trip('av')), driver: tripsADay(trip('driver')) }, need, hour, title: av < driver ? `${av} driverless trucks do the work of ${driver}` : `It takes ${av} trucks either way`,
+  return { av, driver, trips: { av: tripsADay(trip('av')), driver: tripsADay(trip('driver')) }, need, hour, title: av < driver ? `${av} driverless ${av === 1 ? 'truck does' : 'trucks do'} the work of ${driver}` : `It takes ${trucks(av)} either way`,
     text: `Each one makes ${tripsADay(trip('av')).toFixed(1)} round trips a day on this route. With a driver it is ${tripsADay(trip('driver')).toFixed(1)}, because one person can only work so many hours a day. An extra hour at each end costs ${hour.toFixed(1)} more driverless trucks.`, good: av < driver };
 }
 

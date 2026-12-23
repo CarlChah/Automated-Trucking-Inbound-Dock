@@ -33,7 +33,7 @@ function days(n, volume) {   // typical days for averages: sample days, or the c
 }
 function volumes() {   // the numbers of trucks a day to try, from a quiet site to more than twice the plan
   if (!state.data) return { from: state.cfg.volume, values: Array.from({ length: 17 }, (_, i) => 10 + i * 5) };
-  const n = Math.max(1, Math.round(days(5).reduce((a, d) => a + d.base.length, 0) / 5)), step = Math.max(1, Math.round(n / 7)); return { from: n, values: Array.from({ length: 17 }, (_, i) => n + (i - 6) * step).filter(v => v > 0) };
+  const n = Math.max(1, Math.round(days(5).reduce((a, d) => a + d.base.length, 0) / 5)), step = Math.ceil(Math.max(60, n * 2.4) / 16), low = (n - 1) % step + 1; return { from: n, values: Array.from({ length: 17 }, (_, i) => low + i * step) };
 }
 const siteKey = c => ['layout', 'doors', 'autoDoors', 'stalls', 'pads', 'yardTractors', 'autoGate', 'autoYard', 'lifts', 'carts', 'vanBays', 'sorters', 'sortRobots'].map(k => c[k]).join() + (c.lastMile > 0);
 let built = '';
@@ -70,7 +70,7 @@ const mixName = () => { const c = state.cfg, own = Object.values(SETUPS).find(x 
 function expect() {
   const k = average(days(4), state.cfg), before = guess; guess = k; const issues = problems(state.cfg, base()); if (!issues.length && !k.finished) issues.push('More arrives than this site can unload. Add robots, crews or hours.');
   const row = (name, f, show, eps) => { const v = f(k), d = before && f(before) != null && v != null ? v - f(before) : 0; return h('div', h('span', name), h('b', show(v)), Math.abs(d) > eps ? h(`i.${d < 0 ? 'down' : 'up'}`, `${d < 0 ? '▾' : '▴'} ${show(Math.abs(d))}`) : null); };
-  put($('expect'), state.goal ? h('p.goal', QUESTIONS[state.goal].name) : null, h('h2', mixName()), h('p', `${base().length} trucks a day${state.data ? ' from your data' : ''}, ${FREIGHT[Object.keys(FREIGHT).find(f => FREIGHT[f].set.reefer === state.cfg.reefer && FREIGHT[f].set.floor === state.cfg.floor)]?.name.toLowerCase() ?? 'your own mix'}`),
+  put($('expect'), state.goal ? h('p.goal', QUESTIONS[state.goal].name) : null, h('h2', mixName()), h('p', `${base().length} ${base().length === 1 ? 'truck' : 'trucks'} a day${state.data ? ' from your data' : ''}, ${FREIGHT[Object.keys(FREIGHT).find(f => FREIGHT[f].set.reefer === state.cfg.reefer && FREIGHT[f].set.floor === state.cfg.floor)]?.name.toLowerCase() ?? 'your own mix'}`),
     h('div.nums', row('Truck time on site', x => x.all.turn, minutes, 1), row('Held past free time', x => x.all.heldPct, percent, 1), state.cfg.lastMile ? row('From truck to van', x => x.vans.handoff, minutes, 2) : row('Arrival to empty', x => x.toEmpty, minutes, 2), row('Cost a day', x => x.cost, money, 25)),
     issues.length ? h('p.warn', icon('alert', 15), issues[0]) : null, h('div.go', button('Start the day', () => mode('live'), { cls: 'primary big', ico: 'play' }), state.goal ? button('Get the answer', () => mode('improve'), { ico: 'target' }) : null, button('Follow one load', () => { mode('live'); startTour(); }, { ico: 'route', title: 'A short tour from the highway to the delivery van' })));
 }
