@@ -30,7 +30,8 @@ const PATHS = {
 export const icon = (name, size = 18) => s('svg.icon', { viewBox: '0 0 24 24', width: size, height: size, 'aria-hidden': 'true' }, s('path', { d: PATHS[name] ?? '' }));
 export const button = (text, onclick, { cls = '', ico, title, pressed, disabled } = {}) => h(`button.btn${cls ? `.${cls}` : ''}`, { type: 'button', onclick, title, 'aria-label': text ? null : title, 'aria-pressed': pressed == null ? null : String(pressed), disabled: !!disabled }, ico && icon(ico), text);
 
-export function toast(text, kind = 'info') { ($('dialog').open ? $('dialog') : document.body).append($('toasts')); const el = h(`div.toast.${kind}`, { role: 'status' }, text); $('toasts').append(el); setTimeout(() => el.classList.add('out'), 4200); setTimeout(() => el.remove(), 4800); }
+let stack = null;   // kept here, because a new dialog clears what the last one held
+export function toast(text, kind = 'info') { ($('dialog').open ? $('dialog') : document.body).append(stack ??= $('toasts')); const el = h(`div.toast.${kind}`, { role: 'status' }, text); stack.append(el); setTimeout(() => el.classList.add('out'), 4200); setTimeout(() => el.remove(), 4800); }
 export function saveFile(name, data, type) {   // `window.saveFile` lets a host page save files its own way
   const blob = data instanceof Blob ? data : new Blob([data], { type }); if (window.saveFile) return window.saveFile(name, blob);
   const a = h('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
