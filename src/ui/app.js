@@ -13,6 +13,7 @@ import { $, button, h, icon, minutes, money, percent, put, store, toast } from '
 import { Improve } from './improve.js';
 import { Setup } from './setup.js';
 import { planTour, stepTour, tourSpeed } from './tour.js';
+import { STEPS, mind } from '../mind.js';
 
 const SEED = 2026, PREVIEW = 7.4 * 60, START = 5.6 * 60, SPEEDS = [3, 20, 60, 300];
 const framed = window.self !== window.top;   // inside another page, a link to this address would not open there
@@ -100,20 +101,27 @@ function select(key) { if (key !== state.selected) camera(null); state.selected 
 // The camera that stays with a vehicle. Riding along runs close to real speed, and the old speed comes back afterwards.
 let before = null;
 function camera(way) {
-  const now = scene?.riding, close = way === 'ride' || way === 'sensors'; if (!scene || way === now) return; scene.orbit(0); scene.follow(way ? state.selected : null, way ?? undefined);
+  const now = scene?.riding, close = !!way && way !== 'follow'; if (!scene || way === now) return; scene.orbit(0); scene.follow(way ? state.selected : null, way ?? undefined);
   if (close && before == null) { before = state.speed; state.speed = SPEEDS[0]; drawPlayer(); } if (!close && before != null) { state.speed = before; before = null; drawPlayer(); }
   document.body.classList.toggle('sensing', way === 'sensors'); if (state.selected) drawTruck();
 }
 const selfDriving = u => (u.van ? state.cfg.fleet === 'auto' : u.home ? state.cfg.autoYard : u.driverless && !u.trailer);
 function drawRide() {   // speed, gear and distance to go, and a name on everything the scanner tracks
-  const way = scene?.riding, u = way && way !== 'follow' && state.mode === 'live' && unitOf(state.selected), tags = $('tracks'); $('ride').hidden = !u; if (!u || way !== 'sensors') { if (tags.childElementCount) put(tags); } if (!u) return;
+  const way = scene?.riding, u = way && way !== 'follow' && state.mode === 'live' && unitOf(state.selected), tags = $('tracks'); const sees = way === 'sensors' || way === 'camera'; $('ride').hidden = !u; drawMind(u); if (!u || !sees) { if (tags.childElementCount) put(tags); } if (!u) return;
   const road = u.st === 'approach', at = t => scene.pose(sim, u, t), t = state.t, a = at(t), b = at(t + 0.01), p = a.cab ?? a, q = b.cab ?? b, run = ((q.x - p.x) * Math.cos(p.h) + (q.y - p.y) * Math.sin(p.h)) / 0.01, mph = Math.abs(run) * FEET * 60 / 5280, togo = u.move ? u.move.route.ahead(t - u.move.t0).reduce((s, x, i, all) => s + (i ? Math.hypot(x.x - all[i - 1].x, x.y - all[i - 1].y) : 0), 0) * FEET : 0;
-  const near = way === 'sensors' ? scene.tracks().length : 0; put($('ride'), h('div.speedo', h('b', mph < 0.3 ? '0' : mph.toFixed(mph < 10 ? 1 : 0)), h('span', 'mph')), h('div.gear', ['P', 'R', 'D'].map(g => h(`i${g === (mph < 0.3 ? 'P' : run < 0 ? 'R' : 'D') ? '.on' : ''}`, g))), h('div.what', h('b', stateOf(u)), h('span', road || a.fast ? 'On the highway' : togo > 5 ? `${Math.round(togo)} ft to go` : 'Standing still')), way === 'sensors' ? h('div.what', h('b', `${near} vehicle${near === 1 ? '' : 's'} nearby`), h('span', 'Laser scan of the scene around it')) : null);
-  if (way === 'sensors') { const placed = []; put(tags, ...scene.tracks().filter(o => !placed.some(p => Math.abs(p.sx - o.sx) < 96 && Math.abs(p.sy - o.sy) < 24) && placed.push(o)).map(o => h('span', { style: { transform: `translate(${o.sx.toFixed(1)}px,${o.sy.toFixed(1)}px) translate(-50%,-100%)`, '--c': o.color } }, o.name, h('i', `${Math.round(o.far * FEET)} ft`)))); }
+  const near = sees ? scene.near().length : 0; put($('ride'), h('div.speedo', h('b', mph < 0.3 ? '0' : mph.toFixed(mph < 10 ? 1 : 0)), h('span', 'mph')), h('div.gear', ['P', 'R', 'D'].map(g => h(`i${g === (mph < 0.3 ? 'P' : run < 0 ? 'R' : 'D') ? '.on' : ''}`, g))), h('div.what', h('b', stateOf(u)), h('span', road || a.fast ? 'On the highway' : togo > 5 ? `${Math.round(togo)} ft to go` : 'Standing still')), sees ? h('div.what', h('b', `Tracking ${near}`), h('span', way === 'sensors' ? 'Laser scan of the scene around it' : scene.rear ? 'Rear camera' : 'Front camera')) : null);
+  if (sees) { const placed = []; put(tags, ...scene.tracks().filter(o => !placed.some(p => Math.abs(p.sx - o.sx) < 96 && Math.abs(p.sy - o.sy) < 24) && placed.push(o)).map(o => h('span', { style: { transform: `translate(${o.sx.toFixed(1)}px,${o.sy.toFixed(1)}px) translate(-50%,-100%)`, '--c': o.color } }, o.name, h('i', `${Math.round(o.far * FEET)} ft`)))); }
+}
+// What a self-driving vehicle is doing, why, and what it is watching for.
+let thought = '';
+function drawMind(u) {
+  const box = $('mind'); if (!u || !selfDriving(u) || document.body.dataset.mode !== 'live') { box.hidden = true; thought = ''; return; }
+  const m = mind(sim, u, state.t, scene.near().map(o => ({ name: o.name, far: o.far * FEET, person: o.name === 'Person' }))), key = JSON.stringify(m); box.hidden = false; if (key === thought) return; const fresh = !thought || JSON.parse(thought).doing !== m.doing; thought = key;
+  put(box, h('div.stage', STEPS.map((name, i) => h(`i${i < m.step ? '.done' : i === m.step ? '.on' : ''}`, { title: name }))), h('small', `${STEPS[m.step]} · step ${m.step + 1} of ${STEPS.length}`), h('h3', { style: fresh ? { animation: 'tick .35s both' } : {} }, m.doing), h('p', h('b', 'Why: '), m.why), h('h4', 'Watching for'), h('ul', m.watch.map(w => h(`li.${w.state}`, h('b', w.what), h('span', w.text)))));
 }
 function drawTruck() {
   const box = $('truck-info'), u = state.selected && unitOf(state.selected); $('truck').hidden = !u; if (!u) { if (state.selected) camera(null); state.selected = null; return; }
-  const way = scene?.following === state.selected ? scene?.riding : null, follow = h('div.speeds.cams', { role: 'group', 'aria-label': 'Camera' }, [['follow', 'Follow'], ['ride', 'Ride along'], ...(selfDriving(u) ? [['sensors', 'Its sensors']] : [])].map(([k, n]) => h('button', { type: 'button', 'aria-pressed': String(way === k), onclick: () => camera(way === k ? null : k) }, n))), security = u.driverless && !u.trailer && !u.home && u.tl.arrive != null, acts = `${state.selected}|${way}|${security}`, close = button('', () => select(null), { ico: 'close', cls: 'ghost small', title: 'Close' });
+  const way = scene?.following === state.selected ? scene?.riding : null, follow = h('div.speeds.cams', { role: 'group', 'aria-label': 'Camera' }, [['follow', 'Follow'], ['ride', 'Ride along'], ...(selfDriving(u) ? [['camera', 'Its camera'], ['sensors', 'Its laser']] : [])].map(([k, n]) => h('button', { type: 'button', 'aria-pressed': String(way === k), onclick: () => camera(way === k ? null : k) }, n))), security = u.driverless && !u.trailer && !u.home && u.tl.arrive != null, acts = `${state.selected}|${way}|${security}`, close = button('', () => select(null), { ico: 'close', cls: 'ghost small', title: 'Close' });
   if ($('truck-acts').dataset.for !== acts) {   // the buttons stay in place while the text above them changes, so a click is never lost
     $('truck-acts').dataset.for = acts; put($('truck-acts'), follow, security ? button('See its signed message', () => verify(u).then(r => messageDialog(u, r)), { ico: 'shield', cls: 'small' }) : null);
   }

@@ -69,6 +69,11 @@ export const DEFAULTS = {
   avSpread: 10,
   assist: 5,          // % of driverless docking or parking moves that need remote help
   assistMin: 10,
+  // careful driving: how a self-driving truck, yard tractor or van moves around the site
+  avPace: 75,         // % of the speed a driver uses in the yard
+  avGap: 10,          // ft of extra room it keeps from anything else that moves
+  footfall: 12,       // people an hour who cross a truck lane while the crews are there; a quarter of that at other times
+  avStop: 25,         // s it stands still each time, until the person is well clear
   gateManual: 5,      // min per truck at a staffed gate
   gateAuto: 0.5,
   launchMin: 30,      // min per pre-departure inspection
@@ -95,7 +100,7 @@ export const RANGES = {
   robots: [0, 8, 1], robotRate: [6, 60, 2], caseRobots: [0, 6, 1], caseRobotRate: [200, 1000, 50],
   lifts: [0, 12, 1], liftRate: [8, 50, 1], carts: [0, 20, 1], cartRate: [4, 30, 1],
   stormStart: [0, 20, 1], stormHours: [1, 12, 1], doorsDown: [0, 6, 1], late: [0, 40, 1], noShow: [0, 20, 1], qc: [0, 50, 1], qcMin: [5, 90, 5], fault: [0, 40, 1], faultMin: [2, 60, 1],
-  driverSpread: [0, 60, 5], avSpread: [0, 60, 5], assist: [0, 50, 1], assistMin: [2, 60, 1],
+  driverSpread: [0, 60, 5], avSpread: [0, 60, 5], assist: [0, 50, 1], assistMin: [2, 60, 1], avPace: [40, 100, 5], avGap: [0, 40, 5], footfall: [0, 60, 2], avStop: [5, 120, 5],
   gateManual: [1, 15, 0.5], gateAuto: [0.25, 5, 0.25], launchMin: [0, 60, 5], reeferMax: [30, 480, 15],
   free: [60, 240, 15], detRate: [25, 150, 5], wage: [15, 45, 0.25], benefits: [0, 80, 1],
   robotDay: [0, 1000, 25], cartDay: [0, 500, 10], yardDay: [0, 1000, 25], gateDay: [0, 500, 25], doorDay: [0, 300, 5], stallDay: [0, 60, 1], sortDay: [0, 1000, 25], bayDay: [0, 150, 5],
@@ -104,12 +109,12 @@ export const RANGES = {
 
 // Four steps from a conventional site to one with nobody on the floor.
 // Volume, freight, doors, stalls, rates and rules stay as the user set them, so the steps compare like for like.
-const STAFFED = { layout: 'shared', autoGate: false, autoYard: false, yardTractors: 1, robots: 0, caseRobots: 0, crews: 4, lifts: 3, carts: 0, sorters: 4, sortRobots: 0, fleet: 'van', shiftHours: 16 };
+const STAFFED = { layout: 'shared', autoGate: false, autoYard: false, yardTractors: 1, robots: 0, caseRobots: 0, crews: 4, lifts: 3, carts: 0, sorters: 4, sortRobots: 0, fleet: 'van', shiftHours: 16, footfall: 16 };
 export const SETUPS = {
   today: { name: 'Conventional site', text: 'Drivers in every truck, people at the gate, in the yard and on the floor.', set: { ...STAFFED, share: 0, aroundClock: false, link: false } },
   lane: { name: 'First driverless lane', text: 'Four in ten trucks come without a driver. They plan their arrival with the site and wait at a door.', set: { ...STAFFED, share: 40, avMode: 'door', aroundClock: false, link: true, autoGate: true } },
-  hub: { name: 'Driverless hub', text: 'Most trucks drop a trailer day or night. The yard drives itself and robots work beside a small crew.', set: { share: 80, avMode: 'drop', aroundClock: true, link: true, layout: 'split', autoGate: true, autoYard: true, yardTractors: 2, robots: 2, caseRobots: 1, crews: 2, lifts: 2, carts: 4, sorters: 1, sortRobots: 2, fleet: 'van', shiftHours: 16 } },
-  dark: { name: 'Lights-out hub', text: 'No drivers and nobody on the floor. Trucks, yard, robots and delivery vans all run themselves, day and night.', set: { share: 100, avMode: 'drop', aroundClock: true, link: true, layout: 'shared', autoGate: true, autoYard: true, yardTractors: 2, robots: 3, caseRobots: 1, crews: 0, lifts: 0, carts: 7, sorters: 0, sortRobots: 3, fleet: 'auto', shiftHours: 16 } },
+  hub: { name: 'Driverless hub', text: 'Most trucks drop a trailer day or night. The yard drives itself and robots work beside a small crew.', set: { share: 80, avMode: 'drop', aroundClock: true, link: true, layout: 'split', autoGate: true, autoYard: true, yardTractors: 2, robots: 2, caseRobots: 1, crews: 2, lifts: 2, carts: 4, sorters: 1, sortRobots: 2, fleet: 'van', shiftHours: 16, footfall: 8 } },
+  dark: { name: 'Lights-out hub', text: 'No drivers and nobody on the floor. Trucks, yard, robots and delivery vans all run themselves, day and night.', set: { share: 100, avMode: 'drop', aroundClock: true, link: true, layout: 'shared', autoGate: true, autoYard: true, yardTractors: 2, robots: 3, caseRobots: 1, crews: 0, lifts: 0, carts: 7, sorters: 0, sortRobots: 3, fleet: 'auto', shiftHours: 16, footfall: 2 } },
 };
 
 // What takes the freight the last miles. pallets: what fits, counted in inbound pallets. min: loading time when full.

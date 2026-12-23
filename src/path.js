@@ -2,7 +2,7 @@
 // A position on a route is the middle of the trailer, or of the van. Lengths are site units, times are minutes.
 // v, rev: forward and reverse speed. turn: turning radius. past: how far past the turn it pulls before reversing.
 export const TRUCK = { v: 380, rev: 230, turn: 20, past: 20 }, VAN = { v: 330, rev: 150, turn: 9, past: 8, rigid: true };
-const RAMP = 0.06;   // min to reach full speed
+const RAMP = 0.06;   // min to reach full speed, or to stop
 
 const sub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y }), len = v => Math.hypot(v.x, v.y);
 const unit = v => { const l = len(v) || 1; return { x: v.x / l, y: v.y / l }; };
@@ -65,16 +65,29 @@ export class Route {
       this.legs.push(new Leg(rounded(forward, turn), 1, v * pace), new Leg(rounded([stop, slot.road, slot], turn), -1, rev * pace));
     } else this.legs.push(new Leg(rounded(forward, turn), 1, v * pace));
     this.legs = this.legs.filter(l => l.length > 0); this.time = this.legs.reduce((a, l) => a + l.time, 0);
-    const end = this.at(this.time); this.end = { x: end.x, y: end.y, h: slot ? Math.atan2(slot.road.y - slot.y, slot.road.x - slot.x) : end.h };
+    this.stops = []; const end = this.at(this.time); this.end = { x: end.x, y: end.y, h: slot ? Math.atan2(slot.road.y - slot.y, slot.road.x - slot.x) : end.h };
   }
+  // Stand still for `min` minutes after `t` minutes of driving. It brakes before that point and pulls away again after it.
+  stop(t, min) { this.stops.push({ t, min }); this.stops.sort((a, b) => a.t - b.t); this.time += min + RAMP; }
+  driven(t) {   // minutes of driving done at time t, with the stops taken out
+    let lost = 0;
+    for (const s of this.stops) {
+      const u = t - (s.t - RAMP / 2 + lost); if (u <= 0) break; if (u < RAMP) return s.t - RAMP / 2 + u - u * u / (2 * RAMP); if (u < RAMP + s.min) return s.t; if (u < 2 * RAMP + s.min) return s.t + (u - RAMP - s.min) ** 2 / (2 * RAMP);
+      lost += s.min + RAMP;
+    }
+    return t - lost;
+  }
+  backing(t) { let d = this.stops.length ? this.driven(t) : t; for (const l of this.legs) { if (d <= l.time) return l.gear < 0; d -= l.time; } return !!this.legs.length && this.legs[this.legs.length - 1].gear < 0; }   // in reverse, or just parked in reverse
+  // The stop it is making at time t: { t0, t1 } in route minutes, or null.
+  stopAt(t) { let lost = 0; for (const s of this.stops) { const t0 = s.t - RAMP / 2 + lost, t1 = t0 + 2 * RAMP + s.min; if (t >= t0 && t < t1) return { t0, t1, min: s.min }; lost += s.min + RAMP; } return null; }
   at(t) {
-    if (!this.legs.length) return parked(this.from.x, this.from.y, this.from.h);
+    if (this.stops?.length) t = this.driven(t); if (!this.legs.length) return parked(this.from.x, this.from.y, this.from.h);
     let leg = this.legs[0]; for (const l of this.legs) { leg = l; if (t <= l.time) break; if (l !== this.legs[this.legs.length - 1]) t -= l.time; }
     return this.pose(leg, leg.travelled(t));
   }
   // What is still ahead at time t, for drawing the planned route.
   ahead(t) {
-    const out = [];
+    const out = []; if (this.stops.length) t = this.driven(t);
     for (const l of this.legs) { if (t < l.time) { const s = l.travelled(Math.max(0, t)); out.push(l.at(s), ...l.pts.filter((_, i) => l.s[i] > s)); } t -= l.time; }
     return out;
   }
@@ -82,7 +95,7 @@ export class Route {
 
 // The room left between two moving trucks: the smallest distance between three circles along each body, less the width they need.
 const BODY = [14, 0, -14], WIDTH = 11;
-export function gap(a, b) {
+export function gap(a, b) {   // below 0: they touch
   const apart = Math.hypot(a.x - b.x, a.y - b.y); if (apart > 60) return apart - 34 - WIDTH;   // no circle is more than 17 from the middle
   let best = Infinity;
   for (const i of BODY) for (const j of BODY) {

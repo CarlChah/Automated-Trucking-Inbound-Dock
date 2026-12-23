@@ -6,8 +6,11 @@
 import { CASES, DAY, SECURITY, THREATS, WEATHER } from './config.js';
 import { LastMile } from './lastmile.js';
 import { CLOSING, Route, gap, parked } from './path.js';
+import { rng } from './schedule.js';
 import { SITE, buildBays, buildDoors, buildHomes, buildPads, buildStalls, queueSpot, roads } from './site.js';
 
+const FEET = 1.5;            // one unit of the site plan
+const DRIVER_STOP = 8;       // s a driver waits for somebody on foot: a wave, and they go
 const HOOK = 4, UNHOOK = 3; // min to couple or uncouple a trailer: lines, landing gear, checks
 const SETUP = 5;            // min per trailer before pallets move: door, plate, first count
 const COLD = 8;             // more min for a refrigerated trailer: temperature check and log
@@ -42,6 +45,8 @@ class EventQueue {   // binary heap ordered by time, then by insertion
 }
 
 const clock = t => { const m = ((Math.round(t) % DAY) + DAY) % DAY; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+const selfDriving = (u, c) => (u.home ? c.autoYard : !!u.driverless);
+const hash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 const overlap = (a, b, lo, hi) => Math.max(0, Math.min(b, hi) - Math.max(a, lo));
 
 // Two short breaks and a meal in every 8 hours, as [minutes into the shift, length]. Every second crew goes half an hour later, so the dock never empties.
@@ -59,7 +64,7 @@ export class DockSim {
     this.tractors = buildHomes(cfg.yardTractors).map((home, k) => ({ id: `T${k + 1}`, x: home.x, y: home.y, h: home.h, home, at: home, bare: true, task: null, jobs: [] }));
     this.gate = { queue: [], busy: null, openAt: -Infinity };
     this.link = { down: -Infinity, planned: 0, paced: 0, checked: 0, reviewed: 0, blocked: 0, breaches: 0 };
-    this.moving = [];
+    this.moving = []; this.care = { moves: 0, stops: 0, stopped: 0, slower: 0, room: 0, queue: 0 };   // what careful driving costs today: stops, and minutes
     this.padQueue = [];
     this.trucks = [];
     this.noShows = day.filter(a => a.noShow).length; this.lastMile = new LastMile(this, day);
@@ -106,20 +111,28 @@ export class DockSim {
   // Routes are known in advance, so a truck holds still until its whole route is clear of the ones already rolling.
   drive(u, slot, then, pts) {
     const from = { x: u.x, y: u.y, h: u.h }, start = u.at ? u.at.road : from;
-    const route = new Route(from, pts ?? roads(start, slot.road), slot, this.weather()?.pace);
+    const c = this.cfg, careful = selfDriving(u, c), pace = (this.weather()?.pace ?? 1) * (careful ? c.avPace / 100 : 1), route = new Route(from, pts ?? roads(start, slot.road), slot, pace), usual = route.time;
+    const met = this.crossing(u, route); if (met != null) route.stop(met, (careful ? c.avStop : Math.min(c.avStop, DRIVER_STOP)) / 60);
     this.moving = this.moving.filter(m => m.t0 + m.route.time > this.t);
-    let t0 = this.t; for (let k = 0; k < 40 && this.blocked(route, t0); k++) t0 += 0.1;   // after 4 min it goes anyway
-    const move = { route, t0 }; this.moving.push(move);
+    let t0 = this.t; for (let k = 0; k < 80 && this.blocked(route, t0, careful, k < 40 ? c.avGap / FEET : 0); k++) t0 += 0.1;   // after 4 min it settles for less room, after 8 it goes anyway
+    if (this.t >= 0 && this.t < DAY) { const k = this.care; k.room += t0 - this.t; if (careful) { k.moves++; k.slower += usual * (1 - c.avPace / 100); if (met != null) { k.stops++; k.stopped += route.time - usual; } } }
+    const move = { route, t0, careful }; this.moving.push(move);
     Object.assign(u, { x: route.end.x, y: route.end.y, h: route.end.h, at: slot, move });
     this.at(t0 + route.time, () => { u.move = null; then(); });
     return t0;
   }
-  blocked(route, t0) {
+  // Somebody on foot crosses in front of it, at a moment that depends on the truck and the move alone. → minutes into the drive, or null
+  crossing(u, route) {
+    const c = this.cfg, first = route.legs[0], R = rng(hash(`${u.key ?? u.id}|${u.n = (u.n ?? 0) + 1}`) ^ Math.floor((this.trucks[0]?.luck ?? 0) * 1e9)), odds = 1 - Math.exp(-c.footfall * (this.onShift() ? 1 : 0.25) / 60 * route.time * 0.5); if (!first || first.time < 0.3 || R() > odds) return null;
+    for (let k = 0; k < 4; k++) { const t = first.time * (0.2 + 0.6 * R()), p = route.at(t); if (p.y > SITE.by1 + 12 && p.y < SITE.gateY - 22 && p.x > SITE.rx0 && p.x < SITE.gateIn + 6) return t; } return null;
+  }
+  blocked(route, t0, careful, more) {
     for (const m of this.moving) {
+      const room0 = careful || m.careful ? more : 0;
       const end = Math.min(t0 + route.time, m.t0 + m.route.time);
       for (let t = Math.max(t0, m.t0); t < end;) {
-        const room = gap(route.at(t - t0), m.route.at(t - m.t0)); if (room < 0) return true;
-        t += Math.max(0.01, room / CLOSING);   // they cannot meet sooner than this
+        const room = gap(route.at(t - t0), m.route.at(t - m.t0)); if (room < room0) return true;
+        t += Math.max(0.01, (room - room0) / CLOSING);   // they cannot meet sooner than this
       }
     }
     return false;
@@ -197,7 +210,7 @@ export class DockSim {
     u.st = 'approach'; this.at(u.arrive, () => this.arriveAtGate(u));
   }
   arriveAtGate(u) {
-    u.st = 'gateQueue'; u.tl.arrive = this.t; this.gate.queue.push(u); Object.assign(u, queueSpot(this.gate.queue.length - 1));
+    u.st = 'gateQueue'; u.tl.arrive = this.t; this.gate.queue.push(u); if (this.t >= 0 && this.t < DAY) this.care.queue = Math.max(this.care.queue, this.gate.queue.length); Object.assign(u, queueSpot(this.gate.queue.length - 1));
     this.note(u, `${u.id} at the gate, ${u.driverless ? 'driverless' : 'with driver'}`);
     this.gateNext();
   }
@@ -392,7 +405,7 @@ export class DockSim {
   exit(u) {
     this.clearDoor(u); this.freeBay(u); u.door = null; u.st = 'leaving'; const gate = { x: SITE.gateOut, y: SITE.gateY }, start = u.at.road;
     this.drive(u, null, () => { u.st = 'gone'; }, [...roads(start, { x: SITE.rx1, y: SITE.ry1 }), gate, { x: SITE.gateOut, y: SITE.roadOut }, { x: SITE.far, y: SITE.roadOut }]);
-    u.tl.exitGate = u.move.t0 + Math.max(0, u.move.route.time - (SITE.gateOut - SITE.far + 50) / (380 * (this.weather()?.pace ?? 1)));
+    u.tl.exitGate = u.move.t0 + Math.max(0, u.move.route.time - (SITE.gateOut - SITE.far + 50) / (380 * (this.weather()?.pace ?? 1) * (selfDriving(u, this.cfg) ? this.cfg.avPace / 100 : 1)));
     this.at(u.tl.exitGate, () => {
       u.tl.out = this.t; if (u.stranger) u.tl.unloaded = this.t; const over = this.t - u.tl.arrive - this.cfg.free;
       if (over > 0 && !u.stranger) this.note(u, `${u.id} left ${Math.round(over)} min past free time`, 'bad');
@@ -448,7 +461,7 @@ export class DockSim {
       wait: mean(here.filter(u => u.tl.gate != null).map(u => u.tl.gate - u.tl.arrive)),   // queue and check-in at the gate
       toEmpty: mean(toEmpty), toEmptyMax: toEmpty.length ? Math.max(...toEmpty) : null,
       night: here.filter(u => !this.onShift(u.tl.arrive)).length, turnedAway: here.filter(u => u.turnedAway).length,
-      assists: here.filter(u => u.assist).length, noShows: this.noShows, link: { ...this.link, offline: this.offline() },
+      care: { ...this.care, perTruck: here.length ? (this.care.stopped + this.care.slower + this.care.room) / here.length : 0 }, assists: here.filter(u => u.assist).length, noShows: this.noShows, link: { ...this.link, offline: this.offline() },
       reefers: { n: cold.length, late: cold.filter(u => waited(u) > c.reeferMax).length },
       staging: { now: this.stockAt(now), peak: this.staging.peak, blocked: this.staging.blocked }, stages: this.stages(), vans: this.lastMile.kpis(),
       crewUse: share(crews, duty), robotUse: share(robots, end), unloadUse: this.unloaders.length ? 100 * busy(this.unloaders) / Math.max(1, crews.length * duty + robots.length * end) : null,
