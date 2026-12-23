@@ -3,7 +3,7 @@ import { CHECKS } from '../config.js';
 import { FIELDS, buildDays, busiestDay, guessColumns, readTable, templateCsv, templateXlsx, typicalDay } from '../data.js';
 import { SITE_ID } from '../link/fleet.js';
 import { read } from '../link/protocol.js';
-import { $, button, count, h, icon, put, saveFile } from './dom.js';
+import { $, button, count, h, icon, put, saveFile, toast } from './dom.js';
 
 export function dialog(title, sub, ...kids) {
   const box = $('dialog'); put(box, h('header', h('div', h('h2', title), sub && h('p', sub)), button('', () => box.close(), { ico: 'close', title: 'Close', cls: 'ghost' })), h('div.dialog-body', kids)); if (!box.open) box.showModal(); return box;
@@ -38,6 +38,13 @@ export function dataDialog({ data, sample, use, clear }) {
   }
   const box = dialog('Your receiving data', 'Run the site on your own trucks.', body);
   body.ondragover = e => { e.preventDefault(); body.classList.add('over'); }; body.ondragleave = () => body.classList.remove('over'); body.ondrop = e => { e.preventDefault(); body.classList.remove('over'); if (e.dataTransfer.files[0]) load(e.dataTransfer.files[0]); }; draw(); return box;
+}
+
+/* ---------- passing a set-up on ---------- */
+export function shareDialog({ code, url, open }) {
+  const text = url ?? code, what = url ? 'link' : 'code', field = h('input.code', { type: 'text', placeholder: 'Paste a code or a link', 'aria-label': 'A code or link from someone else' });
+  const use = () => { if (open(field.value)) { closeDialog(); toast('Set-up loaded.', 'good'); } else toast('That is not a set-up code.', 'bad'); };
+  dialog('Share this set-up', 'Your settings go with it. Your data does not.', h('div', h('h3', url ? 'A link to this set-up' : 'A code for this set-up'), h('pre.wrap', text), h('div.row', button(`Copy the ${what}`, async () => { try { await navigator.clipboard.writeText(text); toast(`The ${what} is copied.`, 'good'); } catch { toast(`Select the ${what} above and copy it.`); } }, { ico: 'share', cls: 'primary' })), h('h3', 'Open one from someone else'), h('div.row', field, button('Open', use))));
 }
 
 /* ---------- one truck's signed message ---------- */

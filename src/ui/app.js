@@ -8,12 +8,13 @@ import { DockSim } from '../sim.js';
 import { clock } from '../time.js';
 import { VIEWS, createScene } from '../view/scene.js';
 import { CARDS, Dash, stateOf } from './dash.js';
-import { dataDialog, dialog, linkDialog, messageDialog } from './dialogs.js';
+import { dataDialog, dialog, linkDialog, messageDialog, shareDialog } from './dialogs.js';
 import { $, button, h, icon, minutes, money, percent, put, store, toast } from './dom.js';
 import { Improve } from './improve.js';
 import { Setup } from './setup.js';
 
 const SEED = 2026, PREVIEW = 7.4 * 60, START = 5.6 * 60, SPEEDS = [10, 20, 60, 300];
+const framed = window.self !== window.top;   // inside another page, a link to this address would not open there
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const state = { cfg: { ...DEFAULTS, ...SETUPS.dark.set }, data: null, mode: 'setup', t: PREVIEW, playing: true, speed: 20, selected: null, hover: null, livery: '#17a673', seed: SEED };
 let sim, day, ahead, scene = null, fleet = null, last = 0, drawn = 0, guess = null;
@@ -68,13 +69,13 @@ function mode(next) {
 }
 const drawModes = () => put($('modes'), ...[['setup', 'Set up'], ['live', 'Watch it run'], ['improve', 'Improve']].map(([k, n], i) => h('button', { type: 'button', 'aria-current': state.mode === k ? 'step' : null, onclick: () => mode(k) }, h('i', String(i + 1)), h('span', n))));
 function drawTools() {
-  put($('tools'), button('Your data', openData, { ico: 'upload', title: 'Use your own receiving data' }), button('Fleet link', linkDialog, { ico: 'shield', title: 'How trucks connect' }), button('Share', share, { ico: 'share', title: 'Copy a link to this set-up' }));
+  put($('tools'), button('Your data', openData, { ico: 'upload', title: 'Use your own receiving data' }), button('Fleet link', linkDialog, { ico: 'shield', title: 'How trucks connect' }), button('Share', share, { ico: 'share', title: 'Send this set-up to someone' }));
 }
 function openData() { dataDialog({ data: state.data, sample: () => [{ date: '2026-11-16', trucks: buildDay(sampleDay(1, 20), state.cfg, 1) }, { date: '2026-11-17', trucks: buildDay(sampleDay(2, 26), state.cfg, 2) }], use: d => { state.data = d; toast(`Your data is loaded: ${d.day.trucks.length} trucks.`, 'good'); reload(); }, clear: () => { state.data = null; reload(); } }); }
 function reload() { rebuild(state.mode === 'live' ? START : PREVIEW); expect(); setup.draw(); if (state.mode === 'improve') improve.show(); refresh(true); }
-async function share() {
-  const diff = Object.fromEntries(Object.entries(state.cfg).filter(([k, v]) => v !== DEFAULTS[k])), url = `${location.href.split('#')[0]}#${new URLSearchParams(diff)}`; history.replaceState(null, '', url);
-  try { await navigator.clipboard.writeText(url); toast('Link copied. It opens this exact set-up.', 'good'); } catch { dialog('Share this set-up', 'Copy this link. It opens the page with your settings, not your data.', h('pre.wrap', url)); }
+function share() {
+  const code = String(new URLSearchParams(Object.entries(state.cfg).filter(([k, v]) => v !== DEFAULTS[k]))), url = framed ? null : `${location.href.split('#')[0]}#${code}`; if (url) history.replaceState(null, '', url);
+  shareDialog({ code: code || 'share=0', url, open: text => { const found = Object.fromEntries(new URLSearchParams(text.trim().replace(/^.*#/, ''))); if (!Object.keys(found).some(k => k in DEFAULTS)) return false; state.cfg = cleanConfig(found); store.set('cfg', state.cfg); history.replaceState(null, '', location.pathname + location.search); reload(); return true; } });
 }
 
 /* ---------- playback ---------- */
@@ -160,4 +161,7 @@ canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
 let peek = 0; canvas.addEventListener('pointermove', e => { if (e.pointerType === 'touch' || e.buttons || performance.now() - peek < 60) return; peek = performance.now(); state.hover = scene.pick(e.clientX, e.clientY); canvas.style.cursor = state.hover ? 'pointer' : 'grab'; }); canvas.addEventListener('pointerleave', () => { state.hover = null; });
 addEventListener('keydown', e => { if (e.target.closest('input,select,textarea,button,dialog') || state.mode !== 'live') return; if (e.key === ' ') { e.preventDefault(); state.playing = !state.playing; drawPlayer(); } else if (e.key === 'ArrowRight') jump(state.t + 10); else if (e.key === 'ArrowLeft') jump(state.t - 10); else if (e.key === 'Escape') select(null); });
 new ResizeObserver(resize).observe($('stage')); resize(); refresh(true); requestAnimationFrame(loop);
-window.dock = { state, get sim() { return sim; }, scene, jump, mode };
+function restore(old) {   // puts a visitor back where they were, after the page was replaced by a newer version
+  state.cfg = cleanConfig(old.cfg); state.data = old.data ?? null; expect(); setup.draw(); if (old.mode && old.mode !== 'setup') mode(old.mode); else reload(); if (old.mode === 'live') jump(old.t);
+}
+window.dock = { state, get sim() { return sim; }, scene, jump, mode, restore };
