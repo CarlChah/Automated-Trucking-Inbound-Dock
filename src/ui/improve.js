@@ -1,6 +1,6 @@
 // Answers: each tab takes one question, runs the days it needs and says what it found, with the numbers behind it.
 import { CLOSE, LEVERS, TARGETS, changes, findBest } from '../advisor.js';
-import { QUESTIONS, STYLES, askBad, askGrowth, askJam, askReady } from '../answers.js';
+import { QUESTIONS, STYLES, askBad, askGrowth, askJam, askReady, askRoute, routeTimes } from '../answers.js';
 import { average, compareSetups } from '../score.js';
 import { SETUPS } from '../config.js';
 import { hover, lines, strip } from './charts.js';
@@ -56,6 +56,16 @@ export class Improve {
       return [r.assumed ? h('p.note', 'Your site has no driverless trucks yet, so this answer uses half of them.') : null, h('div.split-answer', h('section', h('h3', 'Truck time on site by trucks a day, minutes'), box, h('p.note', 'If the lines stay together, careful driving is not what limits the site.')),
         h('section', h('h3', `An average day with ${from} trucks`), h('div.tablebox', h('table.compare.small', h('thead', h('tr', h('th'), Object.values(STYLES).map(s => h('th', s.name)))), h('tbody', rows.map(([name, f, show]) => h('tr', h('th', name), Object.keys(STYLES).map(k => h(`td${k === 'yours' ? '.mine' : ''}`, h('b', f(r.at[k]) == null ? '–' : show(f(r.at[k])))))))))), h('div.row', button('Change how careful they are', () => { this.app.mode('setup'); this.app.step('drive'); }, { ico: 'tune' }), button('See it on the yard', () => this.app.traffic(), { ico: 'heat' }))))].filter(Boolean);
     });
+  }
+  async route() {
+    const run = this.run, loads = this.app.volumes().from, head = h('div.verdict'), rows = h('div.convoys'), a = h('div.fill'), b = h('div.fill'), dials = h('section', h('h3', 'The route'), ['routeMiles', 'routeSpeed', 'uptime'].map(k => this.app.dial(k)), h('p.note', 'Trucks bring a load here and drive back, and both ends take as long as this site. Each truck with a driver has one driver, who may drive 11 hours a day within 14 hours of starting work. The weekly limit is left out.')); put(this.body, h('h2.asked', QUESTIONS.route.name)); await rest();
+    const times = await routeTimes(this.app.days(4), this.app.config(), { pause: rest, onStep: () => this.run === run }); if (!times || this.run !== run) return;
+    const draw = () => {
+      const cfg = this.app.config(), r = askRoute(times, cfg, loads); put(head, h('small', QUESTIONS.route.name), h(`h2.${r.good ? 'good' : 'bad'}`, icon(r.good ? 'check' : 'alert', 26), r.title), h('p', r.text));
+      put(rows, [['av', 'Driverless, at your site', r.av, 'driverless'], ['driver', 'With a driver, at a conventional site', r.driver, 'truck']].map(([k, name, n, ico]) => h(`div.${k}`, h('div', h('b', String(n)), h('span', `${name}, ${minutes(times[k])} per visit`)), h('p', { 'aria-hidden': 'true' }, Array.from({ length: Math.min(n, 120) }, () => icon(ico, 24))))));
+      const miles = Array.from({ length: 11 }, (_, i) => 100 + i * 50), hours = Array.from({ length: 9 }, (_, i) => i * 30), pair = more => [{ name: 'With a driver', color: 'var(--driver)', values: more('driver') }, { name: 'Driverless', color: 'var(--glow)', values: more('av') }]; for (const [el, xs, list, x] of [[a, miles, pair(k => miles.map(v => r.need(k, { miles: v }))), v => `${v}`], [b, hours, [{ name: 'Driverless', color: 'var(--glow)', values: hours.map(v => r.need('av', { site: v })) }], v => (v % 60 ? `${v / 60}` : `${v / 60} h`)]]) { put(el); el.append(lines(el, xs, list, { xLabel: x, yLabel: v => String(Math.round(v)) })); }
+    };
+    put(this.body, head, rows, h('div.split-answer.thirds', h('section', h('h3', 'Trucks needed, by miles one way'), a), h('section', h('h3', 'Trucks needed, by time at each end'), b), dials)); await rest(); draw(); for (const e of ['input', 'click']) dials.addEventListener(e, () => { if (this.run === run) draw(); });
   }
   bad() {
     const cfg = this.app.config(), days = this.app.days(4); this.answer('bad', o => askBad(days, cfg, o), r => {

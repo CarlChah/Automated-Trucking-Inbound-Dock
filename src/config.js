@@ -74,6 +74,7 @@ export const DEFAULTS = {
   avGap: 10,          // ft of extra room it keeps from anything else that moves
   footfall: 12,       // people an hour who cross a truck lane while the crews are there; a quarter of that at other times
   avStop: 25,         // s it stands still each time, until the person is well clear
+  routeMiles: 240, routeSpeed: 55, uptime: 90,   // the route its trucks drive: miles one way, mph with stops, and % of the day a truck can work
   gateManual: 5,      // min per truck at a staffed gate
   gateAuto: 0.5,
   launchMin: 30,      // min per pre-departure inspection
@@ -100,7 +101,7 @@ export const RANGES = {
   robots: [0, 8, 1], robotRate: [6, 60, 2], caseRobots: [0, 6, 1], caseRobotRate: [200, 1000, 50],
   lifts: [0, 12, 1], liftRate: [8, 50, 1], carts: [0, 20, 1], cartRate: [4, 30, 1],
   stormStart: [0, 20, 1], stormHours: [1, 12, 1], doorsDown: [0, 6, 1], late: [0, 40, 1], noShow: [0, 20, 1], qc: [0, 50, 1], qcMin: [5, 90, 5], fault: [0, 40, 1], faultMin: [2, 60, 1],
-  driverSpread: [0, 60, 5], avSpread: [0, 60, 5], assist: [0, 50, 1], assistMin: [2, 60, 1], avPace: [40, 100, 5], avGap: [0, 40, 5], footfall: [0, 60, 2], avStop: [5, 120, 5],
+  driverSpread: [0, 60, 5], avSpread: [0, 60, 5], assist: [0, 50, 1], assistMin: [2, 60, 1], avPace: [40, 100, 5], avGap: [0, 40, 5], footfall: [0, 60, 2], avStop: [5, 120, 5], routeMiles: [50, 1000, 10], routeSpeed: [35, 70, 1], uptime: [50, 100, 1],
   gateManual: [1, 15, 0.5], gateAuto: [0.25, 5, 0.25], launchMin: [0, 60, 5], reeferMax: [30, 480, 15],
   free: [60, 240, 15], detRate: [25, 150, 5], wage: [15, 45, 0.25], benefits: [0, 80, 1],
   robotDay: [0, 1000, 25], cartDay: [0, 500, 10], yardDay: [0, 1000, 25], gateDay: [0, 500, 25], doorDay: [0, 300, 5], stallDay: [0, 60, 1], sortDay: [0, 1000, 25], bayDay: [0, 150, 5],

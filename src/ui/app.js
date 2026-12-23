@@ -195,7 +195,7 @@ const fixKey = () => JSON.stringify(state.cfg) + (state.data?.name ?? '') + (sta
 function advice() { if (advised.key !== fixKey()) { const r = nextMoves(days(5), state.cfg); advised = { key: fixKey(), ...r, met: r.now.miss < 0.002 }; } return advised; }
 
 /* ---------- drawing ---------- */
-const app = { select, apply, mode, advice, fixKey, verify, checked, days, volumes, refresh: f => refresh(f), step: s => setup.go(s), look: v => scene?.view(v), say: toast, traffic: () => { mode('live'); jump(18 * 60); flow(true); scene?.view('yard'); }, watch, config: () => ({ ...state.cfg }), checksInUse: () => SECURITY[state.cfg.security].checks, message: u => verify(u).then(r => messageDialog(u, r)) };
+const app = { select, apply, mode, advice, fixKey, verify, checked, days, volumes, refresh: f => refresh(f), step: s => setup.go(s), look: v => scene?.view(v), say: toast, dial: key => setup.dial(key), traffic: () => { mode('live'); jump(18 * 60); flow(true); scene?.view('yard'); }, watch, config: () => ({ ...state.cfg }), checksInUse: () => SECURITY[state.cfg.security].checks, message: u => verify(u).then(r => messageDialog(u, r)) };
 const dash = new Dash({ app, store }), improve = new Improve({ app, store });
 const setup = new Setup({ cfg: () => state.cfg, change, hasData: () => state.data?.name ?? null, openData, livery: { get value() { return state.livery; }, set(c) { state.livery = c; store.set('livery', c); scene?.colors({ av: c }); } }, goal: { get value() { return state.goal; }, set: aim } });
 
