@@ -1,19 +1,20 @@
 // Turns a list of waypoints into a route a truck can drive: rounded corners, and a pull-past-and-reverse into every slot.
-// A position on a route is the middle of the trailer. Lengths are site units, times are minutes.
-const V = 380, V_REV = 230, RAMP = 0.06;   // forward and reverse yard speed; min to reach it
-const TURN = 20, PAST = 20;                // turning radius; how far past the turn a truck pulls before reversing
+// A position on a route is the middle of the trailer, or of the van. Lengths are site units, times are minutes.
+// v, rev: forward and reverse speed. turn: turning radius. past: how far past the turn it pulls before reversing.
+export const TRUCK = { v: 380, rev: 230, turn: 20, past: 20 }, VAN = { v: 330, rev: 150, turn: 9, past: 8, rigid: true };
+const RAMP = 0.06;   // min to reach full speed
 
 const sub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y }), len = v => Math.hypot(v.x, v.y);
 const unit = v => { const l = len(v) || 1; return { x: v.x / l, y: v.y / l }; };
 const step = (p, d, s) => ({ x: p.x + d.x * s, y: p.y + d.y * s });
 
-function rounded(pts) {   // polyline with its corners replaced by arcs
+function rounded(pts, radius) {   // polyline with its corners replaced by arcs
   const clean = pts.filter((p, i) => !i || len(sub(p, pts[i - 1])) > 1e-6), out = [clean[0]];
   for (let i = 1; i < clean.length - 1; i++) {
     const a = clean[i - 1], p = clean[i], b = clean[i + 1], u = unit(sub(p, a)), v = unit(sub(b, p));
     const turn = Math.acos(Math.max(-1, Math.min(1, u.x * v.x + u.y * v.y))); if (turn < 0.02) continue;
     const share = (q, last) => len(sub(p, q)) * (last ? 1 : 0.5);   // two corners share the leg between them
-    const cut = Math.min(TURN * Math.tan(Math.min(turn, 2.6) / 2), share(a, i === 1), share(b, i === clean.length - 2)), p0 = step(p, u, -cut), p1 = step(p, v, cut), n = Math.ceil(turn / 0.12);
+    const cut = Math.min(radius * Math.tan(Math.min(turn, 2.6) / 2), share(a, i === 1), share(b, i === clean.length - 2)), p0 = step(p, u, -cut), p1 = step(p, v, cut), n = Math.ceil(turn / 0.12);
     for (let k = 0; k <= n; k++) {   // a quadratic through the corner is close enough to an arc at these angles
       const t = k / n, s = 1 - t; out.push({ x: s * s * p0.x + 2 * s * t * p.x + t * t * p1.x, y: s * s * p0.y + 2 * s * t * p.y + t * t * p1.y });
     }
@@ -23,10 +24,10 @@ function rounded(pts) {   // polyline with its corners replaced by arcs
 }
 
 class Leg {   // one stretch in one gear
-  constructor(pts, gear, pace) {
+  constructor(pts, gear, speed) {
     this.gear = gear; this.pts = [pts[0]]; this.s = [0];
     for (const p of pts.slice(1)) { const d = len(sub(p, this.pts[this.pts.length - 1])); if (d > 1e-6) { this.s.push(this.s[this.s.length - 1] + d); this.pts.push(p); } }
-    this.length = this.s[this.s.length - 1]; this.v = (gear > 0 ? V : V_REV) * pace;
+    this.length = this.s[this.s.length - 1]; this.v = speed;
     const reach = this.v * RAMP; this.time = this.length >= reach ? this.length / this.v + RAMP : 2 * Math.sqrt(this.length * RAMP / this.v);
   }
   at(s) {   // a point on the line, carried straight on past either end
@@ -47,28 +48,29 @@ function pose(leg, s) {
   const h = Math.atan2(hitch.y - axle.y, hitch.x - axle.x);
   return { ...on(0), h, cab: { x: hitch.x, y: hitch.y, h: Math.atan2(nose.y - hitch.y, nose.x - hitch.x) } };
 }
+function rigid(leg, s) { const a = leg.at(s - 4.5 * leg.gear), b = leg.at(s + 4.5 * leg.gear); return { ...leg.at(s), h: Math.atan2(b.y - a.y, b.x - a.x) }; }   // a van has no hinge
 export const parked = (x, y, h) => ({ x, y, h, cab: { x: x + Math.cos(h) * 9, y: y + Math.sin(h) * 9, h } });
 
 export class Route {
-  // from: { x, y, h }. pts: waypoints on the road. slot (optional): { x, y, road } to reverse into at the end. pace: 1 on a dry road.
-  constructor(from, pts, slot, pace = 1) {
-    const forward = [from, ...pts]; this.legs = []; this.from = from;
+  // from: { x, y, h }. pts: waypoints on the road. slot (optional): { x, y, road } to reverse into at the end. pace: 1 on a dry road. type: TRUCK or VAN
+  constructor(from, pts, slot, pace = 1, type = TRUCK) {
+    const forward = [from, ...pts], { v, rev, turn, past } = type; this.legs = []; this.from = from; this.pose = type.rigid ? rigid : pose;
     if (slot) {
       // Reach the slot's road point, pull past it, then swing the trailer in.
       let last = forward[forward.length - 1]; if (len(sub(last, slot.road)) > 1e-6) forward.push(last = slot.road);
       const before = [...forward].reverse().find(p => len(sub(p, last)) > 1), into = unit(sub(slot, slot.road));
       let dir = before ? unit(sub(last, before)) : { x: 1, y: 0 };
       if (Math.abs(dir.x * into.x + dir.y * into.y) > 0.5) dir = into.x ? { x: 0, y: 1 } : { x: slot.x > 240 ? -1 : 1, y: 0 };   // coming straight out of the slot opposite
-      const stop = step(slot.road, dir, TURN + PAST); forward.push(stop);
-      this.legs.push(new Leg(rounded(forward), 1, pace), new Leg(rounded([stop, slot.road, slot]), -1, pace));
-    } else this.legs.push(new Leg(rounded(forward), 1, pace));
+      const stop = step(slot.road, dir, turn + past); forward.push(stop);
+      this.legs.push(new Leg(rounded(forward, turn), 1, v * pace), new Leg(rounded([stop, slot.road, slot], turn), -1, rev * pace));
+    } else this.legs.push(new Leg(rounded(forward, turn), 1, v * pace));
     this.legs = this.legs.filter(l => l.length > 0); this.time = this.legs.reduce((a, l) => a + l.time, 0);
     const end = this.at(this.time); this.end = { x: end.x, y: end.y, h: slot ? Math.atan2(slot.road.y - slot.y, slot.road.x - slot.x) : end.h };
   }
   at(t) {
     if (!this.legs.length) return parked(this.from.x, this.from.y, this.from.h);
     let leg = this.legs[0]; for (const l of this.legs) { leg = l; if (t <= l.time) break; if (l !== this.legs[this.legs.length - 1]) t -= l.time; }
-    return pose(leg, leg.travelled(t));
+    return this.pose(leg, leg.travelled(t));
   }
   // What is still ahead at time t, for drawing the planned route.
   ahead(t) {
@@ -90,4 +92,9 @@ export function gap(a, b) {
   }
   return best - WIDTH;
 }
-export const CLOSING = 2 * V;   // the fastest two trucks can approach each other
+export function vanGap(a, b) {   // the same for two vans
+  const apart = Math.hypot(a.x - b.x, a.y - b.y); if (apart > 24) return apart - 9 - 6.4;
+  let best = Infinity; for (const i of [-4.5, 4.5]) for (const j of [-4.5, 4.5]) best = Math.min(best, Math.hypot(a.x + Math.cos(a.h) * i - b.x - Math.cos(b.h) * j, a.y + Math.sin(a.h) * i - b.y - Math.sin(b.h) * j));
+  return best - 6.4;
+}
+export const CLOSING = 2 * TRUCK.v;   // the fastest two trucks can approach each other

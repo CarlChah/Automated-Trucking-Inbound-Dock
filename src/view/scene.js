@@ -5,8 +5,8 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { DAY } from '../config.js';
 import { SITE, queueSpot } from '../site.js';
-import { LANE, X, Z, buildGrounds, ground, laneWidth, nightLights } from './grounds.js';
-import { COLORS, TRAILER, beam, lampFront, lampRear, makeCart, makeLift, makeLoose, makeTractor, makeTrailer, paint, palletGeometry, sensorGlow } from './models.js';
+import { LANE, SORT, X, Z, buildGrounds, ground, laneWidth, nightLights } from './grounds.js';
+import { COLORS, TRAILER, beam, guide, lampFront, botGeometry, lampRear, makeCart, makeLift, makeLoader, makeLoose, makeTractor, makeTrailer, makeVan, paint, palletGeometry, parcelGeometry, personGeometry, sensorGlow } from './models.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t);
 const smooth = (a, b, v) => ease(clamp((v - a) / (b - a), 0, 1));
@@ -14,12 +14,14 @@ const hash = n => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s 
 
 // Camera places, in site units: what it looks at and where it stands.
 export const VIEWS = {
-  overview: { name: 'Overview', at: [212, 0, 160], from: [120, 178, 402] },
+  overview: { name: 'Overview', at: [186, 0, 112], from: [66, 236, 404] },
   doors: { name: 'Doors', at: [190, 2, 158], from: [150, 62, 268] },
   inside: { name: 'Inside', at: [186, 0, 122], from: [222, 74, 206] },
   yard: { name: 'Yard', at: [150, 0, 218], from: [40, 62, 320] },
   gate: { name: 'Gate', at: [358, 2, 236], from: [440, 46, 330] },
-  plan: { name: 'Plan', at: [205, 0, 148], from: [205, 400, 149] },
+  vans: { name: 'Last mile', at: [128, 0, 2], from: [22, 66, -112] },
+  sort: { name: 'Sorting', at: [186, 0, 40], from: [150, 46, -34] },
+  plan: { name: 'Plan', at: [180, 0, 98], from: [180, 480, 99] },
 };
 // Sky, sun and ground light through the day: [hour, sky top, horizon, sun colour, sun strength, sky-light strength]
 const SKY = [
@@ -39,7 +41,7 @@ export function createScene(canvas) {
     vertexShader: 'varying float h; void main(){ h = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: 'uniform vec3 top; uniform vec3 low; varying float h; void main(){ gl_FragColor = vec4(mix(low, top, smoothstep(0.0, 0.5, h)), 1.0);\n#include <colorspace_fragment>\n}' }));
   const sun = new THREE.DirectionalLight('#fff', 3), hemi = new THREE.HemisphereLight('#dbe8ff', '#5b5a4c', 1); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -260, right: 260, top: 210, bottom: -210, near: 50, far: 900 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.5; scene.add(sky, sun, sun.target, hemi);
+  Object.assign(sun.shadow.camera, { left: -285, right: 285, top: 235, bottom: -235, near: 50, far: 950 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.5; scene.add(sky, sun, sun.target, hemi);
   const indoor = [-60, 0, 60].map(x => { const l = new THREE.PointLight('#ffd9a0', 0, 120, 1.4); l.position.set(x - 29, 34, Z(98)); scene.add(l); return l; });
 
   let site = null, cfg = null, colors = { av: COLORS.av, driver: COLORS.driver }, showRoutes = true, frame = 0, roofOn = false;
@@ -47,6 +49,7 @@ export function createScene(canvas) {
   const ribbons = [], rings = {}, dummy = new THREE.Object3D(), tint = new THREE.Color();
   const pallets = new THREE.InstancedMesh(palletGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), 900); pallets.castShadow = pallets.receiveShadow = true; pallets.frustumCulled = false; scene.add(pallets);
   pallets.setColorAt(0, tint.set('#fff'));
+  const bots = new THREE.InstancedMesh(botGeometry(), paint, 90), parcels = new THREE.InstancedMesh(parcelGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }), 900), PARCEL = ['#c79e6c', '#b98c58', '#d8b98d', '#e9ecef', '#a77b4a', '#8fb3cf']; for (const m of [bots, parcels]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; scene.add(m); } parcels.setColorAt(0, tint.set('#fff'));
   const ringMesh = (color, r, w) => { const m = new THREE.Mesh(new THREE.RingGeometry(r - w, r, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthWrite: false })); m.visible = false; m.renderOrder = 4; scene.add(m); return m; };
   rings.selected = ringMesh('#ffffff', 21, 1.1); rings.hover = ringMesh('#ffffff', 21, 0.6); rings.hover.material.opacity = 0.45;
 
@@ -73,10 +76,10 @@ export function createScene(canvas) {
     sky.material.uniforms.top.value.lerpColors(a.top, b.top, u).lerp(grey, dull); const low = sky.material.uniforms.low.value.lerpColors(a.low, b.low, u).lerp(grey, dull);
     scene.fog.color.copy(low); scene.fog.near = mix(mix(520, 330, Math.max(bad.rain, bad.snow)), 110, bad.fog); scene.fog.far = mix(mix(1500, 1050, Math.max(bad.rain, bad.snow)), 620, bad.fog);
     const up = clamp((h - 5.2) / 15.2, 0, 1), day = h > 5.2 && h < 20.4, el = day ? 0.22 + Math.sin(up * Math.PI) * 0.85 : 0.95, az = day ? mix(-2.5, -0.55, up) : -1.9;
-    sun.position.set(Math.cos(az) * Math.cos(el) * -430, Math.sin(el) * 430, -Math.sin(az) * Math.cos(el) * 430 * 0.75); sun.target.position.set(0, 0, 0);
+    sun.position.set(Math.cos(az) * Math.cos(el) * -430, Math.sin(el) * 430, -Math.sin(az) * Math.cos(el) * 430 * 0.75); sun.target.position.set(-20, 0, -36);
     sun.color.lerpColors(a.sun, b.sun, u); sun.intensity = mix(a.s, b.s, u) * (1 - dull * 0.75); hemi.intensity = mix(a.a, b.a, u) * (1 - dull * 0.1); hemi.color.copy(sky.material.uniforms.top.value).lerp(tint.set('#ffffff'), 0.55);
     scene.environmentIntensity = mix(0.32, 0.09, night);
-    const glow = Math.max(night, dull * 0.7); lampFront.emissiveIntensity = mix(0.15, 5, glow); lampRear.emissiveIntensity = mix(0.3, 2.4, glow); sensorGlow.emissiveIntensity = mix(1.1, 2.6, night); beam.opacity = glow * 0.55;
+    const glow = Math.max(night, dull * 0.7); lampFront.emissiveIntensity = mix(0.15, 5, glow); lampRear.emissiveIntensity = mix(0.3, 2.4, glow); sensorGlow.emissiveIntensity = mix(1.1, 2.6, night); guide.emissiveIntensity = mix(0.55, 2.4, glow); beam.opacity = glow * 0.55;
     nightLights.lampHead.emissiveIntensity = glow * 4; nightLights.pool.opacity = night * 0.42; nightLights.inside.opacity = night * 0.16; for (const l of indoor) l.intensity = night * 420; const wet = bad.rain; for (const m of [ground.asphalt, ground.road, ground.apron]) { m.roughness = mix(0.95, 0.35, wet); m.color.setScalar(mix(1, 0.62, wet)); }
     renderer.toneMappingExposure = mix(1.02, 1.25, night);
   }
@@ -139,21 +142,45 @@ export function createScene(canvas) {
     for (const [i, cart] of movers) {   // from a staging lane to a rack and back
       const key = `${cart ? 'cart' : 'put'}${i}`, trip = Math.max(60 / (cart ? cfg.cartRate : cfg.liftRate), speed * 0.05), g = unit(key, cart ? 'cart' : 'lift', () => (cart ? makeCart() : makeLift(false))), k = t / trip + i * 0.37, f = k % 1, id = Math.floor(k) * 7 + i * 31 + (cart ? 500 : 0);
       if (!busy.length) { place(g, SITE.bx0 + 6 + i * 5, F.y1 + (cart ? 3 : 8), -Math.PI / 2, 0.3); g.userData.load.visible = false; continue; }
-      const d = sim.doors[Math.floor(hash(id) * sim.doors.length)], from = busy.includes(d) ? d : busy[Math.floor(hash(id) * busy.length)], a = lane(from, (hash(id + 2) - 0.5) * 6, LANE.depth - 3), b = lane(from, 0, LANE.depth + 5), row = rows[Math.floor(hash(id + 1) * rows.length)] + 6, rx = mix(F.x0 + 8, F.x1 - 8, hash(id + 3)), side = from.wall === 'E' ? F.x1 + 3 : hash(id + 4) < 0.5 ? F.x0 - 1 : F.x1 + 1;
-      const path = from.wall === 'E' ? [a, { x: side, y: b.y }, { x: side, y: row }, { x: rx, y: row }] : [a, b, { x: side, y: b.y }, { x: side, y: row }, { x: rx, y: row }], go = f < 0.5, q = walk(path, ease(go ? f * 2 : 2 - f * 2));
+      const d = sim.doors[Math.floor(hash(id) * sim.doors.length)], from = busy.includes(d) ? d : busy[Math.floor(hash(id) * busy.length)], a = lane(from, (hash(id + 2) - 0.5) * 6, LANE.depth - 3), b = lane(from, 0, LANE.depth + 5), row = rows[Math.floor(hash(id + 1) * rows.length)] + 6, rx = mix(F.x0 + 8, F.x1 - 8, hash(id + 3)), side = from.wall === 'E' ? F.x1 + 3 : hash(id + 4) < 0.5 ? F.x0 - 1 : F.x1 + 1, sorting = hash(id + 6) < sim.lastMile.share, to = sorting ? SORT.y1 + (cfg.sorters && cfg.sortRobots ? 5.5 : 2.5) : row;
+      const path = from.wall === 'E' ? [a, { x: side, y: b.y }, { x: side, y: to }, { x: rx, y: to }] : [a, b, { x: side, y: b.y }, { x: side, y: to }, { x: rx, y: to }], go = f < 0.5, q = walk(path, ease(go ? f * 2 : 2 - f * 2));
       place(g, q.x, q.y, go ? q.h : q.h + Math.PI, 0.3); g.userData.load.visible = go;
     }
     pallets.count = n; pallets.instanceMatrix.needsUpdate = true; if (pallets.instanceColor) pallets.instanceColor.needsUpdate = true;
   }
 
+  /* ---------- the last-mile side ---------- */
+  function lastMile(sim, t, speed) {
+    const L = sim.lastMile; let nb = 0, np = 0; const Y = SITE.by0, on = L.share > 0, f = sim.flow(Math.max(t, sim.t));
+    const bot = (x, y, up, turn) => { if (nb >= 90) return; dummy.position.set(X(x), up, Z(y)); dummy.rotation.set(0, -turn, 0); dummy.updateMatrix(); bots.setMatrixAt(nb++, dummy.matrix); }, box = (x, y, up, n, s = 1) => { if (np >= 900) return; dummy.position.set(X(x), up, Z(y)); dummy.rotation.set(0, hash(n) * 0.5 - 0.25, 0); dummy.scale.setScalar(s * (0.85 + hash(n + 5) * 0.4)); dummy.updateMatrix(); dummy.scale.setScalar(1); parcels.setMatrixAt(np, dummy.matrix); parcels.setColorAt(np++, tint.set(PARCEL[Math.floor(hash(n + 9) * PARCEL.length)])); };
+    if (on) {
+      for (const v of L.vans) {
+        if (v.st === 'booked' || v.st === 'coming' || v.st === 'gone') continue; const p = L.posAt(v, t); place(unit(`${v.key}/van`, `van${cfg.fleet}${colors.av}`, () => makeVan(cfg.fleet, colors.av)), p.x, p.y, p.h); spots.set(v.key, { ...p, unit: v });
+      }
+      const work = f.unsorted > 0.05 || f.stock > 0.5, shift = sim.onShift(t), bays = L.bays;
+      if (cfg.sortRobots) for (let i = 0; i < Math.min(80, cfg.sortRobots * 12); i++) {   // each robot takes a parcel from the edge by the racks to the chute of its bay
+        if (!work) { bot(SORT.x0 + 4 + (i % 40) * 4, SORT.y1 - 1.3 - Math.floor(i / 40) * 2.4, SORT.up + 0.2, 0); continue; }
+        const trip = Math.max(0.7, speed * 0.05), k = t / trip + hash(i), g = k % 1, id = Math.floor(k) * 13 + i * 7, b = bays[Math.floor(hash(id) * bays.length)], x0 = mix(SORT.x0 + 4, SORT.x1 - 4, hash(i + 3)), y0 = SORT.y1 - 1.4, y1 = SORT.y0 + 1.3, my = SORT.y0 + 2.4 + (i % 4) * 2.2, go = g < 0.55, q = walk([{ x: x0, y: y0 }, { x: x0, y: my }, { x: b.x, y: my }, { x: b.x, y: y1 }], ease(go ? g / 0.55 : (1 - g) / 0.45)); bot(q.x, q.y, SORT.up + 0.2, q.h); if (go) box(q.x, q.y, SORT.up + 0.9, id);
+      }
+      if (cfg.sorters) {
+        const y = cfg.sortRobots ? SORT.y1 + 3 : (SORT.y0 + SORT.y1) / 2, len = SORT.x1 - SORT.x0; if (shift) for (let i = 0; i < cfg.sorters; i++) place(unit(`sorter${i}`, 'sorter', () => { const g = new THREE.Group(), m = new THREE.Mesh(personGeometry('#ff9b2e'), paint); m.castShadow = true; g.add(m); return g; }), SORT.x0 + (i + 0.5) / cfg.sorters * len, y - 2.6, Math.PI / 2, 0.3);
+        if (work && shift) for (let i = 0; i < 34; i++) box(SORT.x0 + ((i / 34 + t * Math.min(0.1, 3 / speed)) % 1) * len, y + (hash(i) - 0.5), 2.2, i);
+      }
+      let left = f.ready; for (let row = 0; left > 0 && row < 12; row++) for (let i = 0; i < bays.length && left > 0; i++) { const b = bays[i], n = Math.min(4, Math.ceil(left * 4)); for (let j = 0; j < n; j++) box(b.x + (j % 2 ? 1.35 : -1.35), Y + 6 + (row % 4) * 2.2 + (j > 1 ? 0.9 : 0) * 0, 0.55 + Math.floor(row / 4) * 1.1 + (j > 1 ? 1.1 : 0), i * 31 + row * 7 + j, 1.35); left -= 0.5; }
+      for (const b of bays) { const v = b.unit; if (!v || v.st !== 'loading') continue; const done = clamp((t - v.tl.start) / v.tl.need, 0, 1), trip = Math.max(1, speed * 0.045), k = (t / trip + hash(b.x)) % 1, go = k < 0.5, q = walk([{ x: b.x, y: Y + 13 }, { x: b.x, y: Y - 3 }], go ? k * 2 : 2 - k * 2); place(unit(`${b.id}/load`, `loader${cfg.fleet === 'auto'}`, () => makeLoader(cfg.fleet === 'auto')), q.x, q.y, go ? -Math.PI / 2 : Math.PI / 2, 0.6); for (let j = 0; j < Math.floor((1 - done) * 12); j++) box(b.x + (j % 2 ? 1.35 : -1.35), Y + 5.500 + Math.floor(j / 4) * 2.6, 0.55 + (j % 4 > 1 ? 1.3 : 0), j + b.x, 1.5); }
+      site.vanLamps.forEach((m, i) => { const v = bays.find(b => b.id === site.vanBays[i].id)?.unit; m.material.emissive.set(!v ? '#35e08a' : v.st === 'loading' ? '#ffb020' : '#5aa9ff'); m.material.emissiveIntensity = 2; });
+    }
+    bots.count = nb; bots.instanceMatrix.needsUpdate = true; parcels.count = np; parcels.instanceMatrix.needsUpdate = true; if (parcels.instanceColor) parcels.instanceColor.needsUpdate = true;
+  }
+
   /* ---------- planned routes ---------- */
   function routes(sim, t, chosen) {
-    let i = 0; const movers = showRoutes ? [...sim.trucks.filter(u => u.move && (u.driverless || u.key === chosen)), ...sim.tractors.filter(T => T.move && (cfg.autoYard || T.id === chosen))] : [];
+    let i = 0; const movers = showRoutes ? [...sim.trucks.filter(u => u.move && (u.driverless || u.key === chosen)), ...sim.tractors.filter(T => T.move && (cfg.autoYard || T.id === chosen)), ...sim.lastMile.vans.filter(v => v.move && t < v.move.t0 + v.move.route.time && (cfg.fleet === 'auto' || v.key === chosen))] : [];
     for (const u of movers) {
       const pts = u.move.route.ahead(t - u.move.t0).filter((p, k, a) => !k || Math.hypot(p.x - a[k - 1].x, p.y - a[k - 1].y) > 0.3); if (pts.length < 2) continue;
       let r = ribbons[i++]; if (!r) { r = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide })); r.frustumCulled = false; r.renderOrder = 2; r.position.y = 0.22; scene.add(r); ribbons.push(r); }
       const at = new Float32Array(pts.length * 6), idx = []; pts.forEach((p, k) => { const a = pts[Math.max(0, k - 1)], b = pts[Math.min(pts.length - 1, k + 1)], L = Math.hypot(b.x - a.x, b.y - a.y) || 1, nx = -(b.y - a.y) / L * 1.1, ny = (b.x - a.x) / L * 1.1; at.set([X(p.x + nx), 0, Z(p.y + ny), X(p.x - nx), 0, Z(p.y - ny)], k * 6); if (k) idx.push(k * 2 - 2, k * 2 - 1, k * 2, k * 2 - 1, k * 2 + 1, k * 2); });
-      r.geometry.setAttribute('position', new THREE.BufferAttribute(at, 3)); r.geometry.setIndex(idx); r.material.color.set(u.bare && !u.driverless && !u.appt ? COLORS.yard : u.driverless ? '#2ff0b0' : '#6fb1ff'); r.visible = true;
+      r.geometry.setAttribute('position', new THREE.BufferAttribute(at, 3)); r.geometry.setIndex(idx); r.material.color.set(u.van ? '#7ad7ff' : u.bare && !u.driverless && !u.appt ? COLORS.yard : u.driverless ? '#2ff0b0' : '#6fb1ff'); r.visible = true;
     }
     for (; i < ribbons.length; i++) ribbons[i].visible = false;
   }
@@ -165,6 +192,7 @@ export function createScene(canvas) {
       panel.userData.k = mix(panel.userData.k ?? 1, target, 0.12); panel.scale.y = panel.userData.k; panel.position.y = 9 - 3.4 * panel.userData.k; panel.updateMatrix();
       site.lamps[i].material.emissive.set(down ? '#ff3b30' : !u ? '#35e08a' : u.st === 'unloading' ? '#ffb020' : '#5aa9ff'); site.lamps[i].material.emissiveIntensity = down && Math.floor(performance.now() / 400) % 2 ? 0.2 : 2;
     });
+    if (site.sheet) { const g = sim.gate.busy; site.sheet.visible = g?.st === 'gate'; site.sheet.position.z = Z(238 + Math.sin(performance.now() / 260) * 18); }
     const near = u => { const p = spots.get(u.key); return p && p.y > 205 && p.y < 262 && Math.abs(p.x - SITE.gateOut) < 6; }, open = [t - sim.gate.openAt < 0.22 && t >= sim.gate.openAt, sim.trucks.some(u => u.st === 'leaving' && near(u))];
     site.arms.forEach((a, i) => { a.k = mix(a.k ?? 0, open[i] ? 1 : 0, 0.18); a.arm.rotation.z = a.s * a.k * 1.35; });
   }
@@ -187,10 +215,10 @@ export function createScene(canvas) {
   const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
   function pick(x, y) {   // the vehicle nearest to a point on the canvas, in CSS pixels
     const r = canvas.getBoundingClientRect(); mouse.set((x - r.left) / r.width * 2 - 1, 1 - (y - r.top) / r.height * 2); ray.setFromCamera(mouse, camera);
-    const hits = ray.intersectObjects([...units.values()].map(u => u.group).filter(g => /\/(cab|box)$/.test(g.userData.key) && g.visible), true).filter(h => h.object.material !== beam); if (!hits.length) return null;
-    let g = hits[0].object; while (!g.userData.key) g = g.parent; return g.userData.key.replace(/\/(cab|box)$/, '');
+    const hits = ray.intersectObjects([...units.values()].map(u => u.group).filter(g => /\/(cab|box|van)$/.test(g.userData.key) && g.visible), true).filter(h => h.object.material !== beam); if (!hits.length) return null;
+    let g = hits[0].object; while (!g.userData.key) g = g.parent; return g.userData.key.replace(/\/(cab|box|van)$/, '');
   }
-  const mark = (ring, key) => { const p = key && spots.get(key); ring.visible = !!p; if (p) { const back = p.yard && !p.unit.towing ? 13 : p.unit.bare ? 13 : 0; ring.position.set(X(p.x + Math.cos(p.h) * back), 0.3, Z(p.y + Math.sin(p.h) * back)); ring.scale.setScalar(back ? 0.5 : 1); } };
+  const mark = (ring, key) => { const p = key && spots.get(key); ring.visible = !!p; if (p) { const back = p.unit.van ? 0 : p.yard && !p.unit.towing ? 13 : p.unit.bare ? 13 : 0; ring.position.set(X(p.x + Math.cos(p.h) * back), 0.3, Z(p.y + Math.sin(p.h) * back)); ring.scale.setScalar(back || p.unit.van ? 0.5 : 1); } };
 
   view('overview', true);
   return {
@@ -205,7 +233,7 @@ export function createScene(canvas) {
     screen(key, up = 13) { const p = spots.get(key); if (!p) return null; const v = new THREE.Vector3(X(p.x), up, Z(p.y)).project(camera), r = renderer.getSize(new THREE.Vector2()); return v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1 ? null : { x: (v.x + 1) / 2 * r.x, y: (1 - v.y) / 2 * r.y }; },
     has: key => spots.has(key),
     render(sim, t, { dt = 0.016, speed = 30, selected = null, hover = null, sky: kind } = {}) {
-      frame++; vehicles(sim, t, dt); floor(sim, t, speed); equipment(sim, t); routes(sim, t, selected);
+      frame++; vehicles(sim, t, dt); floor(sim, t, speed); lastMile(sim, t, speed); equipment(sim, t); routes(sim, t, selected);
       for (const [key, u] of units) if (u.used !== frame) { u.group.visible = false; if (frame - u.used > 600) { u.group.removeFromParent(); units.delete(key); } } else u.group.visible = true;
       weather(kind, performance.now(), dt); light(t); mark(rings.selected, selected); mark(rings.hover, hover === selected ? null : hover); cameraStep(dt); renderer.render(scene, camera);
     },

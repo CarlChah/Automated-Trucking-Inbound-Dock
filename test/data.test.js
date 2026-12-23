@@ -11,7 +11,7 @@ const days = ['2026-11-16', '2026-11-17'].map((date, i) => ({ date, trucks: buil
 test('both templates load back with every truck', async () => {
   for (const [name, file] of [['a.csv', templateCsv(days)], ['a.xlsx', templateXlsx(days)]]) {
     const r = await load(file, name); assert.deepEqual(r.problems, []); assert.equal(r.days.length, 2);
-    r.days.forEach((d, i) => assert.deepEqual(d.trucks.map(t => [t.id, t.appt, t.pallets, t.fixedDriverless, t.fixedMode]), days[i].trucks.map(t => [t.id, t.appt, t.pallets, t.driverless, t.mode])));
+    r.days.forEach((d, i) => assert.deepEqual(d.trucks.map(t => [t.id, t.appt, t.pallets, t.fixedDriverless, t.fixedMode, t.fixedType]), days[i].trucks.map(t => [t.id, t.appt, t.pallets, t.driverless, t.mode, t.type])));
   }
 });
 test('columns are found under the names warehouses use', () => {

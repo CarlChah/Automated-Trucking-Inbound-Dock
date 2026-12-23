@@ -9,7 +9,8 @@ export const FIELDS = [
   { key: 'arrived', label: 'Actual arrival', example: '07:52', what: 'When the truck really checked in. Replaces our random early and late arrivals.', names: ['actual arrival', 'arrived', 'arrival', 'arrival time', 'check in', 'check-in', 'checkin', 'check in time', 'gate in', 'actual'] },
   { key: 'id', label: 'Truck or load ID', example: 'PO-10482', what: 'Rows with the same ID on the same day are added up as one truck.', names: ['id', 'truck', 'truck id', 'load', 'load id', 'load number', 'load #', 'trailer', 'trailer id', 'trailer number', 'shipment', 'shipment id', 'reference', 'ref', 'bol', 'po', 'po number'] },
   { key: 'carrier', label: 'Carrier', example: 'Northline Freight', what: 'Trucking company.', names: ['carrier', 'carrier name', 'scac', 'trucking company', 'vendor', 'supplier'] },
-  { key: 'mode', label: 'Live or drop', example: 'live', what: 'live if the driver waits, drop if the trailer is left.', names: ['live or drop', 'live/drop', 'mode', 'unload type', 'trailer type', 'drop'] },
+  { key: 'type', label: 'Trailer type', example: 'dry', what: 'dry, refrigerated or floor-loaded. Leave it out and the shares you choose are applied.', names: ['trailer type', 'equipment', 'equipment type', 'type', 'commodity', 'temperature', 'temp'] },
+  { key: 'mode', label: 'Live or drop', example: 'live', what: 'live if the driver waits, drop if the trailer is left.', names: ['live or drop', 'live/drop', 'mode', 'unload type', 'drop'] },
   { key: 'driverless', label: 'Driverless', example: 'no', what: 'yes or no. Leave it out and the share you choose is applied.', names: ['driverless', 'autonomous', 'av', 'automated'] },
 ];
 const MAX_TRUCKS = 150, MAX_DAYS = 90;
@@ -91,8 +92,9 @@ export function buildDays({ headers, rows, line }, map) {
     const was = id && day.get(id); if (was) { was.pallets += pallets; was.appt = Math.min(was.appt, appt); joined++; continue; }
     const arrived = blank(get(r, 'arrived')) ? null : readTime(get(r, 'arrived')), dl = String(get(r, 'driverless') ?? '').trim(), md = String(get(r, 'mode') ?? '').trim();
     const fixedDriverless = /^(y|yes|true|1|driverless|autonomous)$/i.test(dl) ? true : /^(n|no|false|0)$/i.test(dl) ? false : null, fixedMode = /drop/i.test(md) ? 'drop' : /live/i.test(md) ? 'live' : null;
-    if ((!blank(get(r, 'arrived')) && arrived == null) || (dl && fixedDriverless == null) || (md && !fixedMode)) badExtra++;
-    const key = id ?? `Truck ${day.size + 1}`; day.set(key, { id: key, carrier: blank(get(r, 'carrier')) ? 'Carrier' : String(get(r, 'carrier')).trim(), appt, pallets, arrived, fixedDriverless, fixedMode, rankAv: (day.size * 0.618034) % 1, rankDrop: (day.size * 0.414214) % 1 });
+    const ty = String(get(r, 'type') ?? '').trim(), fixedType = /reefer|refrig|frozen|chill|cold|fresh/i.test(ty) ? 'reefer' : /floor|loose|carton|parcel|container/i.test(ty) ? 'floor' : /dry|van|pallet|ambient/i.test(ty) ? 'dry' : null;
+    if ((!blank(get(r, 'arrived')) && arrived == null) || (dl && fixedDriverless == null) || (md && !fixedMode) || (ty && !fixedType)) badExtra++;
+    const key = id ?? `Truck ${day.size + 1}`; day.set(key, { id: key, carrier: blank(get(r, 'carrier')) ? 'Carrier' : String(get(r, 'carrier')).trim(), appt, pallets, arrived, fixedDriverless, fixedMode, fixedType, rankType: (day.size * 0.754878) % 1, rankAv: (day.size * 0.618034) % 1, rankDrop: (day.size * 0.414214) % 1 });
   }
   if (!full.length) problems.push('There are no rows under the headers.');
   if (undated && undated < full.length - skipped) notes.push(`${undated} rows have no date. They were kept together as their own day.`);
@@ -116,10 +118,10 @@ export const typicalDay = days => { const mean = days.reduce((a, d) => a + d.pal
 export const busiestDay = days => days.reduce((b, d) => d.pallets > b.pallets ? d : b);
 
 /* ---------- templates ---------- */
-const sampleRows = days => days.flatMap(({ date, trucks }) => trucks.map(t => [t.id, t.carrier, date, clock(t.appt), clock((Math.round(t.arrive ?? t.appt) + 1440) % 1440), t.pallets, t.mode, t.driverless ? 'yes' : 'no']));
-const HEAD = ['Truck or load ID', 'Carrier', 'Date', 'Appointment', 'Actual arrival', 'Pallets', 'Live or drop', 'Driverless'];
+const sampleRows = days => days.flatMap(({ date, trucks }) => trucks.map(t => [t.id, t.carrier, date, clock(t.appt), clock((Math.round(t.arrive ?? t.appt) + 1440) % 1440), t.pallets, { dry: 'dry', reefer: 'refrigerated', floor: 'floor-loaded' }[t.type], t.mode, t.driverless ? 'yes' : 'no']));
+const HEAD = ['Truck or load ID', 'Carrier', 'Date', 'Appointment', 'Actual arrival', 'Pallets', 'Trailer type', 'Live or drop', 'Driverless'];
 export const templateXlsx = days => writeXlsx([
-  { name: 'Receiving', headers: HEAD, widths: [18, 24, 13, 14, 15, 10, 14, 12], rows: sampleRows(days) },
+  { name: 'Receiving', headers: HEAD, widths: [18, 24, 13, 14, 15, 10, 14, 14, 12], rows: sampleRows(days) },
   { name: 'What to enter', headers: ['Column', 'Needed?', 'What to enter', 'Example'], widths: [20, 12, 80, 20], rows: FIELDS.map(f => [f.label, f.required ? 'Required' : 'Optional', f.what, f.example]) },
 ]);
 const quote = v => /[",\n]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : String(v ?? '');

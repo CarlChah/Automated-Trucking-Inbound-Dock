@@ -12,6 +12,8 @@ export const glass = new THREE.MeshStandardMaterial({ color: '#0d141c', roughnes
 export const lampFront = new THREE.MeshStandardMaterial({ color: '#fff8e6', emissive: '#fff1cf', emissiveIntensity: 0.2 });
 export const lampRear = new THREE.MeshStandardMaterial({ color: '#7d1512', emissive: '#ff2a1c', emissiveIntensity: 0.25 });
 export const sensorGlow = new THREE.MeshStandardMaterial({ color: '#59ffc8', emissive: '#2fffb4', emissiveIntensity: 1.4 });
+// Light lines on a dock that runs itself, and the door frames that show what each door is doing.
+export const guide = new THREE.MeshStandardMaterial({ color: '#8dffdc', emissive: '#22e6a4', emissiveIntensity: 0.9 });
 const beamTexture = (() => {
   const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d'), img = g.createImageData(128, 64);
   for (let y = 0; y < 64; y++) for (let x = 0; x < 128; x++) {
@@ -119,6 +121,27 @@ export function makeTrailer(type, carrier) {
 }
 export const TRAILER = { BACK, FRONT, FLOOR, WIDE };
 
+/* ---------- delivery vans: the origin is the middle, 15 long ---------- */
+const vanBeam = once(() => new THREE.PlaneGeometry(26, 16).rotateX(-Math.PI / 2).translate(13, 0.12, 0));
+const van = (kind, color) => keep(`van${kind}${color}`, () => {
+  const k = new Kit(), win = new Kit(), glow = new Kit(), auto = kind === 'auto', box = kind === 'box', white = '#f3f5f6', w = box ? 5.2 : 4.9;
+  for (const z of [-2.05, 2.05]) for (const x of [-4.7, 4.8]) k.wheel(x, z, 0.85, 0.75); k.box(13.6, 0.5, 3.2, COLORS.dark, 0, 1.1, 0);
+  if (box) {
+    k.soft(10.6, 6.2, w, 0.12, white, -2.3, 4.6, 0); k.box(10.4, 1.1, w + 0.06, color, -2.3, 3.2, 0); k.profile([[3.2, 1.1], [3.2, 6.1], [4.5, 6.1], [5.7, 4.1], [7.4, 3.6], [7.6, 1.2]], 4.7, color, 0.25);
+    win.add(new THREE.BoxGeometry(0.1, 2.1, 4), '#000', 5.2, 5.1, 0, { z: 0.54 }); for (const z of [-2.36, 2.36]) win.box(1.3, 1.4, 0.1, '#000', 4.2, 5.1, z);
+  } else {
+    k.profile([[-7.4, 0.95], [-7.5, 5.9], [-6.9, 6.5], [auto ? 5.4 : 3.6, 6.5], [auto ? 6.8 : 5.2, auto ? 5.6 : 5.7], [auto ? 7.4 : 6.7, 3.7], [7.6, 3.1], [7.5, 0.95]], w, white, 0.45); k.box(11, 0.7, w + 0.05, color, -1.6, 2.1, 0); k.box(9.5, 0.2, 3.9, color, -2, 6.5, 0);
+    if (auto) { win.box(0.3, 1.5, 4.1, '#000', 7.12, 4.5, 0, { z: 0.22 }); k.soft(0.9, 0.5, 3.8, 0.15, '#15181b', 5, 6.75, 0); for (const z of [-1.7, 1.7]) { k.tube(0.36, 0.6, '#15181b', 5, 7.2, z, {}, 12); glow.tube(0.38, 0.12, '#fff', 5, 7.25, z, {}, 12); } glow.box(0.08, 0.1, 3.9, '#fff', 7.62, 2.9, 0); for (const z of [-1, 1]) glow.box(11, 0.09, 0.05, '#fff', -1.6, 2.55, z * (w / 2 + 0.03)); }
+    else { win.add(new THREE.BoxGeometry(0.12, 2.3, 4.2), '#000', 6.06, 4.75, 0, { z: 0.63 }); for (const z of [-1, 1]) win.box(1.9, 1.5, 0.08, '#000', 3.9, 4.75, z * (w / 2 + 0.01)); }
+  }
+  const [front, rear] = lights([[7.62, 2.3, -1.75], [7.62, 2.3, 1.75]], [[-7.6, 2.4, -2.1], [-7.6, 2.4, 2.1]]);
+  return { body: k.geometry(), win: win.geometry(), front, rear, glow: auto ? glow.geometry() : null };
+});
+export function makeVan(kind, color) {
+  const p = van(kind, color), g = new THREE.Group(); g.add(mesh(p.body, paint), mesh(p.win, glass, false), mesh(p.front, lampFront, false), mesh(p.rear, lampRear, false)); if (p.glow) g.add(mesh(p.glow, sensorGlow, false));
+  const b = new THREE.Mesh(vanBeam(), beam); b.position.x = 7; b.renderOrder = 3; g.add(b); return g;
+}
+
 /* ---------- inside the building ---------- */
 function person(k, x, z, vest = COLORS.vest, y = 0) {
   k.add(new THREE.CapsuleGeometry(0.42, 1.0, 3, 8), '#2a3442', x, y + 0.9, z); k.add(new THREE.CapsuleGeometry(0.52, 0.8, 3, 8), vest, x, y + 2.35, z);
@@ -145,4 +168,11 @@ const looseRobot = once(() => {
   const k = belt(new Kit()); k.soft(3.6, 1.5, 3.2, 0.3, '#f4f6f7', -7, 1.1, 0); k.tube(0.55, 4.4, COLORS.robot, -7.4, 3.6, 0, {}, 14); k.soft(4.6, 0.9, 0.9, 0.25, '#f4f6f7', -9, 5.6, 0); k.tube(0.5, 1.5, COLORS.robot, -11, 5.1, 0, {}, 12); k.soft(0.4, 1.7, 1.7, 0.12, COLORS.dark, -11.4, 4.4, 0); return k.geometry();
 });
 export function makeLoose(robot) { const g = new THREE.Group(); g.add(mesh(robot ? looseRobot() : looseTeam(), paint)); return g; }
+// Sorting and van loading.
+const bot = once(() => new Kit().soft(1.7, 0.55, 1.7, 0.2, '#f1f4f5', 0, 0.45, 0).box(1.72, 0.14, 1.72, COLORS.robot, 0, 0.36, 0).geometry());
+export const botGeometry = bot;
+export const parcelGeometry = once(() => new Kit().box(1.15, 0.95, 1.15, '#fff', 0, 0.48, 0).geometry());
+const worker = once(() => { const k = person(new Kit(), 0, 0, '#ff9b2e'); k.box(1.9, 0.2, 1.4, '#7d838b', 1.9, 0.5, 0); k.box(0.12, 2, 1.3, '#7d838b', 0.95, 1.4, 0); return k.box(1.5, 1.5, 1.2, COLORS.carton, 1.9, 1.35, 0).geometry(); });
+const mule = once(() => new Kit().soft(2.4, 0.7, 1.9, 0.2, '#dfe3e7', 0, 0.65, 0).box(2.44, 0.18, 1.94, COLORS.robot, 0, 0.5, 0).box(2, 1.6, 1.6, COLORS.carton, 0, 1.8, 0).geometry());
+export function makeLoader(robot) { const g = new THREE.Group(); g.add(mesh(robot ? mule() : worker(), paint)); return g; }
 export const personGeometry = (vest) => person(new Kit(), 0, 0, vest).geometry();

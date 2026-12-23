@@ -4,6 +4,7 @@
 // The same day is simulated three times back to back (yesterday, today, tomorrow) and only today's trucks are scored.
 // That way the day opens with the trailers yesterday left behind and closes under tomorrow's arrivals.
 import { CASES, DAY, SECURITY, THREATS, WEATHER } from './config.js';
+import { LastMile } from './lastmile.js';
 import { CLOSING, Route, gap, parked } from './path.js';
 import { SITE, buildBays, buildDoors, buildHomes, buildPads, buildStalls, queueSpot, roads } from './site.js';
 
@@ -61,7 +62,7 @@ export class DockSim {
     this.moving = [];
     this.padQueue = [];
     this.trucks = [];
-    this.noShows = day.filter(a => a.noShow).length;
+    this.noShows = day.filter(a => a.noShow).length; this.lastMile = new LastMile(this, day);
     for (const d of [-1, 0, 1]) for (const a of day) if (!a.noShow) {
       const stranger = THREATS[a.threat]?.stranger, at = { appt: a.appt + d * DAY, arrive: a.arrive + d * DAY };
       this.expect({ ...a, ...at, threat: stranger ? null : a.threat, key: `${d}|${a.id}`, scored: d === 0 });
@@ -82,7 +83,7 @@ export class DockSim {
   at(t, run) { this.queue.push(Math.max(t, this.t), run); }
   after(min, run) { this.at(this.t + min, run); }
   advance(t) {
-    while (this.queue.next && this.queue.next.t <= t) { const e = this.queue.pop(); this.t = e.t; e.run(); this.dispatch(); }
+    while (this.queue.next && this.queue.next.t <= t) { const e = this.queue.pop(); this.t = e.t; if (e.run() === 'vans') { this.settle(); this.lastMile.dispatch(); } else this.dispatch(); }
     this.t = t;
   }
   get done() { return this.t >= DAY && this.scored.every(u => u.tl.out != null && u.tl.unloaded != null); }
@@ -313,18 +314,24 @@ export class DockSim {
       Object.assign(visit, { start: this.t, by: w }); Object.assign(u.tl, { start: this.t, need: took }); w.unit = u; u.st = 'unloading'; u.by = w; w.jobs.push([this.t, end]);
       if (u.qc) this.note(u, `${u.id} opened for a quality check`, 'info');
       if (w.robot && u.fault) this.note(u, `${w.id} stopped on ${u.id} and needed a person (${this.cfg.faultMin} min)`, 'warn');
-      for (let k = 1; k <= CHUNKS; k++) this.after(took * k / CHUNKS, () => { s.coming -= u.pallets / CHUNKS; s.stock += u.pallets / CHUNKS; });
+      for (let k = 1; k <= CHUNKS; k++) this.after(took * k / CHUNKS, () => { s.coming -= u.pallets / CHUNKS; s.stock += u.pallets / CHUNKS; this.lastMile.take(u.pallets / CHUNKS, u.tl.arrive); });
       this.at(end, () => { w.unit = null; visit.end = this.t; this.unloaded(u); });
     }
   }
 
   /* ---------- staging floor ---------- */
   putRate(t) { return (this.onShift(t) ? this.cfg.lifts * this.cfg.liftRate : 0) + this.cfg.carts * this.cfg.cartRate; }   // pallets an hour
-  settle() {   // between two events the put-away rate is constant, because every shift change is an event
-    const s = this.staging, out = Math.min(s.stock, this.putRate(s.t) * (this.t - s.t) / 60); s.stock -= out; if (this.t >= 0 && this.t < DAY) s.put += out; s.t = this.t;
+  // Freight leaves the staging floor for the racks or for the sorting area. Between two events every rate is constant, because each shift change is an event.
+  flow(t) {
+    const s = this.staging, L = this.lastMile, put = this.putRate(s.t), hours = Math.max(0, t - s.t) / 60, out = Math.min(s.stock, put * hours), work = put ? out / put : 0, rate = L.rate(s.t);
+    const first = Math.min(rate * work, L.unsorted + out * L.share), left = L.unsorted + out * L.share - first, then = Math.min(rate * (hours - work), left);
+    return { stock: s.stock - out, out, unsorted: left - then, ready: L.ready + first + then };
+  }
+  settle() {
+    const s = this.staging, f = this.flow(this.t); s.stock = f.stock; this.lastMile.unsorted = f.unsorted; this.lastMile.ready = f.ready; if (this.t >= 0 && this.t < DAY) s.put += f.out; s.t = this.t;
     if (this.t >= 0) { s.peak = Math.max(s.peak, s.stock); const last = s.log[s.log.length - 1]; if (!last || this.t - last[0] >= 10) s.log.push([this.t, s.stock]); }
   }
-  stockAt(t) { const s = this.staging; return Math.max(0, s.stock - this.putRate(s.t) * Math.max(0, t - s.t) / 60); }
+  stockAt(t) { return this.flow(t).stock; }
   wakeWhenCleared(pallets) {
     const s = this.staging, rate = this.putRate(this.t); if (!rate || s.stock < pallets) return;   // the next shift or the next pallets will wake it
     const t = this.t + pallets / rate * 60 + 0.01; if (s.wake != null && s.wake > this.t && s.wake <= t) return;
@@ -391,7 +398,7 @@ export class DockSim {
       if (over > 0 && !u.stranger) this.note(u, `${u.id} left ${Math.round(over)} min past free time`, 'bad');
     });
   }
-  dispatch() { this.settle(); this.launchChecks(); this.pullEmpties(); this.assignDoors(); this.holdWaiting(); this.startUnloading(); }
+  dispatch() { this.settle(); this.launchChecks(); this.pullEmpties(); this.assignDoors(); this.holdWaiting(); this.startUnloading(); this.lastMile.dispatch(); }
 
   /* ---------- results ---------- */
   // Where the time from the gate to an empty trailer goes: average minutes in each stage.
@@ -425,11 +432,11 @@ export class DockSim {
     const rate = c.wage * (1 + c.benefits / 100), checks = here.filter(u => u.driverless && u.tl.out != null).length * c.launchMin;
     const hours = {
       crews: (crews.length * duty + over) / 60, yard: c.autoYard ? 0 : this.tractors.length * duty / 60,
-      gate: c.autoGate ? 0 : (c.aroundClock ? end : duty) / 60, checks: checks / 60, putaway: c.lifts * duty / 60,
+      gate: c.autoGate ? 0 : (c.aroundClock ? end : duty) / 60, checks: checks / 60, putaway: c.lifts * duty / 60, sorting: c.sorters * duty / 60,
     };
-    const laborHours = hours.crews + hours.yard + hours.gate + hours.checks + hours.putaway, labor = laborHours * rate;
-    const equipment = (robots.length * c.robotDay + c.carts * c.cartDay + (c.autoYard ? this.tractors.length * c.yardDay : 0) + (c.autoGate ? c.gateDay : 0)) * end / DAY;
-    const facility = (this.doors.length * c.doorDay + this.stalls.length * c.stallDay) * end / DAY, detention = all.over / 60 * c.detRate, cost = labor + equipment + facility + detention, pallets = emptied.reduce((a, u) => a + u.pallets, 0);
+    const laborHours = hours.crews + hours.yard + hours.gate + hours.checks + hours.putaway + hours.sorting, labor = laborHours * rate;
+    const equipment = (robots.length * c.robotDay + c.carts * c.cartDay + c.sortRobots * c.sortDay + (c.autoYard ? this.tractors.length * c.yardDay : 0) + (c.autoGate ? c.gateDay : 0)) * end / DAY;
+    const facility = (this.doors.length * c.doorDay + this.stalls.length * c.stallDay + (c.lastMile ? c.vanBays * c.bayDay : 0)) * end / DAY, detention = all.over / 60 * c.detRate, cost = labor + equipment + facility + detention, pallets = emptied.reduce((a, u) => a + u.pallets, 0);
     return {
       onTime: here.length ? 100 * here.filter(u => Math.abs(u.tl.arrive - u.appt) <= 30).length / here.length : null,
       doorWait: mean(here.map(u => (u.dropped ?? u).tl.docked != null && u.mode === 'live' ? u.tl.docked - u.tl.gate : null).filter(x => x != null)),
@@ -443,7 +450,7 @@ export class DockSim {
       night: here.filter(u => !this.onShift(u.tl.arrive)).length, turnedAway: here.filter(u => u.turnedAway).length,
       assists: here.filter(u => u.assist).length, noShows: this.noShows, link: { ...this.link, offline: this.offline() },
       reefers: { n: cold.length, late: cold.filter(u => waited(u) > c.reeferMax).length },
-      staging: { now: this.stockAt(now), peak: this.staging.peak, blocked: this.staging.blocked }, stages: this.stages(),
+      staging: { now: this.stockAt(now), peak: this.staging.peak, blocked: this.staging.blocked }, stages: this.stages(), vans: this.lastMile.kpis(),
       crewUse: share(crews, duty), robotUse: share(robots, end), unloadUse: this.unloaders.length ? 100 * busy(this.unloaders) / Math.max(1, crews.length * duty + robots.length * end) : null,
       yardUse: share(this.tractors, yardDuty), doorUse: end > 0 ? 100 * this.doors.reduce((a, d) => a + d.visits.reduce((b, v) => b + overlap(v.t0, v.t1 ?? now, 0, end), 0), 0) / (this.doors.length * end) : null,
       hours, laborHours, labor, equipment, facility, detention, cost, costPerPallet: pallets ? cost / pallets : null, finished: this.done,

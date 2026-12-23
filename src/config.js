@@ -28,6 +28,15 @@ export const DEFAULTS = {
   autoGate: false,
   pads: 2,            // launch pads, where a driverless truck is inspected before it returns to the road
   staging: 200,       // pallets that fit on the floor behind the doors
+  // last mile: freight that goes straight out again on a van
+  lastMile: 50,       // % of the freight; the rest goes into storage
+  fleet: 'van',       // see FLEETS
+  waves: 'steady',    // when the vans leave, see WAVES
+  vanBays: 10,
+  sorters: 4,         // people who sort freight by route, on the same shift as the crews
+  sortRate: 10,       // pallets an hour, one person
+  sortRobots: 0,      // sorting robots
+  sortRobotRate: 18,  // pallets an hour, one robot
   // people and robots
   crews: 4,
   shiftStart: 6,
@@ -74,6 +83,8 @@ export const DEFAULTS = {
   gateDay: 100,       // $ per day for the automated gate
   doorDay: 55,        // $ per dock door per day: building, upkeep, equipment
   stallDay: 8,        // $ per yard stall per day
+  sortDay: 250,       // $ per sorting robot per day
+  bayDay: 20,         // $ per van bay per day
 };
 
 // key: [min, max, step]
@@ -87,17 +98,31 @@ export const RANGES = {
   driverSpread: [0, 60, 5], avSpread: [0, 60, 5], assist: [0, 50, 1], assistMin: [2, 60, 1],
   gateManual: [1, 15, 0.5], gateAuto: [0.25, 5, 0.25], launchMin: [0, 60, 5], reeferMax: [30, 480, 15],
   free: [60, 240, 15], detRate: [25, 150, 5], wage: [15, 45, 0.25], benefits: [0, 80, 1],
-  robotDay: [0, 1000, 25], cartDay: [0, 500, 10], yardDay: [0, 1000, 25], gateDay: [0, 500, 25], doorDay: [0, 300, 5], stallDay: [0, 60, 1],
+  robotDay: [0, 1000, 25], cartDay: [0, 500, 10], yardDay: [0, 1000, 25], gateDay: [0, 500, 25], doorDay: [0, 300, 5], stallDay: [0, 60, 1], sortDay: [0, 1000, 25], bayDay: [0, 150, 5],
+  lastMile: [0, 100, 5], vanBays: [2, 16, 1], sorters: [0, 14, 1], sortRate: [4, 30, 1], sortRobots: [0, 8, 1], sortRobotRate: [6, 60, 2],
 };
 
-// Four steps from a conventional dock to one with nobody on the floor.
+// Four steps from a conventional site to one with nobody on the floor.
 // Volume, freight, doors, stalls, rates and rules stay as the user set them, so the steps compare like for like.
-const STAFFED = { layout: 'shared', autoGate: false, autoYard: false, yardTractors: 1, robots: 0, caseRobots: 0, crews: 4, lifts: 3, carts: 0, shiftHours: 16 };
+const STAFFED = { layout: 'shared', autoGate: false, autoYard: false, yardTractors: 1, robots: 0, caseRobots: 0, crews: 4, lifts: 3, carts: 0, sorters: 4, sortRobots: 0, fleet: 'van', shiftHours: 16 };
 export const SETUPS = {
-  today: { name: 'Conventional dock', text: 'Drivers in every truck, people at the gate, in the yard and on the floor.', set: { ...STAFFED, share: 0, aroundClock: false, link: false } },
-  lane: { name: 'First driverless lane', text: 'Four in ten trucks come without a driver. They plan their arrival with the dock and wait at a door.', set: { ...STAFFED, share: 40, avMode: 'door', aroundClock: false, link: true, autoGate: true } },
-  hub: { name: 'Driverless hub', text: 'Most trucks drop a trailer day or night. The yard drives itself and robots work beside a small crew.', set: { share: 80, avMode: 'drop', aroundClock: true, link: true, layout: 'split', autoGate: true, autoYard: true, yardTractors: 2, robots: 2, caseRobots: 1, crews: 2, lifts: 2, carts: 4, shiftHours: 16 } },
-  dark: { name: 'Lights-out dock', text: 'No drivers and nobody on the floor. Trucks, yard, gate, unloading and put-away all run themselves, 24 hours a day.', set: { share: 100, avMode: 'drop', aroundClock: true, link: true, layout: 'shared', autoGate: true, autoYard: true, yardTractors: 2, robots: 3, caseRobots: 1, crews: 0, lifts: 0, carts: 7, shiftHours: 16 } },
+  today: { name: 'Conventional site', text: 'Drivers in every truck, people at the gate, in the yard and on the floor.', set: { ...STAFFED, share: 0, aroundClock: false, link: false } },
+  lane: { name: 'First driverless lane', text: 'Four in ten trucks come without a driver. They plan their arrival with the site and wait at a door.', set: { ...STAFFED, share: 40, avMode: 'door', aroundClock: false, link: true, autoGate: true } },
+  hub: { name: 'Driverless hub', text: 'Most trucks drop a trailer day or night. The yard drives itself and robots work beside a small crew.', set: { share: 80, avMode: 'drop', aroundClock: true, link: true, layout: 'split', autoGate: true, autoYard: true, yardTractors: 2, robots: 2, caseRobots: 1, crews: 2, lifts: 2, carts: 4, sorters: 1, sortRobots: 2, fleet: 'van', shiftHours: 16 } },
+  dark: { name: 'Lights-out hub', text: 'No drivers and nobody on the floor. Trucks, yard, robots and delivery vans all run themselves, day and night.', set: { share: 100, avMode: 'drop', aroundClock: true, link: true, layout: 'shared', autoGate: true, autoYard: true, yardTractors: 2, robots: 3, caseRobots: 1, crews: 0, lifts: 0, carts: 7, sorters: 0, sortRobots: 3, fleet: 'auto', shiftHours: 16 } },
+};
+
+// What takes the freight the last miles. pallets: what fits, counted in inbound pallets. min: loading time when full.
+export const FLEETS = {
+  van:  { name: 'Electric vans', text: 'A driver loads', pallets: 4, min: 18 },
+  auto: { name: 'Driverless vans', text: 'Robots load', pallets: 4, min: 14 },
+  box:  { name: 'Box trucks', text: 'A driver loads', pallets: 12, min: 30 },
+};
+// When vans leave. from: start of each block. A block sends one full set of bays at a time until its share is gone. steady: evenly from and to.
+export const WAVES = {
+  steady:  { name: 'All day', text: 'Vans leave as freight is ready', steady: [6 * 60, 22 * 60] },
+  twice:   { name: 'Two waves', text: 'From 08:00 and from 14:30', from: [8 * 60, 14.5 * 60] },
+  morning: { name: 'Morning wave', text: 'Everything leaves from 08:00', from: [8 * 60] },
 };
 
 // What the building receives.
@@ -168,7 +193,7 @@ export const clampSetting = (key, v) => {
 };
 // A full, valid configuration from anything: saved settings, a shared link, or a partial set.
 export function cleanConfig(raw = {}) {
-  const options = { layout: ['shared', 'split', 'through', 'corner'], avMode: ['drop', 'door'], policy: ['smart', 'fcfs'], pattern: Object.keys(PATTERNS), weather: Object.keys(WEATHER), security: Object.keys(SECURITY) };
+  const options = { layout: ['shared', 'split', 'corner'], fleet: Object.keys(FLEETS), waves: Object.keys(WAVES), avMode: ['drop', 'door'], policy: ['smart', 'fcfs'], pattern: Object.keys(PATTERNS), weather: Object.keys(WEATHER), security: Object.keys(SECURITY) };
   return Object.fromEntries(Object.entries(DEFAULTS).map(([key, base]) => {
     const v = raw[key]; if (v == null) return [key, base];
     if (options[key]) return [key, options[key].includes(v) ? v : base];
