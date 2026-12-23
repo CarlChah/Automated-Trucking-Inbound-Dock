@@ -4,11 +4,14 @@ import { QUESTIONS } from '../answers.js';
 
 const safe = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const list = items => (items.length ? `<ul>${items.map(x => `<li>${safe(x)}</li>`).join('')}</ul>` : '');
-const table = (head, rows) => `<table><thead><tr>${head.map(x => `<th>${safe(x)}</th>`).join('')}</tr></thead><tbody>${rows.map(([name, ...cells]) => `<tr><th>${safe(name)}</th>${cells.map(c => `<td>${safe(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+const table = (head, rows) =>
+  `<table><thead><tr>${head.map(x => `<th>${safe(x)}</th>`).join('')}</tr></thead><tbody>${rows.map(([name, ...cells]) => `<tr><th>${safe(name)}</th>${cells.map(c => `<td>${safe(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 
 // answers: { ready, jam, … }. numbers: rows of [name, your site, a conventional site]. picture: a data address of an image, or null.
 export function report({ name, trucks, source, cfg, answers, numbers, picture, date }) {
-  const found = Object.entries(QUESTIONS).filter(([k]) => answers[k]), good = found.filter(([k]) => answers[k].good).length, steps = r => (r.steps ?? r.changes ?? []).map(s => s.text);
+  const found = Object.entries(QUESTIONS).filter(([k]) => answers[k]),
+    good = found.filter(([k]) => answers[k].good).length,
+    steps = r => (r.steps ?? r.changes ?? []).map(s => s.text);
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Site report: ${safe(name)}</title>
 <style>
@@ -25,7 +28,13 @@ ${picture ? `<img src="${picture}" alt="The simulated site from above">` : ''}
 <h2>An average day</h2>
 ${table(['', 'This site', 'A conventional site'], numbers)}
 <h2>How the site is set up</h2>
-<ul class="set">${Object.entries(LEVERS).filter(([k]) => cfg.lastMile || !['sorters', 'sortRobots', 'vanBays'].includes(k)).map(([k, l]) => `<li><span>${safe(l.name)}</span><b>${safe(k === 'level' ? (cfg[k] ? 'Spread evenly' : 'Chosen by carriers') : cfg[k] === true ? 'Yes' : cfg[k] === false ? 'No' : k === 'shiftHours' ? `${cfg[k]} h` : cfg[k])}</b></li>`).join('')}</ul>
+<ul class="set">${Object.entries(LEVERS)
+    .filter(([k]) => cfg.lastMile || !['sorters', 'sortRobots', 'vanBays'].includes(k))
+    .map(
+      ([k, l]) =>
+        `<li><span>${safe(l.name)}</span><b>${safe(k === 'level' ? (cfg[k] ? 'Spread evenly' : 'Chosen by carriers') : cfg[k] === true ? 'Yes' : cfg[k] === false ? 'No' : k === 'shiftHours' ? `${cfg[k]} h` : cfg[k])}</b></li>`,
+    )
+    .join('')}</ul>
 <p class="note">Made with Handoff from simulated days. Costs for robots, tractors, gates, doors and van bays are placeholders, not quotes, and how carefully trucks drive is an assumption. Use it to compare sites, not to forecast cost.</p>
 </main></body></html>`;
 }
