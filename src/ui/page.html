@@ -2,98 +2,40 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Automated Trucking Inbound Dock</title>
-<meta name="description" content="Simulate a day at an inbound dock that receives driverless and conventional trucks.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23141518'/%3E%3Crect x='5' y='11' width='15' height='10' rx='1.5' fill='%23199e70'/%3E%3Crect x='21.5' y='13' width='6' height='8' rx='1.5' fill='%23ecebe8'/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Handoff</title>
+<meta name="description" content="A live 3D site where driverless long-haul trucks arrive and last-mile delivery starts. Plan arrivals, check every truck at the gate, and find the cheapest set-up that keeps up.">
+<meta name="theme-color" content="#0a0c10">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f141b'/%3E%3Crect x='5' y='11' width='14' height='10' rx='2' fill='%23eef0f2'/%3E%3Cpath d='M20.500 13h3.500l3.500 4v4h-7z' fill='%232ff0b0'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>/*@@STYLES@@*/</style>
 </head>
-<body>
+<body data-mode="setup">
 <header class="top">
-  <div class="brand"><h1>Automated Trucking Inbound Dock</h1><small>Driverless and conventional trucks through the gate, yard, doors and unloading</small></div>
-  <div class="seg" role="group" aria-label="Playback speed" id="speed"><button data-v="60">60×</button><button data-v="180" aria-pressed="true">180×</button><button data-v="600">600×</button><button data-v="1800">1800×</button></div>
-  <button class="btn pri" id="play">Pause</button><button class="btn" id="restart">Restart day</button><button class="btn" id="end">Skip to end</button>
-  <div class="clock" id="clock" aria-label="Simulated time">00:00</div>
+  <div class="brand"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#161c25"/><rect x="5" y="11" width="14" height="10" rx="2" fill="#eef0f2"/><path d="M20.500 13h3.500l3.500 4v4h-7z" fill="#2ff0b0"/></svg><h1>Handoff</h1><span>Where driverless freight meets the last mile</span></div>
+  <nav class="modes" id="modes" aria-label="Steps"></nav>
+  <div class="tools" id="tools"></div>
 </header>
-<div class="layout">
-  <aside class="ctl" id="settings">
-    <section class="panel"><h2><span class="step">1</span>Start from</h2><div class="setups" id="setups" role="group" aria-label="Starting set-up"></div></section>
-    <section class="panel"><h2><span class="step">2</span>Trucks</h2>
-      <div data-range="volume" data-label="Inbound trucks a day"></div>
-      <div data-range="share" data-label="Driverless trucks"></div>
-      <div class="lab">Driverless trucks hand over by</div>
-      <div class="seg wide" role="group" aria-label="Driverless hand-over" data-choice="avMode"><button data-v="drop">Dropping the trailer</button><button data-v="door">Waiting at a door</button></div>
-      <label class="check"><input type="checkbox" id="aroundClock"><span>Driverless arrivals spread over 24 hours</span></label>
-      <div data-range="dropShare" data-label="Driver trucks that drop"></div>
-    </section>
-    <section class="panel"><h2><span class="step">3</span>Gate, yard and doors</h2>
-      <div class="lab">Door layout</div>
-      <div class="lays" id="lays" role="group" aria-label="Door layout"></div><p class="hint" id="layHint"></p>
-      <div data-range="doors" data-label="Doors"></div>
-      <div data-range="autoDoors" data-label="Doors for driverless and yard moves"></div>
-      <div data-range="stalls" data-label="Yard stalls"></div>
-      <div data-range="yardTractors" data-label="Yard tractors"></div>
-      <label class="check"><input type="checkbox" id="autoYard"><span>Autonomous yard tractors, working all 24 hours</span></label>
-      <label class="check"><input type="checkbox" id="autoGate"><span>Automated gate check-in</span></label>
-      <div data-range="pads" data-label="Launch pads"></div>
-      <p class="hint">A driverless truck is inspected on a launch pad before it goes back on the road.</p>
-    </section>
-    <section class="panel"><h2><span class="step">4</span>Unloading</h2>
-      <div data-range="crews" data-label="Crews on each shift"></div>
-      <div data-range="shiftHours" data-label="Crew hours a day"></div>
-      <div data-range="shiftStart" data-label="First shift starts"></div>
-      <div data-range="rate" data-label="Pallets an hour, one crew"></div>
-      <div data-range="robots" data-label="Unloading robots"></div>
-      <div data-range="robotRate" data-label="Pallets an hour, one robot"></div>
-    </section>
-    <details class="panel"><summary>Rules and assumptions</summary>
-      <div class="lab">Who gets the next door</div>
-      <div class="seg wide" role="group" aria-label="Door queue rule" data-choice="policy"><button data-v="smart">Waiting trucks first</button><button data-v="fcfs">First come</button></div>
-      <div data-range="driverSpread" data-label="Arrival spread, drivers"></div>
-      <div data-range="avSpread" data-label="Arrival spread, driverless"></div>
-      <div data-range="late" data-label="Drivers with a long delay"></div>
-      <div data-range="assist" data-label="Driverless moves needing remote help"></div>
-      <div data-range="assistMin" data-label="Minutes of remote help"></div>
-      <div data-range="gateManual" data-label="Staffed gate, per truck"></div>
-      <div data-range="gateAuto" data-label="Automated gate, per truck"></div>
-      <div data-range="launchMin" data-label="Launch inspection"></div>
-      <div data-range="free" data-label="Free time before detention"></div>
-      <div data-range="detRate" data-label="Detention rate"></div>
-      <div data-range="wage" data-label="Warehouse wage"></div>
-      <div data-range="robotDay" data-label="Robot cost"></div>
-      <div data-range="yardDay" data-label="Autonomous yard tractor cost"></div>
-      <div data-range="gateDay" data-label="Automated gate cost"></div>
-      <p class="hint">The README lists where each default comes from. Equipment costs are placeholders: replace them with your quotes.</p>
-    </details>
-  </aside>
-  <main class="main">
-    <section class="panel yard"><p class="swipe">Swipe sideways to see the whole site</p><div class="scroll"><canvas id="yard" role="img" aria-label="Live view of the dock, yard and gate"></canvas></div><div class="tip" id="tip" hidden></div>
-      <div class="legend"><span><i style="background:var(--driver)"></i>Truck with driver</span><span><i style="background:var(--av)"></i>Driverless truck</span><span><i style="background:#4a4c53"></i>Empty trailer</span><span><i style="background:var(--yard)"></i>Yard tractor</span><span><i class="ring" style="border-color:var(--crit)"></i>Truck past free time</span><span>White bar: pallets still on board</span></div>
-    </section>
-    <section class="panel"><h2>Doors over the day</h2><div class="scroll"><canvas id="gantt" role="img" aria-label="What each door was doing over the day"></canvas></div>
-      <div class="legend flat"><span><i style="background:var(--driver)"></i>Unloading, driver truck</span><span><i style="background:var(--av)"></i>Unloading, driverless</span><span><i class="hatch"></i>At the door, nobody working on it</span><span><i style="background:rgba(255,255,255,.09)"></i>Crews on shift</span></div>
-    </section>
-    <section class="panel">
-      <div class="tabs" role="tablist"><button role="tab" aria-selected="true" data-t="compare">Compare set-ups</button><button role="tab" aria-selected="false" data-t="share">Driverless share</button><button role="tab" aria-selected="false" data-t="trucks">Truck list</button></div>
-      <div data-tab="compare"><p class="lead" id="cmpLead"></p><div class="tablewrap" id="cmp"></div></div>
-      <div data-tab="share" hidden><p class="lead" id="shareLead"></p><div class="charts" id="charts"></div><details class="more"><summary>Show the numbers</summary><div class="tablewrap" id="shareTable"></div></details></div>
-      <div data-tab="trucks" hidden>
-        <div class="toolbar"><button class="btn" id="newDay">New sample day</button><button class="btn" id="save">Download list (.csv)</button><label class="btn pri" for="file">Use my own list</label><input type="file" id="file" accept=".csv" class="sr"><button class="btn" id="sample" hidden>Back to the sample</button></div>
-        <div id="fileMsg" role="status" aria-live="polite"></div>
-        <div class="tablewrap tall"><table id="trucks"></table></div>
-      </div>
-    </section>
-  </main>
-  <aside class="side">
-    <section class="panel"><h2>Today</h2><div id="verdict"></div><div class="kpis" id="kpis"></div></section>
-    <section class="panel" id="card"></section>
-    <section class="panel"><h2>Events</h2><ul class="feed" id="feed"></ul></section>
-  </aside>
-</div>
-<script>
-/*@@SCRIPT@@*/
-</script>
+<main class="stage" id="stage">
+  <canvas id="scene" aria-label="Live 3D view of the site"></canvas>
+  <div class="hud">
+    <div class="time" id="time"></div>
+    <div class="expect" id="expect"></div>
+  </div>
+  <div class="views" id="views" role="group" aria-label="Camera"></div>
+  <div class="throw" id="throw" hidden></div>
+  <div class="label" id="label" hidden></div>
+  <aside class="truck" id="truck" hidden></aside>
+  <div class="feed" id="feed" aria-live="polite"></div>
+  <div class="player" id="player"></div>
+</main>
+<section class="deck setup" id="setup"><div class="tabs" id="setup-tabs" role="tablist"></div><div class="deck-body" id="setup-body"></div></section>
+<section class="deck dash" id="dash"><div class="cards" id="cards"></div><div class="panel"><div class="tabs" id="dash-tabs" role="tablist"></div><div class="panel-body" id="panel"></div></div></section>
+<section class="improve" id="improve"><div class="tabs big" id="improve-tabs" role="tablist"></div><div class="improve-body" id="improve-body"></div></section>
+<dialog id="dialog"></dialog>
+<div id="toasts"></div>
+<div id="tip" hidden></div>
+<script>/*@@SCRIPT@@*/</script>
 </body>
 </html>
