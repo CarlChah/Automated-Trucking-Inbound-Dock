@@ -76,7 +76,8 @@ export function buildLand(scene) {
   } };
 }
 // The public roads are driven faster than the yard. This stretches the way a truck or van covers there; on site it changes nothing.
-const stretch = d => (d > 0 ? d * d / 90 : 0);
+const stretch = d => (d <= 0 ? 0 : d < 320 ? d * d / 90 : 1138 + (d - 320) * 7.1);   // up to about 55 mph
+export const outOfSight = p => Math.abs(X(p.x)) > 930;   // behind the hills
 export function onRoad(u, p) {
   const by = !u.van ? (u.st === 'leaving' && p.y > SITE.roadOut - 4 ? Math.sign(p.x - SITE.gateOut) * stretch(Math.abs(p.x - SITE.gateOut) - 40) : 0) : p.y > VAN.street + 4 ? 0 : p.x > VAN.outX ? stretch(p.x - VAN.outX - 20) : -stretch(VAN.inX - p.x - 20);
   return by ? { ...p, x: p.x + by, cab: p.cab && { ...p.cab, x: p.cab.x + by }, fast: true } : p;

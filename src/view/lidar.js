@@ -4,7 +4,7 @@ import * as THREE from 'three';
 
 export const LAYER = { seen: 0, sensed: 1, effects: 2 };   // seen: solid things a laser hits. sensed: only in the sensor view. effects: light and paint a laser ignores
 const SLICES = 12, HALF = Math.PI / SLICES, SIZE = 160, UP = Math.tan(0.24), DOWN = -Math.tan(0.62) / Math.cos(HALF), RANGE = 230;
-const COLUMNS = 46, RINGS = 46, HIGH = 22;   // points around one slice, rings on the ground, rows above them
+const COLUMNS = 84, RINGS = 48, HIGH = 30;   // points around one slice, rings on the ground, rows above them
 
 const depth = new THREE.ShaderMaterial({ side: THREE.DoubleSide,
   vertexShader: '#include <common>\nvarying vec3 at; void main(){\n#include <begin_vertex>\n#include <project_vertex>\nat = mvPosition.xyz; }',

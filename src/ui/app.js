@@ -108,8 +108,8 @@ const selfDriving = u => (u.van ? state.cfg.fleet === 'auto' : u.home ? state.cf
 function drawRide() {   // speed, gear and distance to go, and a name on everything the scanner tracks
   const way = scene?.riding, u = way && way !== 'follow' && state.mode === 'live' && unitOf(state.selected), tags = $('tracks'); $('ride').hidden = !u; if (!u || way !== 'sensors') { if (tags.childElementCount) put(tags); } if (!u) return;
   const road = u.st === 'approach', at = t => scene.pose(sim, u, t), t = state.t, a = at(t), b = at(t + 0.01), p = a.cab ?? a, q = b.cab ?? b, run = ((q.x - p.x) * Math.cos(p.h) + (q.y - p.y) * Math.sin(p.h)) / 0.01, mph = Math.abs(run) * FEET * 60 / 5280, togo = u.move ? u.move.route.ahead(t - u.move.t0).reduce((s, x, i, all) => s + (i ? Math.hypot(x.x - all[i - 1].x, x.y - all[i - 1].y) : 0), 0) * FEET : 0;
-  const near = way === 'sensors' ? scene.tracks().length : 0; put($('ride'), h('div.speedo', h('b', mph < 0.3 ? '0' : mph.toFixed(mph < 10 ? 1 : 0)), h('span', 'mph')), h('div.gear', ['P', 'R', 'D'].map(g => h(`i${g === (mph < 0.3 ? 'P' : run < 0 ? 'R' : 'D') ? '.on' : ''}`, g))), h('div.what', h('b', stateOf(u)), h('span', road ? 'On the highway' : togo > 5 ? `${Math.round(togo)} ft to go` : 'Standing still')), way === 'sensors' ? h('div.what', h('b', `${near} vehicle${near === 1 ? '' : 's'} nearby`), h('span', 'Laser scan of the scene around it')) : null);
-  if (way === 'sensors') put(tags, ...scene.tracks().map(o => h('span', { style: { transform: `translate(${o.sx.toFixed(1)}px,${o.sy.toFixed(1)}px) translate(-50%,-100%)`, '--c': o.color } }, o.name, h('i', `${Math.round(o.far * FEET)} ft`))));
+  const near = way === 'sensors' ? scene.tracks().length : 0; put($('ride'), h('div.speedo', h('b', mph < 0.3 ? '0' : mph.toFixed(mph < 10 ? 1 : 0)), h('span', 'mph')), h('div.gear', ['P', 'R', 'D'].map(g => h(`i${g === (mph < 0.3 ? 'P' : run < 0 ? 'R' : 'D') ? '.on' : ''}`, g))), h('div.what', h('b', stateOf(u)), h('span', road || a.fast ? 'On the highway' : togo > 5 ? `${Math.round(togo)} ft to go` : 'Standing still')), way === 'sensors' ? h('div.what', h('b', `${near} vehicle${near === 1 ? '' : 's'} nearby`), h('span', 'Laser scan of the scene around it')) : null);
+  if (way === 'sensors') { const placed = []; put(tags, ...scene.tracks().filter(o => !placed.some(p => Math.abs(p.sx - o.sx) < 96 && Math.abs(p.sy - o.sy) < 24) && placed.push(o)).map(o => h('span', { style: { transform: `translate(${o.sx.toFixed(1)}px,${o.sy.toFixed(1)}px) translate(-50%,-100%)`, '--c': o.color } }, o.name, h('i', `${Math.round(o.far * FEET)} ft`)))); }
 }
 function drawTruck() {
   const box = $('truck-info'), u = state.selected && unitOf(state.selected); $('truck').hidden = !u; if (!u) { if (state.selected) camera(null); state.selected = null; return; }
@@ -142,7 +142,7 @@ function showStep(i) {
   const s = tour.steps[tour.i = Math.max(0, i)]; tour.hold = 0; jump(s.t0); state.playing = true; state.speed = tourSpeed(s); const c = s.cam, ride = c.ride ?? c.sensors; state.selected = ride ?? c.near ?? null; scene.render(sim, state.t, {});
   if (ride) scene.follow(ride, c.sensors ? 'sensors' : 'ride'); else if (c.near) { scene.follow(null); scene.follow(c.near); } else if (c.view) scene.view(c.view);
   else if (c.door) scene.look([c.door.x - c.door.nx * 6, 2, c.door.y - c.door.ny * 6], [c.door.x + c.door.nx * 66 + c.door.ny * 34, 44, c.door.y + c.door.ny * 66 + c.door.nx * 34]);
-  else if (c.sort) scene.look([c.sort, 1, 36], [c.sort + 30, 42, 92]); else if (c.bay) scene.look([c.bay, 2, 18], [c.bay + 40, 27, -48]); drawTour();
+  else if (c.sort) scene.look([c.sort, 1, 36], [c.sort + 24, 30, 76]); else if (c.bay) scene.look([c.bay + 4, 2, 2], [c.bay + 44, 22, -66]); drawTour();
 }
 function drawTour() {
   const s = tour.steps[tour.i], last = tour.i === tour.steps.length - 1;

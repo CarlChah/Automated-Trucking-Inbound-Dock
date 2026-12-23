@@ -10,7 +10,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { DAY } from '../config.js';
 import { SITE, queueSpot, roadLeft } from '../site.js';
 import { LAYER, Lidar } from './lidar.js';
-import { buildLand, makeSky, onRoad } from './land.js';
+import { buildLand, makeSky, onRoad, outOfSight } from './land.js';
 import { LANE, SORT, X, Z, buildGrounds, ground, laneWidth, nightLights } from './grounds.js';
 import { COLORS, TRAILER, beam, guide, lampFront, botGeometry, lampRear, makeCart, makeLift, makeLoader, makeLoose, makeTractor, makeTrailer, makeVan, paint, palletGeometry, parcelGeometry, personGeometry, sensorGlow } from './models.js';
 
@@ -49,7 +49,7 @@ export function createScene(canvas) {
   const indoor = [-60, 0, 60].map(x => { const l = new THREE.PointLight('#ffd9a0', 0, 120, 1.4); l.position.set(x - 29, 34, Z(98)); scene.add(l); return l; });
 
   // Lamps and light lines glow. A slow graphics card draws the plain picture instead.
-  const glow = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 })), bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.35, 0.42, 1); glow.addPass(new RenderPass(scene, camera)); glow.addPass(bloom); glow.addPass(new OutputPass()); let fancy = true;
+  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 })), bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.35, 0.42, 1); composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); composer.addPass(new OutputPass()); let fancy = true;
   let site = null, cfg = null, colors = { av: COLORS.av, driver: COLORS.driver }, showRoutes = true, frame = 0, roofOn = false;
   const units = new Map();                   // key → { group, kind, used }
   const lidar = new Lidar(scene); let own = null;   // own: the vehicle whose sensors are shown
@@ -113,7 +113,7 @@ export function createScene(canvas) {
     const tractor = (key, kind, color, p) => { place(unit(`${key}/cab`, kind + color, () => makeTractor(kind, color)), p.cab.x, p.cab.y, p.cab.h); };
     const box = (key, u, p, open) => { const g = unit(`${key}/box`, `box${u.type}${u.carrier}`, () => makeTrailer(u.type, u.carrier)); place(g, p.x, p.y, p.h); g.userData.open(open); };
     for (const u of sim.trucks) {
-      if (u.st === 'scheduled' || u.st === 'gone') continue; const p = truckPose(sim, u, t, dt); 
+      if (u.st === 'scheduled' || u.st === 'gone') continue; const p = truckPose(sim, u, t, dt); if (outOfSight(p)) continue;
       tractor(u.key, u.driverless ? 'av' : 'driver', u.driverless ? colors.av : colors.driver, p); if (!u.bare) box(u.key, u.hauls ?? u, p, u.st === 'docked' || u.st === 'unloading'); spots.set(u.key, { ...p, unit: u });
     }
     for (const u of trailers) { const p = sim.posAt(u, t), key = `${u.key}|t`; box(key, u, p, u.st === 'docked' || u.st === 'unloading'); if (!u.tow) spots.set(key, { ...p, unit: u, trailer: true }); }
@@ -163,7 +163,7 @@ export function createScene(canvas) {
     const bot = (x, y, up, turn) => { if (nb >= 90) return; dummy.position.set(X(x), up, Z(y)); dummy.rotation.set(0, -turn, 0); dummy.updateMatrix(); bots.setMatrixAt(nb++, dummy.matrix); }, box = (x, y, up, n, s = 1) => { if (np >= 900) return; dummy.position.set(X(x), up, Z(y)); dummy.rotation.set(0, hash(n) * 0.5 - 0.25, 0); dummy.scale.setScalar(s * (0.85 + hash(n + 5) * 0.4)); dummy.updateMatrix(); dummy.scale.setScalar(1); parcels.setMatrixAt(np, dummy.matrix); parcels.setColorAt(np++, tint.set(PARCEL[Math.floor(hash(n + 9) * PARCEL.length)])); };
     if (on) {
       for (const v of L.vans) {
-        if (v.st === 'booked' || v.st === 'coming' || v.st === 'gone') continue; const p = onRoad(v, L.posAt(v, t)); place(unit(`${v.key}/van`, `van${cfg.fleet}${colors.av}`, () => makeVan(cfg.fleet, colors.av)), p.x, p.y, p.h); spots.set(v.key, { ...p, unit: v });
+        if (v.st === 'booked' || v.st === 'coming' || v.st === 'gone') continue; const p = onRoad(v, L.posAt(v, t)); if (outOfSight(p)) continue; place(unit(`${v.key}/van`, `van${cfg.fleet}${colors.av}`, () => makeVan(cfg.fleet, colors.av)), p.x, p.y, p.h); spots.set(v.key, { ...p, unit: v });
       }
       const work = f.unsorted > 0.05 || f.stock > 0.5, shift = sim.onShift(t), bays = L.bays;
       if (cfg.sortRobots) for (let i = 0; i < Math.min(80, cfg.sortRobots * 12); i++) {   // each robot takes a parcel from the edge by the racks to the chute of its bay
@@ -271,7 +271,7 @@ export function createScene(canvas) {
       const p = spots.get(key); if (p) { const at = new THREE.Vector3(X(p.x), 3, Z(p.y)); fly(at, at.clone().add(new THREE.Vector3(-Math.cos(p.h) * 58 + 22, 34, -Math.sin(p.h) * 58 + 26)), 800); } },
     get following() { return follow; }, get riding() { return !follow ? null : lidar.on ? 'sensors' : ride ? 'ride' : 'follow'; },
     tracks: () => { const r = renderer.getSize(new THREE.Vector2()), v = new THREE.Vector3(); return lidar.tracks.filter(o => o.name).map(o => { v.set(o.x, o.high + 1, o.z).project(camera); return { ...o, sx: (v.x + 1) / 2 * r.x, sy: (1 - v.y) / 2 * r.y, on: v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1 }; }).filter(o => o.on).sort((a, b) => a.far - b.far).slice(0, 7); }, orbit(speed) { spin = speed; }, pick,
-    resize(w, h, dpr = Math.min(devicePixelRatio, 1.75)) { renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); glow.setPixelRatio(dpr); glow.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); },
+    resize(w, h, dpr = Math.min(devicePixelRatio, 1.75)) { renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); composer.setPixelRatio(dpr); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); },
     pose: (sim, u, t) => truckOrVan(sim, u, t),
     // where a vehicle is on the canvas, for a label: { x, y } in CSS pixels, or null when it is out of view
     screen(key, up = 13) { const p = spots.get(key); if (!p) return null; const v = new THREE.Vector3(X(p.x), up, Z(p.y)).project(camera), r = renderer.getSize(new THREE.Vector2()); return v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1 ? null : { x: (v.x + 1) / 2 * r.x, y: (1 - v.y) / 2 * r.y }; },
@@ -281,7 +281,7 @@ export function createScene(canvas) {
     render(sim, t, { dt = 0.016, speed = 30, selected = null, hover = null, sky: kind } = {}) {
       frame++; vehicles(sim, t, dt); floor(sim, t, speed); lastMile(sim, t, speed); equipment(sim, t); routes(sim, t, selected);
       for (const [key, u] of units) if (u.used !== frame) { u.group.visible = false; if (frame - u.used > 600) { u.group.removeFromParent(); units.delete(key); } } else u.group.visible = true;
-      weather(kind, performance.now(), dt); light(t); mark(rings.selected, selected); mark(rings.hover, hover === selected ? null : hover); cameraStep(dt); if (follow && !spots.has(follow)) leave(); if (lidar.on) perceive(dt); renderer.setClearColor('#04070c', 1); if (fancy) glow.render(dt); else renderer.render(scene, camera);
+      weather(kind, performance.now(), dt); light(t); mark(rings.selected, selected); mark(rings.hover, hover === selected ? null : hover); cameraStep(dt); if (follow && !spots.has(follow)) leave(); if (lidar.on) perceive(dt); renderer.setClearColor('#04070c', 1); if (fancy) composer.render(dt); else renderer.render(scene, camera);
     },
     plain(on = true) { fancy = !on; }, get fancy() { return fancy; },
     info: () => renderer.info.render,

@@ -141,6 +141,8 @@ export function buildGrounds(cfg) {
   /* office and staff car park */
   const office = new Kit(), panes = new Kit(); office.soft(24, 17, 58, 0.5, '#cfd4da', X(70), 8.5, Z(96)); office.box(26, 0.8, 60, trim, X(70), 17.2, Z(96)); office.soft(8, 3, 14, 0.4, '#aab0b7', X(72), 19, Z(84)); office.box(5, 0.5, 10, trim, X(56), 6.6, Z(96));
   for (const h of [4.6, 11.8]) { panes.box(24.3, 3.8, 52, '#000', X(70), h, Z(96)); panes.box(19, 3.8, 58.3, '#000', X(70), h, Z(96)); } add(office.geometry(), paint, 0, 0, 0, true); add(panes.geometry(), glass, 0, 0, 0);
+  if (!doors.some(d => d.wall === 'E')) sign('HANDOFF', bx1 + 0.75, (by0 + by1) / 2 + 8, WALL * 0.55, { size: 6.4, color: auto ? '#12805a' : '#2c5f9e' }, { y: Math.PI / 2 });
+  sign('HANDOFF', 70, 125.4, 14.9, { size: 1.9, color: '#fff' });
   flat(-86, 40, -14, 190, ground.asphalt, 0.012); const bayLines = []; for (let y = 48; y <= 184; y += 6.8) bayLines.push([-84, y, -72, y, 0.3], [-32, y, -20, y, 0.3]); paintLines(bayLines, white);
   const cars = new Kit(), carGlass = new Kit(), tones = ['#b9bfc6', '#4b5561', '#8c2f2b', '#2d4f78', '#e4e6e8', '#1f2328', '#6c7a5e']; let pickCar = 5; const C = () => (pickCar = (pickCar * 16807) % 2147483647) / 2147483647;
   for (const x of [-78, -26]) for (let y = 51.4; y < 184; y += 6.8) if (C() < 0.62) { const c = tones[Math.floor(C() * tones.length)]; cars.soft(9.6, 1.7, 4, 0.5, c, X(x), 1.5, Z(y)); cars.soft(4.8, 1.3, 3.5, 0.5, c, X(x) - 0.4, 2.9, Z(y)); carGlass.soft(5.1, 0.8, 3.6, 0.3, '#000', X(x) - 0.4, 2.8, Z(y)); for (const dx of [-2.9, 2.9]) for (const dz of [-1.75, 1.75]) cars.wheel(X(x) + dx, Z(y) + dz, 0.7, 0.5); }

@@ -1,6 +1,7 @@
 // Follow one load: a guided tour through the site, from the highway to the van that takes the freight away.
 // It runs the day once to find a good truck and when each thing happens to it, then plays those moments.
 import { CASES, CHECKS, SECURITY } from '../config.js';
+import { SITE } from '../site.js';
 import { clock } from '../time.js';
 import { minutes } from './dom.js';
 
@@ -19,7 +20,7 @@ export function planTour(make, from) {
 
   // Walk through its day in small steps and note when each state begins.
   const van = vanOf(u), sim = make(), c = sim.cfg, seen = {}, tr = sim.trucks.find(x => x.key === u.key), end = Math.max(van?.tl.out ?? 0, (u.dropped ?? u).tl.unloaded, u.tl.out ?? 0) + 1; let tow = null;
-  for (let t = u.tl.arrive - 1; t <= end; t += 0.1) { sim.advance(t); seen[tr.st] ??= { t }; if (seen[tr.st]) seen[tr.st].to = t; const d = tr.dropped; if (d) { const k = `box ${d.st}`; seen[k] ??= { t }; seen[k].to = t; if (d.st === 'fetching') tow ??= { id: d.tow?.id, door: d.door?.id }; if (d.st === 'fetching' && d.tow) tow.id = d.tow.id; } }
+  for (let t = u.tl.arrive - 1; t <= end; t += 0.1) { sim.advance(t); seen[tr.st] ??= { t }; if (tr.st !== 'leaving' || sim.posAt(tr, t).x > SITE.gateOut - 290) seen[tr.st].to = t; const d = tr.dropped; if (d) { const k = `box ${d.st}`; seen[k] ??= { t }; seen[k].to = t; if (d.st === 'fetching') tow ??= { id: d.tow?.id, door: d.door?.id }; if (d.st === 'fetching' && d.tow) tow.id = d.tow.id; } }
   const auto = u.driverless, robot = c.autoYard, box = u.dropped ?? u, door = run.doors.find(d => d.visits.some(v => v.u === box)), by = door?.visits.find(v => v.u === box)?.by, bay = van?.bay, half = Math.round(c.lastMile), steps = [];
   const add = (title, text, t0, t1, secs, cam, more = {}) => { if (t0 != null && t1 > t0) steps.push({ title, text, t0, t1, secs, cam, ...more }); };
   const checks = SECURITY[c.security].checks.map(k => CHECKS[k].name), inspect = Math.round(c.launchMin);
@@ -29,15 +30,15 @@ export function planTour(make, from) {
   if (u.dropped) add('Parking on its own', auto ? `It backs its trailer into a stall. This is what its laser scanner sees on the way.` : 'The driver backs the trailer into a stall and unhooks it.', u.tl.gate, seen.toDrop?.to, 13, { [auto ? 'sensors' : 'ride']: u.key });
   else add('Backing into a door', auto ? 'A door is free, so it backs in on its own. This is what its laser scanner sees.' : 'The driver backs into the door and waits there until the trailer is empty.', seen.toDoor?.t, seen.toDoor?.to, 13, { [auto ? 'sensors' : 'ride']: u.key });
   if (seen.hooking) add('Not leaving empty-handed', 'It picks up an empty trailer to take along.', seen.hooking.t, seen.hooking.to, 7, { ride: u.key });
-  if (seen.leaving) add('Back on the road', `${inspect && auto ? `Brakes, lights and sensors were inspected on the launch pad, which took ${inspect} minutes. ` : ''}The truck is on its way again ${minutes(u.tl.out - u.tl.arrive)} after it came.`, seen.leaving.t, Math.min(seen.leaving.to, seen.leaving.t + 2.5), 9, { ride: u.key });
+  if (seen.leaving) add('Back on the road', `${inspect && auto ? `Brakes, lights and sensors were inspected on the launch pad, which took ${inspect} minutes. ` : ''}The truck is on its way again ${minutes(u.tl.out - u.tl.arrive)} after it came.`, seen.leaving.t, seen.leaving.to, 9, { ride: u.key });
   if (tow) add(robot ? 'The yard drives itself' : 'A yard tractor takes over', `${robot ? 'A self-driving yard tractor' : 'A yard tractor'} brings the trailer to door ${+tow.door.slice(1)}.`, seen['box fetching'].t, seen['box fetching'].to, 10, { ride: tow.id });
   if (box.tl.start != null) add('Unloading', `A ${by?.robot ? 'robot' : 'crew'} unloads ${box.type === 'floor' ? `${count(u.pallets * CASES)} loose boxes` : `${u.pallets} pallets`} in ${minutes(box.tl.need)}. ${half === 100 ? 'All of it goes straight out again.' : half ? `${half}% goes straight out again, and the rest goes into storage.` : 'All of it goes into storage.'}`, box.tl.start, box.tl.start + box.tl.need * SHOWN, 9, { door: door && { x: door.wx, y: door.wy, nx: door.nx, ny: door.ny } });
   if (van) {
-    const robots = c.sortRobots, people = c.sorters; add('Sorted by route', `${robots && people ? 'Robots and people sort' : robots ? 'Robots carry' : 'People sort'} every parcel to the bay of the van that will deliver it.`, Math.max(box.tl.start + box.tl.need * SHOWN, van.tl.start - 8), van.tl.start - 0.2, 8, { sort: bay?.x ?? 186 });
-    add('Into the van', `Van ${van.id} takes ${Math.round(van.load * CASES)} parcels for one round.`, van.tl.start, van.tl.out, 7, { bay: bay?.x ?? 186 });
+    const robots = c.sortRobots, people = c.sorters; add('Sorted by route', `${robots && people ? 'Robots and people sort' : robots ? 'Robots carry' : 'People sort'} every parcel to the bay of the van that will deliver it.`, Math.max(box.tl.start + box.tl.need * SHOWN, van.tl.start - 8), van.tl.start - 0.95, 8, { sort: bay?.x ?? 186 });
+    add('Into the van', `Van ${van.id} ${c.fleet === 'auto' ? 'backs in by itself' : 'backs in'} and takes ${Math.round(van.load * CASES)} parcels for one round.`, van.tl.start - 0.95, Math.min(van.tl.start + 1.4, van.tl.out), 9, { bay: bay?.x ?? 186 });
     add('Out for delivery', `${minutes(van.tl.out - u.tl.arrive)} after the truck came to the gate, parcels from its load are out for delivery.`, van.tl.out, van.tl.out + 0.9, 9, { [c.fleet === 'auto' ? 'sensors' : 'ride']: van.key });
   }
-  steps.sort((a, b) => a.t0 - b.t0); const list = []; for (const s of steps) { const last = list[list.length - 1]; if (last && s.t0 < last.t1) { if (s.t1 - last.t1 < 0.2) continue; s.t0 = last.t1; } list.push(s); }   // the clock never runs back
+  steps.sort((a, b) => a.t0 - b.t0); const list = []; for (const s of steps) { const last = list[list.length - 1]; if (last && s.t0 < last.t1 && s.t0 - last.t0 > (last.t1 - last.t0) / 2) { last.secs *= (s.t0 - last.t0) / (last.t1 - last.t0); last.t1 = s.t0; } if (last && s.t0 < last.t1) { if (s.t1 - last.t1 < 0.2) continue; s.t0 = last.t1; } list.push(s); }   // the clock never runs back
   return { id: u.id, key: u.key, arrive: u.tl.arrive, steps: list, i: 0, hold: 0, van: van?.id };
 }
 const count = n => Math.round(n).toLocaleString('en-US');
