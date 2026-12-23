@@ -1,5 +1,7 @@
 // The questions a site can be tested on. Each one runs days and comes back with an answer in words and the numbers behind it.
 import { CLOSE, TARGETS, growth, miss, weakest } from './advisor.js';
+import { DEFAULTS, SETUPS } from './config.js';
+import { trucksNeeded, tripsADay } from './fleet.js';
 import { average } from './score.js';
 
 const mins = m => (m < 100 ? `${Math.round(m)} min` : `${Math.floor(Math.round(m) / 60)} h ${String(Math.round(m) % 60).padStart(2, '0')}`);
@@ -9,6 +11,7 @@ export const QUESTIONS = {
   ready: { name: 'Can my site take driverless trucks?', short: 'Driverless trucks', text: 'Raises the share of driverless trucks step by step and finds what has to change.', start: 'today', view: 'gate' },
   jam:   { name: 'Do careful trucks cause a jam?', short: 'Careful trucks', text: 'Compares trucks that drive like a person with trucks that drive slowly, keep room and stop for people.', start: 'hub', view: 'yard' },
   grow:  { name: 'How many trucks a day can it take?', short: 'Trucks a day', text: 'Adds trucks until something breaks, and lists what to add next.', start: 'hub', view: 'overview' },
+  route: { name: 'How many trucks does the route need?', short: 'Fleet size', text: 'Compares driverless trucks at your site with trucks that have a driver, on a route you choose.', start: 'dark', view: 'gate' },
   bad:   { name: 'Does it survive a bad day?', short: 'Bad days', text: 'Tries storms, broken doors, stopped robots, a lost link and more.', start: 'dark', view: 'doors' },
   best:  { name: 'What is the cheapest way to run it?', short: 'Lowest cost', text: 'Searches hundreds of set-ups for the cheapest one that meets your targets.', start: 'hub', view: 'inside' },
 };
@@ -38,6 +41,17 @@ export async function askJam(at, cfg, { values, from, onStep = () => true, pause
   const { person, yours, extra } = at0, adds = yours.all.turn - person.all.turn, worst = extra.all.turn - person.all.turn, jam = yours.care.queue > person.care.queue + 1.5 || adds > 0.15 * person.all.turn, parts = [['its inspection', used.launchMin && used.share ? used.launchMin : 0], ['waiting for a door', yours.doorWait ?? 0], ['the gate', yours.wait ?? 0]].sort((a, b) => b[1] - a[1])[0];
   return { at: at0, curves, values, share: used.share, assumed: used !== cfg, adds, jam, title: jam ? 'Yes, they slow the site down' : 'No, not at this size',
     text: `Careful driving ${adds < 0.5 ? 'adds almost nothing to' : `adds about ${mins(adds)} to`} a visit of ${mins(yours.all.turn)}. Extra careful trucks would add ${mins(Math.max(0, worst))}. ${jam ? '' : `What really takes the time is ${parts[0]}, at ${mins(parts[1])}.`}`.trim(), good: !jam };
+}
+
+/* ---------- the fleet that serves it ---------- */
+// Driverless trucks at this site against trucks with a driver at a conventional one. Both ends of the route take as long as the site does.
+export async function routeTimes(days, cfg, { onStep = () => true, pause = async () => {} } = {}) {
+  const av = average(days, { ...cfg, share: 100, link: true }).all.turn; await pause(); if (onStep({ done: 0, of: 2 }) === false) return null; const own = average(days, { ...DEFAULTS, ...SETUPS.today.set, volume: cfg.volume }).all.turn; await pause(); if (onStep({ done: 1, of: 2 }) === false) return null; return { av, driver: own };
+}
+export function askRoute(times, cfg, loads) {
+  const trip = (kind, more) => ({ miles: cfg.routeMiles, speed: cfg.routeSpeed, usable: cfg.uptime, site: times[kind], driver: kind === 'driver', loads, ...more }), need = (kind, more) => trucksNeeded(trip(kind, more)), av = Math.ceil(need('av')), driver = Math.ceil(need('driver')), hour = need('av', { site: times.av + 60 }) - need('av');
+  return { av, driver, trips: { av: tripsADay(trip('av')), driver: tripsADay(trip('driver')) }, need, hour, title: av < driver ? `${av} driverless trucks do the work of ${driver}` : `It takes ${av} trucks either way`,
+    text: `Each one makes ${tripsADay(trip('av')).toFixed(1)} round trips a day on this route. With a driver it is ${tripsADay(trip('driver')).toFixed(1)}, because one person can only work so many hours a day. An extra hour at each end costs ${hour.toFixed(1)} more driverless trucks.`, good: av < driver };
 }
 
 /* ---------- bad days ---------- */

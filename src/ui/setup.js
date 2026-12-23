@@ -10,6 +10,7 @@ const CONTROLS = {
   volume: ['Trucks a day', null, 'gate'], share: ['Driverless trucks', pct, 'gate'], dropShare: ['Driver trucks that drop', pct, 'yard'], reefer: ['Refrigerated', pct, 'doors'], floor: ['Floor-loaded', pct, 'doors'],
   threat: ['Arrivals with a problem', pct, 'gate'], reviewMin: ['Remote review', mins, 'gate'], assist: ['Moves that need remote help', pct, 'yard'], assistMin: ['Length of remote help', mins, 'yard'],
   avPace: ['Speed next to a driver', pct, 'yard'], avGap: ['Extra room it keeps', v => `${v} ft`, 'yard'], footfall: ['People crossing, per hour', null, 'yard'], avStop: ['Stop for a person', v => `${v} s`, 'yard'],
+  routeMiles: ['One way', v => `${v} miles`], routeSpeed: ['Average speed, with stops', v => `${v} mph`], uptime: ['Part of the day it can work', pct],
   doors: ['Doors', null, 'doors'], autoDoors: ['Kept for driverless', null, 'doors'], stalls: ['Yard stalls', null, 'yard'], pads: ['Launch pads', null, 'gate'], yardTractors: ['Yard tractors', null, 'yard'], staging: ['Staging floor, pallets', null, 'inside'],
   crews: ['Unloading crews', null, 'inside'], lifts: ['Forklift drivers', null, 'inside'], shiftHours: ['Staffed hours', v => `${v} h`, 'inside'], shiftStart: ['First shift starts', hour, 'inside'], robots: ['Pallet robots', null, 'inside'], caseRobots: ['Case robots', null, 'inside'], carts: ['Put-away carts', null, 'inside'],
   lastMile: ['Goes straight out on vans', pct, 'vans'], vanBays: ['Van bays', null, 'vans'], sorters: ['Sorters, on shift', null, 'sort'], sortRobots: ['Sorting robots', null, 'sort'], sortRate: ['Sorter, pallets', each], sortRobotRate: ['Sorting robot, pallets', each], sortDay: ['Sorting robot, per day', dollars], bayDay: ['Van bay, per day', dollars],
@@ -42,8 +43,8 @@ export class Setup {
 
   /* ---------- the steps ---------- */
   ask() {
-    const art = { ready: ['driverless', 'gate'], jam: ['yard', 'person'], grow: ['truck', 'truck'], bad: ['snow', 'alert'], best: ['target', 'robot'] };
-    return h('div.starts', Object.entries(QUESTIONS).map(([k, q]) => h(`button.start.q-${k}`, { type: 'button', 'aria-pressed': String(this.goal.value === k), onclick: () => { this.goal.set(this.goal.value === k ? null : k); this.draw(); } }, h('span.art', art[k].map(n => icon(n, 26))), h('b', q.name), h('small', q.text))));
+    const art = { ready: ['driverless', 'gate'], jam: ['yard', 'person'], grow: ['truck', 'truck'], route: ['route', 'truck'], bad: ['snow', 'alert'], best: ['target', 'robot'] };
+    return h('div.starts.six', Object.entries(QUESTIONS).map(([k, q]) => h(`button.start.q-${k}`, { type: 'button', 'aria-pressed': String(this.goal.value === k), onclick: () => { this.goal.set(this.goal.value === k ? null : k); this.draw(); } }, h('span.art', art[k].map(n => icon(n, 26))), h('b', q.name), h('small', q.text))));
   }
   start() {
     const c = this.cfg(), same = set => Object.entries(set).every(([k, v]) => c[k] === v), art = { today: ['person', 'truck'], lane: ['driverless', 'route'], hub: ['driverless', 'robot', 'person'], dark: ['driverless', 'robot', 'van'] };
