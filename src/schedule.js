@@ -30,6 +30,13 @@ export function sampleDay(seed, volume, pattern = 'morning') {
   return list;
 }
 
+// The same day with more or fewer trucks: some are left out, or some come twice, up to half an hour apart.
+export function resizeDay(base, volume, seed) {
+  const R = rng(seed + 77), mixed = base.map(t => [R(), t]).sort((a, b) => a[0] - b[0]).map(x => x[1]), out = mixed.slice(0, volume);
+  while (out.length < volume && base.length) { const t = mixed[out.length % mixed.length]; out.push({ ...t, id: `${t.id}/${Math.floor(out.length / mixed.length) + 1}`, appt: Math.max(0, Math.min(DAY - 15, t.appt + Math.round((R() - 0.5) * 4) * 15)), rankAv: R(), rankDrop: R(), rankType: R() }); }
+  return out.sort((a, b) => a.appt - b.appt || a.id.localeCompare(b.id));
+}
+
 // Decide which trucks are driverless, which drop their trailer and what they carry. Trucks whose file says so keep what the file says.
 export function applyMix(base, cfg) {
   const top = (list, rank, pct) => new Set([...list].sort((a, b) => a[rank] - b[rank]).slice(0, Math.round(list.length * pct / 100)));

@@ -41,7 +41,7 @@ export class LastMile {
   take(n, arrive, key) { if (this.share) this.freight.push({ n: n * this.share, arrive, key }); }
 
   drive(v, pts, slot, then) {
-    const sim = this.sim, route = new Route({ x: v.x, y: v.y, h: v.h }, pts, slot, sim.weather()?.pace, DRIVE); this.moving = this.moving.filter(m => m.t0 + m.route.time > sim.t);
+    const sim = this.sim, route = new Route({ x: v.x, y: v.y, h: v.h }, pts, slot, (sim.weather()?.pace ?? 1) * (sim.cfg.fleet === 'auto' ? sim.cfg.avPace / 100 : 1), DRIVE); this.moving = this.moving.filter(m => m.t0 + m.route.time > sim.t);
     let t0 = sim.t; if (!sim.cfg.quick) for (let k = 0; k < 30 && this.blocked(route, t0); k++) t0 += 0.1; const move = { route, t0 }; this.moving.push(move); Object.assign(v, { x: route.end.x, y: route.end.y, h: route.end.h, move });
     sim.at(t0 + route.time, () => { v.move = null; then(); return 'vans'; });
   }

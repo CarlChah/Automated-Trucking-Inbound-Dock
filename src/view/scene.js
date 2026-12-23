@@ -206,9 +206,26 @@ export function createScene(canvas) {
     site.arms.forEach((a, i) => { a.k = mix(a.k ?? 0, open[i] ? 1 : 0, 0.18); a.arm.rotation.z = a.s * a.k * 1.35; });
   }
 
+  /* ---------- people on foot ---------- */
+  const walkers = []; let crossing = [];   // somebody crosses wherever a vehicle stops for them
+  function people(sim, t) {
+    crossing = []; const all = [...sim.trucks.filter(u => u.move && u.st !== 'gone').map(u => [u, u.key]), ...sim.tractors.filter(T => T.move).map(T => [T, T.id])];
+    for (const [u, key] of all) {
+      const { route, t0 } = u.move, s = route.stopAt(t - t0) ?? route.stopAt(t - t0 + 0.08); if (!s) continue; const p = route.at(s.t0 + 0.07), c = p.cab ?? p, k = clamp((t - t0 - s.t0 + 0.08) / (s.t1 - s.t0 + 0.02), 0, 1), side = (k - 0.5) * 26 * (hash(u.key ? u.key.length + u.arrive : t0) > 0.5 ? 1 : -1), dx = Math.cos(c.h), dy = Math.sin(c.h);
+      crossing.push({ x: c.x + dx * 26 - dy * side, y: c.y + dy * 26 + dx * side, h: c.h + Math.PI / 2 * Math.sign(side || 1), k, by: key });
+    }
+    crossing.forEach((w, i) => { const g = walkers[i] ??= (() => { const m = new THREE.Mesh(personGeometry('#ff9b2e'), paint); m.castShadow = true; scene.add(m); return m; })(); g.visible = true; g.position.set(X(w.x), Math.abs(Math.sin(w.k * 40)) * 0.15, Z(w.y)); g.rotation.y = -w.h; });
+    for (let i = crossing.length; i < walkers.length; i++) walkers[i].visible = false;
+  }
+
   /* ---------- camera ---------- */
-  let flight = null, follow = null, spin = 0, ride = null, wasAt = null, back = 0;   // ride: a camera that stays with the vehicle, instead of one the visitor turns
+  let now = 0, flight = null, follow = null, spin = 0, ride = null, wasAt = null, back = 0;   // ride: a camera that stays with the vehicle, instead of one the visitor turns
   const eye = new THREE.Vector3(), look = new THREE.Vector3();
+  // What its own camera sees: from the front of the cab, or from the back of the trailer while it reverses.
+  function cabStep(p) {
+    const c = p.cab ?? p, van = p.unit.van, bare = p.unit.bare || p.yard && !p.unit.towing, m = p.unit.move, rear = !!m && now > m.t0 && m.route.backing(now - m.t0), h = rear ? p.h + Math.PI : c.h, off = rear ? (van ? 8 : bare ? 5 : 19.6) : van ? 8 : 10.6, from = rear && !bare ? p : c;
+    const ex = from.x + Math.cos(h) * off, ey = from.y + Math.sin(h) * off, up = rear ? 9.2 : 8.4; eye.set(X(ex), up, Z(ey)); look.set(X(ex + Math.cos(h) * 60), rear ? -14 : 1.5, Z(ey + Math.sin(h) * 60)); camera.position.copy(eye); controls.target.copy(look); ride.rear = rear; ride.fresh = false;
+  }
   function rideStep(p, dt) {
     const c = p.cab ?? p, bare = p.unit.bare || p.yard && !p.unit.towing, small = p.unit.van || p.trailer, dx = Math.cos(c.h), dy = Math.sin(c.h), gone = wasAt ? (c.x - wasAt.x) * dx + (c.y - wasAt.y) * dy : 0;
     if (Math.abs(gone) > 0.004 && Math.abs(gone) < 30) back = clamp(back + (gone < 0 ? dt : -dt) * 1.4, 0, 1); wasAt = { x: c.x, y: c.y };
@@ -223,7 +240,8 @@ export function createScene(canvas) {
     const v = VIEWS[name], at = pointOf(v.at), from = pointOf(v.from), narrow = clamp(1.75 / camera.aspect, 0.86, 2.3); from.sub(at).multiplyScalar(name === 'inside' || name === 'doors' || name === 'gate' ? Math.min(narrow, 1.5) : narrow).add(at); leave();
     if (instant) { flight = null; controls.target.copy(at); camera.position.copy(from); controls.update(); } else fly(at, from);
   }
-  const leave = () => { follow = null; ride = null; if (lidar.on) sense(false); };
+  const leave = () => { follow = null; ride = null; if (lidar.on) sense(false); lens(false); };
+  function lens(on) { if (on === (camera.fov > 40)) return; camera.fov = on ? 64 : 36; camera.updateProjectionMatrix(); if (on) camera.layers.enable(LAYER.sensed); else if (!lidar.on) camera.layers.disable(LAYER.sensed); if (!on && !lidar.on) lidar.track([]); }   // the wide lens of a vehicle's own camera
   function sense(on) {
     if (on) lidar.start(); else lidar.stop();
     if (on) camera.layers.set(LAYER.sensed); else { camera.layers.set(LAYER.seen); camera.layers.enable(LAYER.effects); } if (!on) wear(null);
@@ -232,20 +250,21 @@ export function createScene(canvas) {
     const parts = k => [`${k}/cab`, `${k}/box`, `${k}/van`].map(n => units.get(n)?.group).filter(Boolean), set = (k, layer) => parts(k).forEach(g => g.traverse(o => { if (o.material !== beam) o.layers.set(layer); }));
     if (own && own !== key) set(own, LAYER.seen); own = key; if (key) set(key, LAYER.sensed);
   }
-  const SIZES = { cab: [-4, 10.2, 9.3, 5.8], box: [-19, 11, 9.4, 6], van: [-7.6, 7.7, 7, 5] };
+  const SIZES = { person: [-1.2, 1.2, 4.6, 2.4], cab: [-4, 10.2, 9.3, 5.8], box: [-19, 11, 9.4, 6], van: [-7.6, 7.7, 7, 5] };
   function perceive(dt) {
-    const me = spots.get(follow); if (!me) return; wear(follow); const c = me.cab ?? me, x = X(c.x + Math.cos(c.h) * (me.unit.van ? 5 : 4.3)), z = Z(c.y + Math.sin(c.h) * (me.unit.van ? 5 : 4.3)), list = [];
+    const me = spots.get(follow); if (!me) return; if (lidar.on) wear(follow); const c = me.cab ?? me, x = X(c.x + Math.cos(c.h) * (me.unit.van ? 5 : 4.3)), z = Z(c.y + Math.sin(c.h) * (me.unit.van ? 5 : 4.3)), list = [];
     const add = (kind, p, color, name) => { const [back, front, high, wide] = SIZES[kind], bx = X(p.x), bz = Z(p.y), far = Math.hypot(bx - x, bz - z); if (far < 200) list.push({ x: bx, z: bz, h: p.h, back, front, high, wide, color, name, far }); };
+    for (const w of crossing) add('person', w, '#ff5d73', 'Person');
     for (const [key, p] of spots) {
       if (key === follow) continue; const u = p.unit; if (u.van) { add('van', p, '#b8a5ff', `Van ${u.id}`); continue; } if (p.trailer) { add('box', p, '#8fa0b5', `Trailer ${u.id}`); continue; }
       if (p.cab) add('cab', p.cab, p.yard ? '#ffc53d' : u.driverless ? '#2ff0b0' : '#6fb1ff', p.yard ? `Yard tractor ${u.id.slice(1)}` : `Truck ${u.id}`); if (p.yard ? u.towing && u.towing.key !== follow : !u.bare) add('box', p, p.yard ? '#ffc53d' : u.driverless ? '#2ff0b0' : '#6fb1ff', null);
     }
-    lidar.scan(renderer, x, me.unit.van ? 8.6 : 9.8, z, dt, renderer.getPixelRatio()); lidar.track(list);
+    if (lidar.on) lidar.scan(renderer, x, me.unit.van ? 8.6 : 9.8, z, dt, renderer.getPixelRatio()); lidar.track(list);
   }
   function gaze(at, from) { leave(); fly(pointOf(at), pointOf(from)); }   // look at one place, in site units
   function cameraStep(dt) {
     if (flight) { const k = ease(clamp((performance.now() - flight.t0) / flight.ms, 0, 1)); controls.target.lerpVectors(flight.a0, flight.a1, k); camera.position.lerpVectors(flight.p0, flight.p1, k); if (k >= 1) flight = null; }
-    else if (ride && spots.has(follow)) rideStep(spots.get(follow), dt);
+    else if (ride && spots.has(follow)) (ride.own ? cabStep : rideStep)(spots.get(follow), dt);
     else if (follow && spots.has(follow)) { const p = spots.get(follow), to = new THREE.Vector3(X(p.cab?.x ?? p.x), 3, Z(p.cab?.y ?? p.y)), move = to.sub(controls.target).multiplyScalar(Math.min(1, dt * 4)); controls.target.add(move); camera.position.add(move); }
     controls.autoRotate = spin > 0 && !flight && !follow; controls.autoRotateSpeed = spin; controls.update(dt);
   }
@@ -267,9 +286,10 @@ export function createScene(canvas) {
     routes(on) { showRoutes = on; }, roof(on) { roofOn = on; if (site) site.roof.visible = on; },
     // mode: 'follow' leaves the camera to the visitor, 'ride' drives along, 'sensors' drives along and shows what the vehicle's scanner sees
     view, look: gaze, follow(key, mode = 'follow') {
-      follow = key; ride = key && mode !== 'follow' ? { fresh: false } : null; wasAt = null; if (!key || (mode === 'sensors') !== lidar.on) sense(!!key && mode === 'sensors'); if (!key || ride) { flight = null; return; }
+      follow = key; ride = key && mode !== 'follow' ? { fresh: false, own: mode === 'camera' } : null; wasAt = null; if (!key || (mode === 'sensors') !== lidar.on) sense(!!key && mode === 'sensors'); lens(!!key && mode === 'camera'); if (!key || ride) { flight = null; return; }
       const p = spots.get(key); if (p) { const at = new THREE.Vector3(X(p.x), 3, Z(p.y)); fly(at, at.clone().add(new THREE.Vector3(-Math.cos(p.h) * 58 + 22, 34, -Math.sin(p.h) * 58 + 26)), 800); } },
-    get following() { return follow; }, get riding() { return !follow ? null : lidar.on ? 'sensors' : ride ? 'ride' : 'follow'; },
+    get following() { return follow; }, get riding() { return !follow ? null : lidar.on ? 'sensors' : ride ? (ride.own ? 'camera' : 'ride') : 'follow'; }, get rear() { return !!ride?.rear; },
+    near: () => lidar.tracks.filter(o => o.name).sort((a, b) => a.far - b.far),
     tracks: () => { const r = renderer.getSize(new THREE.Vector2()), v = new THREE.Vector3(); return lidar.tracks.filter(o => o.name).map(o => { v.set(o.x, o.high + 1, o.z).project(camera); return { ...o, sx: (v.x + 1) / 2 * r.x, sy: (1 - v.y) / 2 * r.y, on: v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1 }; }).filter(o => o.on).sort((a, b) => a.far - b.far).slice(0, 7); }, orbit(speed) { spin = speed; }, pick,
     resize(w, h, dpr = Math.min(devicePixelRatio, 1.75)) { renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); composer.setPixelRatio(dpr); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); },
     pose: (sim, u, t) => truckOrVan(sim, u, t),
@@ -279,9 +299,9 @@ export function createScene(canvas) {
     shift(x, y) { const r = renderer.getSize(new THREE.Vector2()); if (x || y) camera.setViewOffset(r.x, r.y, -x * r.x, y * r.y, r.x, r.y); else camera.clearViewOffset(); },
     has: key => spots.has(key),
     render(sim, t, { dt = 0.016, speed = 30, selected = null, hover = null, sky: kind } = {}) {
-      frame++; vehicles(sim, t, dt); floor(sim, t, speed); lastMile(sim, t, speed); equipment(sim, t); routes(sim, t, selected);
+      frame++; now = t; vehicles(sim, t, dt); floor(sim, t, speed); lastMile(sim, t, speed); equipment(sim, t); people(sim, t); routes(sim, t, selected);
       for (const [key, u] of units) if (u.used !== frame) { u.group.visible = false; if (frame - u.used > 600) { u.group.removeFromParent(); units.delete(key); } } else u.group.visible = true;
-      weather(kind, performance.now(), dt); light(t); mark(rings.selected, selected); mark(rings.hover, hover === selected ? null : hover); cameraStep(dt); if (follow && !spots.has(follow)) leave(); if (lidar.on) perceive(dt); renderer.setClearColor(fancy ? '#010102' : '#04070c', 1); if (fancy) composer.render(dt); else renderer.render(scene, camera);
+      weather(kind, performance.now(), dt); light(t); mark(rings.selected, selected); mark(rings.hover, hover === selected ? null : hover); if (ride?.own) rings.selected.visible = false; cameraStep(dt); if (follow && !spots.has(follow)) leave(); if (lidar.on || ride?.own) perceive(dt); renderer.setClearColor(fancy ? '#010102' : '#04070c', 1); if (fancy) composer.render(dt); else renderer.render(scene, camera);
     },
     plain(on = true) { fancy = !on; }, get fancy() { return fancy; },
     info: () => renderer.info.render,

@@ -1,5 +1,6 @@
 // The set-up deck: big choices first, fine tuning one tab further. Every change goes through `change(set, focus)`.
 import { DEFAULTS, FLEETS, FREIGHT, PATTERNS, RANGES, SECURITY, SETUPS, WAVES, WEATHER, clampSetting } from '../config.js';
+import { QUESTIONS, STYLES } from '../answers.js';
 import { LAYOUTS } from '../site.js';
 import { h, icon, put, s } from './dom.js';
 
@@ -8,6 +9,7 @@ const hour = v => `${String(v % 24).padStart(2, '0')}:00`, pct = v => `${v}%`, d
 const CONTROLS = {
   volume: ['Trucks a day', null, 'gate'], share: ['Driverless trucks', pct, 'gate'], dropShare: ['Driver trucks that drop', pct, 'yard'], reefer: ['Refrigerated', pct, 'doors'], floor: ['Floor-loaded', pct, 'doors'],
   threat: ['Arrivals with a problem', pct, 'gate'], reviewMin: ['Remote review', mins, 'gate'], assist: ['Moves that need remote help', pct, 'yard'], assistMin: ['Length of remote help', mins, 'yard'],
+  avPace: ['Speed next to a driver', pct, 'yard'], avGap: ['Extra room it keeps', v => `${v} ft`, 'yard'], footfall: ['People crossing, per hour', null, 'yard'], avStop: ['Stop for a person', v => `${v} s`, 'yard'],
   doors: ['Doors', null, 'doors'], autoDoors: ['Kept for driverless', null, 'doors'], stalls: ['Yard stalls', null, 'yard'], pads: ['Launch pads', null, 'gate'], yardTractors: ['Yard tractors', null, 'yard'], staging: ['Staging floor, pallets', null, 'inside'],
   crews: ['Unloading crews', null, 'inside'], lifts: ['Forklift drivers', null, 'inside'], shiftHours: ['Staffed hours', v => `${v} h`, 'inside'], shiftStart: ['First shift starts', hour, 'inside'], robots: ['Pallet robots', null, 'inside'], caseRobots: ['Case robots', null, 'inside'], carts: ['Put-away carts', null, 'inside'],
   lastMile: ['Goes straight out on vans', pct, 'vans'], vanBays: ['Van bays', null, 'vans'], sorters: ['Sorters, on shift', null, 'sort'], sortRobots: ['Sorting robots', null, 'sort'], sortRate: ['Sorter, pallets', each], sortRobotRate: ['Sorting robot, pallets', each], sortDay: ['Sorting robot, per day', dollars], bayDay: ['Van bay, per day', dollars],
@@ -21,8 +23,8 @@ const COSTS = ['wage', 'benefits', 'detRate', 'robotDay', 'cartDay', 'yardDay', 
 export const LIVERY = ['#17a673', '#2f7df6', '#e4572e', '#8b5cf6', '#f2b705', '#eef0f2'];
 
 export class Setup {
-  constructor({ cfg, change, hasData, openData, livery }) { Object.assign(this, { cfg, change, hasData, openData, livery }); this.step = 'start'; this.parts = new Map(); }
-  steps() { return [['start', 'Start from'], ['trucks', 'Trucks'], ['link', 'Fleet link & security'], ['site', 'Doors and yard'], ['vans', 'Last mile'], ['team', 'Robots and people'], ['bad', 'When it goes wrong'], ['rules', 'Speeds and limits'], ['costs', 'Costs']]; }
+  constructor({ cfg, change, hasData, openData, livery, goal }) { Object.assign(this, { cfg, change, hasData, openData, livery, goal }); this.step = 'ask'; this.parts = new Map(); }
+  steps() { return [['ask', 'Your question'], ['start', 'Start from'], ['trucks', 'Trucks'], ['drive', 'How they drive'], ['link', 'Fleet link & security'], ['site', 'Doors and yard'], ['vans', 'Last mile'], ['team', 'Robots and people'], ['bad', 'When it goes wrong'], ['rules', 'Speeds and limits'], ['costs', 'Costs']]; }
 
   dial(key) {   // label, value, minus, plus and a slider in one
     const [label, format, focus] = CONTROLS[key], [min, max, step] = RANGES[key], id = `f-${key}`, off = this.locked(key), v = this.cfg()[key];
@@ -39,6 +41,10 @@ export class Setup {
   group(title, ...kids) { return h('section.group', h('h3', title), h('div.items', kids)); }
 
   /* ---------- the steps ---------- */
+  ask() {
+    const art = { ready: ['driverless', 'gate'], jam: ['yard', 'person'], grow: ['truck', 'truck'], bad: ['snow', 'alert'], best: ['target', 'robot'] };
+    return h('div.starts', Object.entries(QUESTIONS).map(([k, q]) => h(`button.start.q-${k}`, { type: 'button', 'aria-pressed': String(this.goal.value === k), onclick: () => { this.goal.set(this.goal.value === k ? null : k); this.draw(); } }, h('span.art', art[k].map(n => icon(n, 26))), h('b', q.name), h('small', q.text))));
+  }
   start() {
     const c = this.cfg(), same = set => Object.entries(set).every(([k, v]) => c[k] === v), art = { today: ['person', 'truck'], lane: ['driverless', 'route'], hub: ['driverless', 'robot', 'person'], dark: ['driverless', 'robot', 'van'] };
     return h('div.starts', Object.entries(SETUPS).map(([k, x]) => h(`button.start.${k}`, { type: 'button', 'aria-pressed': String(same(x.set)), onclick: () => { this.change(x.set, 'overview'); this.draw(); } }, h('span.art', art[k].map(n => icon(n, 26))), h('b', x.name), h('small', x.text))),
@@ -53,12 +59,22 @@ export class Setup {
       this.group('When they are booked', data ? h('p.note', 'Booking times come from your data.') : this.tiles('pattern', Object.entries(PATTERNS).map(([k, p]) => [k, p.name, null, bars(p.hours)]), null, '.two')),
     ];
   }
+  drive() {
+    const c = this.cfg(), { avPace, avGap, avStop } = DEFAULTS, list = [['Like a person', 'As fast and as close as a driver', STYLES.person.set], ['Careful', 'Slower, with room to spare', { avPace, avGap, avStop }], ['Extra careful', 'Half speed, and long stops for people', STYLES.extra.set]];
+    return [
+      this.group('How careful they are', h('div.tiles.one', list.map(([name, text, set]) => h('button.tile', { type: 'button', 'aria-pressed': String(Object.entries(set).every(([k, v]) => c[k] === v)), onclick: () => { this.change(set, 'yard'); this.draw(); } }, h('span', h('b', name), h('small', text)))))),
+      this.group('In the yard', this.dial('avPace'), this.dial('avGap')),
+      this.group('Around people on foot', this.dial('footfall'), this.dial('avStop')),
+      this.group('When a truck gets stuck', this.dial('assist'), this.dial('assistMin')),
+      this.group('What this changes', h('p.note', 'Self-driving trucks, yard tractors and vans use these settings. Drivers stop for people too, but not for as long. Truck makers do not publish such numbers, so these are assumptions to try out.')),
+    ];
+  }
   link() {
     return [
       this.group('Your fleet', h('div.field', h('span', 'Colour'), h('div.swatches', LIVERY.map(x => h('button', { type: 'button', 'aria-label': `Colour ${x}`, 'aria-pressed': String(this.livery.value === x), style: { background: x }, onclick: () => { this.livery.set(x); this.draw(); } })))), this.dial('avSpread')),
       this.group('Plan arrivals together', this.toggle('link', 'Fleet link', 'Trucks share when they will arrive. If no door is free, the site asks them to come later.', 'gate')),
       this.group('What the gate checks', this.tiles('security', Object.entries(SECURITY).map(([k, x]) => [k, x.name, x.text]), 'gate', '.three')),
-      this.group('How often something is wrong', this.dial('threat'), this.dial('reviewMin'), this.dial('assist'), this.dial('assistMin')),
+      this.group('How often something is wrong', this.dial('threat'), this.dial('reviewMin')),
     ];
   }
   site() {
@@ -84,7 +100,7 @@ export class Setup {
       this.group('Who gets the next door', this.tiles('policy', [['smart', 'Most urgent first', 'Rush loads, then waiting trucks, then cold freight'], ['fcfs', 'First come', 'Strictly in order of arrival']], null, '.one'))];
   }
   bad() {
-    return [this.group('Weather', this.tiles('weather', Object.entries(WEATHER).map(([k, w]) => [k, w.name, null, icon({ clear: 'sun' }[k] ?? k, 22)]), 'overview', '.two'), this.dial('stormStart'), this.dial('stormHours')), this.group('Equipment', this.dial('doorsDown'), this.dial('fault'), this.dial('faultMin')), this.group('Trucks and freight', this.dial('late'), this.dial('noShow'), this.dial('qc'), this.dial('qcMin'))];
+    return [this.group('Weather', this.tiles('weather', Object.entries(WEATHER).map(([k, w]) => [k, w.name, null, icon({ clear: 'sun' }[k] ?? k, 22)]), 'overview', '.two'), this.dial('stormStart'), this.dial('stormHours')), this.group('Equipment', this.dial('doorsDown'), this.dial('fault'), this.dial('faultMin')), this.group('Trucks and freight', this.dial('late'), this.dial('noShow'), this.dial('qc'), this.dial('qcMin')), this.reset(['weather', 'stormStart', 'stormHours', 'doorsDown', 'fault', 'faultMin', 'late', 'noShow', 'qc', 'qcMin'])];
   }
   rules() {
     return [this.group('Speeds', ...SPEEDS.map(k => this.dial(k))), this.group('Limits', ...LIMITS.map(k => this.dial(k))), this.reset([...SPEEDS, ...LIMITS])];
@@ -93,10 +109,10 @@ export class Setup {
   reset(keys) { return h('button.link', { type: 'button', onclick: () => { this.change(Object.fromEntries(keys.map(k => [k, DEFAULTS[k]]))); this.draw(); } }, 'Reset'); }
 
   mount(tabs, body) { this.tabs = tabs; this.body = body; this.draw(); }
-  go(step) { this.step = step; this.draw(); this.body.scrollTop = 0; const v = { start: 'overview', trucks: 'gate', link: 'gate', site: 'overview', vans: 'vans', team: 'inside', bad: 'overview' }[step]; if (v) this.change({}, v); }
+  go(step) { this.step = step; this.draw(); this.body.scrollTop = 0; const v = { ask: 'overview', start: 'overview', trucks: 'gate', drive: 'yard', link: 'gate', site: 'overview', vans: 'vans', team: 'inside', bad: 'overview' }[step]; if (v) this.change({}, v); }
   draw() {
     const at = document.activeElement?.id, steps = this.steps();
     put(this.tabs, ...steps.map(([k, name], i) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(this.step === k), onclick: () => this.go(k) }, h('i', String(i + 1)), name)));
-    this.parts.clear(); this.body.className = `deck-body groups step-${this.step}`; put(this.body, ...[this[this.step]()].flat()); if (at) document.getElementById(at)?.focus();
+    this.parts.clear(); this.body.className = `deck-body groups step-${this.step === 'ask' ? 'start' : this.step}`; put(this.body, ...[this[this.step]()].flat()); if (at) document.getElementById(at)?.focus();
   }
 }
