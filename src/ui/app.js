@@ -5,7 +5,6 @@ import { DemoFleet } from '../link/fleet.js';
 import { sampleDay } from '../schedule.js';
 import { average, buildDay } from '../score.js';
 import { DockSim } from '../sim.js';
-import { roadLeft } from '../site.js';
 import { clock } from '../time.js';
 import { VIEWS, createScene } from '../view/scene.js';
 import { CARDS, Dash, stateOf } from './dash.js';
@@ -108,8 +107,8 @@ function camera(way) {
 const selfDriving = u => (u.van ? state.cfg.fleet === 'auto' : u.home ? state.cfg.autoYard : u.driverless && !u.trailer);
 function drawRide() {   // speed, gear and distance to go, and a name on everything the scanner tracks
   const way = scene?.riding, u = way && way !== 'follow' && state.mode === 'live' && unitOf(state.selected), tags = $('tracks'); $('ride').hidden = !u; if (!u || way !== 'sensors') { if (tags.childElementCount) put(tags); } if (!u) return;
-  const road = u.st === 'approach', at = t => (road ? { x: -roadLeft(Math.max(0, u.arrive - t)), y: 0, h: 0 } : u.van ? sim.lastMile.posAt(u, t) : sim.posAt(u, t)), t = state.t, a = at(t), b = at(t + 0.01), p = a.cab ?? a, q = b.cab ?? b, run = ((q.x - p.x) * Math.cos(p.h) + (q.y - p.y) * Math.sin(p.h)) / 0.01, mph = Math.abs(run) * FEET * 60 / 5280, togo = u.move ? u.move.route.ahead(t - u.move.t0).reduce((s, x, i, all) => s + (i ? Math.hypot(x.x - all[i - 1].x, x.y - all[i - 1].y) : 0), 0) * FEET : 0;
-  put($('ride'), h('div.speedo', h('b', mph < 0.3 ? '0' : mph.toFixed(mph < 10 ? 1 : 0)), h('span', 'mph')), h('div.gear', ['P', 'R', 'D'].map(g => h(`i${g === (mph < 0.3 ? 'P' : run < 0 ? 'R' : 'D') ? '.on' : ''}`, g))), h('div.what', h('b', stateOf(u)), h('span', road ? 'On the highway' : togo > 5 ? `${Math.round(togo)} ft to go` : 'Standing still')), way === 'sensors' ? h('div.what', h('b', `${scene.tracks().length} vehicles nearby`), h('span', 'Laser scan of the scene around it')) : null);
+  const road = u.st === 'approach', at = t => scene.pose(sim, u, t), t = state.t, a = at(t), b = at(t + 0.01), p = a.cab ?? a, q = b.cab ?? b, run = ((q.x - p.x) * Math.cos(p.h) + (q.y - p.y) * Math.sin(p.h)) / 0.01, mph = Math.abs(run) * FEET * 60 / 5280, togo = u.move ? u.move.route.ahead(t - u.move.t0).reduce((s, x, i, all) => s + (i ? Math.hypot(x.x - all[i - 1].x, x.y - all[i - 1].y) : 0), 0) * FEET : 0;
+  const near = way === 'sensors' ? scene.tracks().length : 0; put($('ride'), h('div.speedo', h('b', mph < 0.3 ? '0' : mph.toFixed(mph < 10 ? 1 : 0)), h('span', 'mph')), h('div.gear', ['P', 'R', 'D'].map(g => h(`i${g === (mph < 0.3 ? 'P' : run < 0 ? 'R' : 'D') ? '.on' : ''}`, g))), h('div.what', h('b', stateOf(u)), h('span', road ? 'On the highway' : togo > 5 ? `${Math.round(togo)} ft to go` : 'Standing still')), way === 'sensors' ? h('div.what', h('b', `${near} vehicle${near === 1 ? '' : 's'} nearby`), h('span', 'Laser scan of the scene around it')) : null);
   if (way === 'sensors') put(tags, ...scene.tracks().map(o => h('span', { style: { transform: `translate(${o.sx.toFixed(1)}px,${o.sy.toFixed(1)}px) translate(-50%,-100%)`, '--c': o.color } }, o.name, h('i', `${Math.round(o.far * FEET)} ft`))));
 }
 function drawTruck() {
@@ -143,7 +142,7 @@ function showStep(i) {
   const s = tour.steps[tour.i = Math.max(0, i)]; tour.hold = 0; jump(s.t0); state.playing = true; state.speed = tourSpeed(s); const c = s.cam, ride = c.ride ?? c.sensors; state.selected = ride ?? c.near ?? null; scene.render(sim, state.t, {});
   if (ride) scene.follow(ride, c.sensors ? 'sensors' : 'ride'); else if (c.near) { scene.follow(null); scene.follow(c.near); } else if (c.view) scene.view(c.view);
   else if (c.door) scene.look([c.door.x - c.door.nx * 6, 2, c.door.y - c.door.ny * 6], [c.door.x + c.door.nx * 66 + c.door.ny * 34, 44, c.door.y + c.door.ny * 66 + c.door.nx * 34]);
-  else if (c.sort) scene.look([c.sort, 1, 43], [c.sort - 46, 34, -26]); else if (c.bay) scene.look([c.bay, 2, 18], [c.bay + 40, 27, -48]); drawTour();
+  else if (c.sort) scene.look([c.sort, 1, 36], [c.sort + 30, 42, 92]); else if (c.bay) scene.look([c.bay, 2, 18], [c.bay + 40, 27, -48]); drawTour();
 }
 function drawTour() {
   const s = tour.steps[tour.i], last = tour.i === tour.steps.length - 1;
@@ -182,7 +181,7 @@ function loop(now) {
   if (scene) {
     draw(dt);
     const close = scene.riding === 'ride' || scene.riding === 'sensors', key = state.hover ?? (close ? null : state.selected), at = key && scene.screen(key), u = at && unitOf(key), tag = $('label'); tag.hidden = !u; if (u) { tag.style.transform = `translate(${at.x}px,${at.y}px)`; const text = u.home ? `Yard tractor ${u.id.slice(1)}` : `${u.van ? 'Van ' : ''}${u.id} · ${stateOf(u)}`; if (tag.textContent !== text) tag.textContent = text; }
-    slow = slow * 0.95 + dt * 0.05; if (slow > 0.045 && quality > 0.8 && now > 6000) { quality = Math.max(0.8, quality - 0.3); slow = 0; resize(); }   // a slow graphics card gets fewer pixels
+    slow = slow * 0.95 + dt * 0.05; if (slow > 0.04 && now > 6000 && (scene.fancy || quality > 0.8)) { if (scene.fancy) scene.plain(); else quality = Math.max(0.8, quality - 0.3); slow = 0; resize(); }   // a slow graphics card gets fewer pixels
   }
   drawRide(); if (tour) { const since = state.t - tour.arrive, el = $('since'); if (el) el.textContent = since < 0 ? `${tour.id} is almost there` : `${minutes(since)} since it came`; } refresh();
 }

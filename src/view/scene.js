@@ -2,10 +2,15 @@
 // to any moment and always shows the same thing.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { DAY } from '../config.js';
 import { SITE, queueSpot, roadLeft } from '../site.js';
 import { LAYER, Lidar } from './lidar.js';
+import { buildLand, makeSky, onRoad } from './land.js';
 import { LANE, SORT, X, Z, buildGrounds, ground, laneWidth, nightLights } from './grounds.js';
 import { COLORS, TRAILER, beam, guide, lampFront, botGeometry, lampRear, makeCart, makeLift, makeLoader, makeLoose, makeTractor, makeTrailer, makeVan, paint, palletGeometry, parcelGeometry, personGeometry, sensorGlow } from './models.js';
 
@@ -15,7 +20,7 @@ const hash = n => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s 
 
 // Camera places, in site units: what it looks at and where it stands.
 export const VIEWS = {
-  overview: { name: 'Overview', at: [186, 0, 112], from: [66, 236, 404] },
+  overview: { name: 'Overview', at: [190, 0, 96], from: [44, 178, 420] },
   doors: { name: 'Doors', at: [190, 2, 158], from: [150, 62, 268] },
   inside: { name: 'Inside', at: [186, 0, 122], from: [222, 74, 206] },
   yard: { name: 'Yard', at: [150, 0, 218], from: [40, 62, 320] },
@@ -34,17 +39,17 @@ const SKY = [
 export function createScene(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 2, 2, 2400), controls = new OrbitControls(camera, canvas);
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 2, 2, 3200), controls = new OrbitControls(camera, canvas);
   Object.assign(controls, { enableDamping: true, dampingFactor: 0.08, maxPolarAngle: 1.5, minDistance: 25, maxDistance: 720, zoomSpeed: 0.8, zoomToCursor: true });
   const pmrem = new THREE.PMREMGenerator(renderer); scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; pmrem.dispose();
   scene.fog = new THREE.Fog('#cfe0ee', 500, 1500);
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(1500, 24, 12), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { top: { value: new THREE.Color() }, low: { value: new THREE.Color() } },
-    vertexShader: 'varying float h; void main(){ h = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'uniform vec3 top; uniform vec3 low; varying float h; void main(){ gl_FragColor = vec4(mix(low, top, smoothstep(0.0, 0.5, h)), 1.0);\n#include <colorspace_fragment>\n}' }));
+  const sky = makeSky(), land = buildLand(scene);
   const sun = new THREE.DirectionalLight('#fff', 3), hemi = new THREE.HemisphereLight('#dbe8ff', '#5b5a4c', 1); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -285, right: 285, top: 235, bottom: -235, near: 50, far: 950 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.5; scene.add(sky, sun, sun.target, hemi); sky.layers.set(LAYER.effects); camera.layers.enable(LAYER.effects); for (const l of [sun, hemi]) l.layers.enableAll();
+  Object.assign(sun.shadow.camera, { left: -285, right: 285, top: 235, bottom: -235, near: 50, far: 950 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.5; scene.add(sky, sun, sun.target, hemi); camera.layers.enable(LAYER.effects); for (const l of [sun, hemi]) l.layers.enableAll();
   const indoor = [-60, 0, 60].map(x => { const l = new THREE.PointLight('#ffd9a0', 0, 120, 1.4); l.position.set(x - 29, 34, Z(98)); scene.add(l); return l; });
 
+  // Lamps and light lines glow. A slow graphics card draws the plain picture instead.
+  const glow = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 })), bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.35, 0.42, 1); glow.addPass(new RenderPass(scene, camera)); glow.addPass(bloom); glow.addPass(new OutputPass()); let fancy = true;
   let site = null, cfg = null, colors = { av: COLORS.av, driver: COLORS.driver }, showRoutes = true, frame = 0, roofOn = false;
   const units = new Map();                   // key → { group, kind, used }
   const lidar = new Lidar(scene); let own = null;   // own: the vehicle whose sensors are shown
@@ -81,9 +86,9 @@ export function createScene(canvas) {
     sun.position.set(Math.cos(az) * Math.cos(el) * -430, Math.sin(el) * 430, -Math.sin(az) * Math.cos(el) * 430 * 0.75); sun.target.position.set(-20, 0, -36);
     sun.color.lerpColors(a.sun, b.sun, u); sun.intensity = mix(a.s, b.s, u) * (1 - dull * 0.75); hemi.intensity = mix(a.a, b.a, u) * (1 - dull * 0.1); hemi.color.copy(sky.material.uniforms.top.value).lerp(tint.set('#ffffff'), 0.55);
     scene.environmentIntensity = mix(0.32, 0.09, night);
-    const glow = Math.max(night, dull * 0.7); lampFront.emissiveIntensity = mix(0.15, 5, glow); lampRear.emissiveIntensity = mix(0.3, 2.4, glow); sensorGlow.emissiveIntensity = mix(1.1, 2.6, night); guide.emissiveIntensity = mix(0.55, 2.4, glow); beam.opacity = glow * 0.55;
-    nightLights.lampHead.emissiveIntensity = glow * 4; nightLights.pool.opacity = night * 0.42; nightLights.inside.opacity = night * 0.16; for (const l of indoor) l.intensity = night * 420; const wet = bad.rain; for (const m of [ground.asphalt, ground.road, ground.apron]) { m.roughness = mix(0.95, 0.35, wet); m.color.setScalar(mix(1, 0.62, wet)); }
-    renderer.toneMappingExposure = mix(1.02, 1.25, night);
+    const glow = Math.max(night, dull * 0.7); lampFront.emissiveIntensity = mix(0.15, 5, glow); lampRear.emissiveIntensity = mix(0.3, 2.4, glow); sensorGlow.emissiveIntensity = mix(1.1, 2.6, night); guide.emissiveIntensity = mix(0.55, 2.4, glow); beam.opacity = glow * (fancy ? 0.32 : 0.55);
+    nightLights.lampHead.emissiveIntensity = glow * 4; nightLights.pool.opacity = night * (fancy ? 0.17 : 0.42); nightLights.inside.opacity = night * (fancy ? 0.08 : 0.16); for (const l of indoor) l.intensity = night * 420; const wet = bad.rain; for (const m of [ground.asphalt, ground.road, ground.apron]) { m.roughness = mix(0.95, 0.35, wet); m.color.setScalar(mix(1, 0.62, wet)); }
+    renderer.toneMappingExposure = mix(1.02, 1.25, night); const w = sky.material.uniforms; w.sun.value.copy(sun.position).normalize(); w.glow.value.copy(sun.color); w.night.value = night; w.time.value = performance.now() / 1000; w.cover.value = mix(0.46, 0.95, Math.max(bad.rain, bad.snow, bad.fog)); land.move(performance.now() / 1000); bloom.threshold = mix(1.5, 1, glow); bloom.strength = lidar.on ? 0.55 : mix(0.12, 0.36, glow);
   }
 
   /* ---------- vehicles ---------- */
@@ -97,8 +102,9 @@ export function createScene(canvas) {
   function truckPose(sim, u, t, dt) {
     if (u.st === 'approach') { const s = queueSpot(sim.gate.queue.length), left = Math.max(0, u.arrive - t); return line(s.x + roadLeft(left), s.y); }
     if (u.st === 'gateQueue') { let x = waiting.get(u.key) ?? u.x + 6; x = Math.abs(x - u.x) > 90 ? u.x : x + (u.x - x) * Math.min(1, dt * 3); waiting.set(u.key, x); return line(x, u.y); }
-    return sim.posAt(u, t);
+    return onRoad(u, sim.posAt(u, t));
   }
+  const truckOrVan = (sim, u, t) => (u.van ? onRoad(u, sim.lastMile.posAt(u, t)) : u.st === 'approach' ? line(queueSpot(0).x + roadLeft(Math.max(0, u.arrive - t)), 0) : u.home ? sim.posAt(u, t) : onRoad(u, sim.posAt(u, t)));   // for reading speeds
   const line = (x, y) => ({ x, y, h: Math.PI, cab: { x: x - 9, y, h: Math.PI } });
   const spots = new Map();     // key → where a vehicle is now, for labels, picking and the follow camera
   function vehicles(sim, t, dt) {
@@ -157,7 +163,7 @@ export function createScene(canvas) {
     const bot = (x, y, up, turn) => { if (nb >= 90) return; dummy.position.set(X(x), up, Z(y)); dummy.rotation.set(0, -turn, 0); dummy.updateMatrix(); bots.setMatrixAt(nb++, dummy.matrix); }, box = (x, y, up, n, s = 1) => { if (np >= 900) return; dummy.position.set(X(x), up, Z(y)); dummy.rotation.set(0, hash(n) * 0.5 - 0.25, 0); dummy.scale.setScalar(s * (0.85 + hash(n + 5) * 0.4)); dummy.updateMatrix(); dummy.scale.setScalar(1); parcels.setMatrixAt(np, dummy.matrix); parcels.setColorAt(np++, tint.set(PARCEL[Math.floor(hash(n + 9) * PARCEL.length)])); };
     if (on) {
       for (const v of L.vans) {
-        if (v.st === 'booked' || v.st === 'coming' || v.st === 'gone') continue; const p = L.posAt(v, t); place(unit(`${v.key}/van`, `van${cfg.fleet}${colors.av}`, () => makeVan(cfg.fleet, colors.av)), p.x, p.y, p.h); spots.set(v.key, { ...p, unit: v });
+        if (v.st === 'booked' || v.st === 'coming' || v.st === 'gone') continue; const p = onRoad(v, L.posAt(v, t)); place(unit(`${v.key}/van`, `van${cfg.fleet}${colors.av}`, () => makeVan(cfg.fleet, colors.av)), p.x, p.y, p.h); spots.set(v.key, { ...p, unit: v });
       }
       const work = f.unsorted > 0.05 || f.stock > 0.5, shift = sim.onShift(t), bays = L.bays;
       if (cfg.sortRobots) for (let i = 0; i < Math.min(80, cfg.sortRobots * 12); i++) {   // each robot takes a parcel from the edge by the racks to the chute of its bay
@@ -179,6 +185,7 @@ export function createScene(canvas) {
   function routes(sim, t, chosen) {
     let i = 0; const movers = showRoutes ? [...sim.trucks.filter(u => u.move && (u.driverless || u.key === chosen)), ...sim.tractors.filter(T => T.move && (cfg.autoYard || T.id === chosen)), ...sim.lastMile.vans.filter(v => v.move && t < v.move.t0 + v.move.route.time && (cfg.fleet === 'auto' || v.key === chosen))] : [];
     for (const u of movers) {
+      if (spots.get(u.key ?? u.id)?.fast) continue;
       const pts = u.move.route.ahead(t - u.move.t0).filter((p, k, a) => !k || Math.hypot(p.x - a[k - 1].x, p.y - a[k - 1].y) > 0.3); if (pts.length < 2) continue;
       let r = ribbons[i++]; if (!r) { r = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide })); r.frustumCulled = false; r.layers.set(LAYER.effects); r.layers.enable(LAYER.sensed); r.renderOrder = 2; r.position.y = 0.22; scene.add(r); ribbons.push(r); }
       const at = new Float32Array(pts.length * 6), idx = []; pts.forEach((p, k) => { const a = pts[Math.max(0, k - 1)], b = pts[Math.min(pts.length - 1, k + 1)], L = Math.hypot(b.x - a.x, b.y - a.y) || 1, nx = -(b.y - a.y) / L * 1.1, ny = (b.x - a.x) / L * 1.1; at.set([X(p.x + nx), 0, Z(p.y + ny), X(p.x - nx), 0, Z(p.y - ny)], k * 6); if (k) idx.push(k * 2 - 2, k * 2 - 1, k * 2, k * 2 - 1, k * 2 + 1, k * 2); });
@@ -264,7 +271,8 @@ export function createScene(canvas) {
       const p = spots.get(key); if (p) { const at = new THREE.Vector3(X(p.x), 3, Z(p.y)); fly(at, at.clone().add(new THREE.Vector3(-Math.cos(p.h) * 58 + 22, 34, -Math.sin(p.h) * 58 + 26)), 800); } },
     get following() { return follow; }, get riding() { return !follow ? null : lidar.on ? 'sensors' : ride ? 'ride' : 'follow'; },
     tracks: () => { const r = renderer.getSize(new THREE.Vector2()), v = new THREE.Vector3(); return lidar.tracks.filter(o => o.name).map(o => { v.set(o.x, o.high + 1, o.z).project(camera); return { ...o, sx: (v.x + 1) / 2 * r.x, sy: (1 - v.y) / 2 * r.y, on: v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1 }; }).filter(o => o.on).sort((a, b) => a.far - b.far).slice(0, 7); }, orbit(speed) { spin = speed; }, pick,
-    resize(w, h, dpr = Math.min(devicePixelRatio, 1.75)) { renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); },
+    resize(w, h, dpr = Math.min(devicePixelRatio, 1.75)) { renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); glow.setPixelRatio(dpr); glow.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); },
+    pose: (sim, u, t) => truckOrVan(sim, u, t),
     // where a vehicle is on the canvas, for a label: { x, y } in CSS pixels, or null when it is out of view
     screen(key, up = 13) { const p = spots.get(key); if (!p) return null; const v = new THREE.Vector3(X(p.x), up, Z(p.y)).project(camera), r = renderer.getSize(new THREE.Vector2()); return v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1 ? null : { x: (v.x + 1) / 2 * r.x, y: (1 - v.y) / 2 * r.y }; },
     // moves the middle of the picture, as a share of the canvas, so a panel does not cover what matters
@@ -273,8 +281,9 @@ export function createScene(canvas) {
     render(sim, t, { dt = 0.016, speed = 30, selected = null, hover = null, sky: kind } = {}) {
       frame++; vehicles(sim, t, dt); floor(sim, t, speed); lastMile(sim, t, speed); equipment(sim, t); routes(sim, t, selected);
       for (const [key, u] of units) if (u.used !== frame) { u.group.visible = false; if (frame - u.used > 600) { u.group.removeFromParent(); units.delete(key); } } else u.group.visible = true;
-      weather(kind, performance.now(), dt); light(t); mark(rings.selected, selected); mark(rings.hover, hover === selected ? null : hover); cameraStep(dt); if (follow && !spots.has(follow)) leave(); if (lidar.on) perceive(dt); renderer.setClearColor('#04070c', 1); renderer.render(scene, camera);
+      weather(kind, performance.now(), dt); light(t); mark(rings.selected, selected); mark(rings.hover, hover === selected ? null : hover); cameraStep(dt); if (follow && !spots.has(follow)) leave(); if (lidar.on) perceive(dt); renderer.setClearColor('#04070c', 1); if (fancy) glow.render(dt); else renderer.render(scene, camera);
     },
+    plain(on = true) { fancy = !on; }, get fancy() { return fancy; },
     info: () => renderer.info.render,
   };
 }
