@@ -1,10 +1,10 @@
-// The place itself: roads, yard, building, gate, lamps and trees. Rebuilt whenever a site setting changes.
+// The place itself: roads, yard, building, gate and lamps. Rebuilt whenever a site setting changes.
 import * as THREE from 'three';
 import { SITE, VAN, buildBays, buildDoors, buildPads, buildStalls, buildVanBays, buildVanSpots } from '../site.js';
+import { X, Z, weathered } from './land.js';
 import { COLORS, Kit, glass, guide, paint, personGeometry, sensorGlow } from './models.js';
 
-export const CX = 215, CY = 150;                     // site point at the centre of the scene
-export const X = x => x - CX, Z = y => y - CY;
+export { X, Z };
 export const GATE = { booth: 227, armIn: 215, armOut: 238 };
 export const LANE = { depth: 27, gap: 5 };           // staging lane behind a door
 export const SORT = { y0: 36.5, y1: 47.5, x0: 102, x1: 270, up: 1.6 };   // the sorting deck, between the racks and the van bays
@@ -27,6 +27,7 @@ const surfaces = {
   grass: () => new THREE.MeshStandardMaterial({ map: canvasTexture(256, 256, (g, w, h) => speckle(g, w, h, '#64805a', 0.1, 9000, 1.5), [50, 40]), roughness: 1 }),
 };
 export const ground = Object.fromEntries(Object.entries(surfaces).map(([k, make]) => [k, make()]));
+weathered(ground.asphalt, 34, 0.42); weathered(ground.road, 50, 0.4); weathered(ground.apron, 26, 0.3); weathered(ground.grass, 90, 0.75, [0.95, 0.9, 0.62]);
 const white = new THREE.MeshStandardMaterial({ color: '#e9eaec', roughness: 0.9 }), yellow = new THREE.MeshStandardMaterial({ color: '#e8b21c', roughness: 0.9 }), green = new THREE.MeshStandardMaterial({ color: '#2fc48d', roughness: 0.9 });
 const lampHead = new THREE.MeshStandardMaterial({ color: '#fff6e0', emissive: '#ffedc4', emissiveIntensity: 0 });
 const pool = new THREE.MeshBasicMaterial({ map: canvasTexture(128, 128, (g) => { const r = g.createRadialGradient(64, 64, 2, 64, 64, 64); r.addColorStop(0, 'rgba(255,226,170,.85)'); r.addColorStop(0.45, 'rgba(255,214,150,.34)'); r.addColorStop(1, 'rgba(255,210,140,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); }), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
@@ -54,8 +55,8 @@ export function buildGrounds(cfg) {
   const { bx0, bx1, by0, by1, rx0, rx1, ry1 } = SITE;
 
   /* land and roads */
-  flat(-900, -620, 1300, 920, ground.grass, -0.12);
-  flat(-900, 280, 1300, 304, ground.road, 0); flat(-8, 22, 420, 250, ground.asphalt, 0.01); flat(331, -45, 420, 22, ground.asphalt, 0.01); flat(-78, -78, 331, 22, ground.asphalt, 0.012); for (const x of [VAN.inX, VAN.outX]) flat(x - 7, -88, x + 7, -78, ground.asphalt, 0.012); flat(-900, -106, 1300, -84, ground.road, 0); flat(334, 249, 375, 281, ground.asphalt, 0.015);
+  flat(-2200, -1500, 2600, 1800, ground.grass, -0.12);
+  flat(-2200, 280, 2600, 304, ground.road, 0); flat(-8, 22, 420, 250, ground.asphalt, 0.01); flat(331, -45, 420, 22, ground.asphalt, 0.01); flat(-78, -78, 331, 22, ground.asphalt, 0.012); for (const x of [VAN.inX, VAN.outX]) flat(x - 7, -88, x + 7, -78, ground.asphalt, 0.012); flat(-2200, -106, 2600, -84, ground.road, 0); flat(334, 249, 375, 281, ground.asphalt, 0.015);
   flat(bx0 - 2, by1, bx1 + 2, by1 + 31, ground.apron, 0.03); flat(bx0 - 2, by0 - 20, bx1 + 2, by0, ground.apron, 0.03); if (doors.some(d => d.wall === 'E')) flat(bx1, by0 - 2, bx1 + 31, by1 + 2, ground.apron, 0.03);
   const dashes = []; for (let x = -880; x < 1280; x += 14) dashes.push([x, 292, x + 7, 292, 0.5]); for (let x = -880; x < 1280; x += 14) dashes.push([x, -95, x + 7, -95, 0.45]); paintLines(dashes, white);
   paintLines([[-900, 281.2, 334, 281.2], [375, 281.2, 1300, 281.2], [-900, 302.8, 1300, 302.8], [-900, -105, 1300, -105], [-900, -85, VAN.inX - 7, -85], [VAN.inX + 7, -85, VAN.outX - 7, -85], [VAN.outX + 7, -85, 1300, -85]], white);
@@ -74,6 +75,9 @@ export function buildGrounds(cfg) {
   vanBays.forEach(b => { onGround(b.id.slice(1), b.x, b.y - 11.5, 3, '#e9eaec', 0); for (const s of [-1, 1]) vanLines.push([b.x + s * 4.4, by0 - 1, b.x + s * 4.4, by0 - 17, 0.3]); }); paintLines(vanLines, white, 0.07);
   if (spots.length) { const posts = new Kit(), tips = new Kit(); for (let i = 0; i <= spots.length; i++) { const x = X(spots[0].x - 4.5 + i * 9), z = Z(VAN.spotY - 7); posts.soft(0.9, 4.4, 0.9, 0.2, '#e6e9ec', x, 2.2, z); tips.box(0.95, 0.35, 0.95, '#fff', x, 3.7, z); } add(posts.geometry(), paint, 0, 0, 0, true); add(tips.geometry(), sensorGlow, 0, 0, 0); arrow(VAN.inX, -70, Math.PI / 2); arrow(VAN.outX, -44, -Math.PI / 2); arrow(76, VAN.lane, 0); }
   const homes = []; for (let i = 0; i <= cfg.yardTractors; i++) homes.push([0, 167.5 - i * 15, 24, 167.5 - i * 15, 0.5]); paintLines(homes, yellow);
+
+  const worn = new Kit(), track = (x, y0, y1) => { for (const s of [-2.2, 2.2]) worn.add(new THREE.PlaneGeometry(1.5, y1 - y0).rotateX(-Math.PI / 2), '#fff', X(x) + s, 0.055, Z((y0 + y1) / 2)); };
+  stalls.forEach(s => track(s.x, 200, 243)); pads.forEach(p => track(p.x, 200, 244)); doors.filter(d => d.wall === 'S').forEach(d => track(d.wx, by1 + 3, 197)); const wearing = add(worn.geometry(), tyreMarks, 0, 0, 0); wearing.layers.set(2); wearing.renderOrder = 1;
 
   /* building: a floor, cutaway walls and a roof that can come off */
   const auto = cfg.autoYard && cfg.autoGate, W = bx1 - bx0, H = by1 - by0, midX = X((bx0 + bx1) / 2), midZ = Z((by0 + by1) / 2);
@@ -137,6 +141,8 @@ export function buildGrounds(cfg) {
   /* office and staff car park */
   const office = new Kit(), panes = new Kit(); office.soft(24, 17, 58, 0.5, '#cfd4da', X(70), 8.5, Z(96)); office.box(26, 0.8, 60, trim, X(70), 17.2, Z(96)); office.soft(8, 3, 14, 0.4, '#aab0b7', X(72), 19, Z(84)); office.box(5, 0.5, 10, trim, X(56), 6.6, Z(96));
   for (const h of [4.6, 11.8]) { panes.box(24.3, 3.8, 52, '#000', X(70), h, Z(96)); panes.box(19, 3.8, 58.3, '#000', X(70), h, Z(96)); } add(office.geometry(), paint, 0, 0, 0, true); add(panes.geometry(), glass, 0, 0, 0);
+  if (!doors.some(d => d.wall === 'E')) sign('HANDOFF', bx1 + 0.75, (by0 + by1) / 2 + 8, WALL * 0.55, { size: 6.4, color: auto ? '#12805a' : '#2c5f9e' }, { y: Math.PI / 2 });
+  sign('HANDOFF', 70, 125.4, 14.9, { size: 1.9, color: '#fff' });
   flat(-86, 40, -14, 190, ground.asphalt, 0.012); const bayLines = []; for (let y = 48; y <= 184; y += 6.8) bayLines.push([-84, y, -72, y, 0.3], [-32, y, -20, y, 0.3]); paintLines(bayLines, white);
   const cars = new Kit(), carGlass = new Kit(), tones = ['#b9bfc6', '#4b5561', '#8c2f2b', '#2d4f78', '#e4e6e8', '#1f2328', '#6c7a5e']; let pickCar = 5; const C = () => (pickCar = (pickCar * 16807) % 2147483647) / 2147483647;
   for (const x of [-78, -26]) for (let y = 51.4; y < 184; y += 6.8) if (C() < 0.62) { const c = tones[Math.floor(C() * tones.length)]; cars.soft(9.6, 1.7, 4, 0.5, c, X(x), 1.5, Z(y)); cars.soft(4.8, 1.3, 3.5, 0.5, c, X(x) - 0.4, 2.9, Z(y)); carGlass.soft(5.1, 0.8, 3.6, 0.3, '#000', X(x) - 0.4, 2.8, Z(y)); for (const dx of [-2.9, 2.9]) for (const dz of [-1.75, 1.75]) cars.wheel(X(x) + dx, Z(y) + dz, 0.7, 0.5); }
@@ -152,28 +158,24 @@ export function buildGrounds(cfg) {
     g.soft(6.4, 7.6, 9, 0.4, '#e8eaec', gx, 3.9, gz); g.box(8.4, 0.7, 11.5, trim, gx, 8, gz); const win = new Kit(); win.box(6.6, 2.6, 6.8, '#000', gx, 5, gz); win.box(4.4, 2.6, 9.2, '#000', gx, 5, gz); add(win.geometry(), glass, 0, 0, 0); add(personGeometry('#ff9b2e'), paint, X(358.6), 0, gz + 6.4, true);
   }
   add(g.geometry(), paint, 0, 0, 0, true); sign(scan ? 'AUTOMATED GATE' : 'RECEIVING', 354, GATE.booth + (scan ? 1.4 : 5.9), scan ? 13.4 : 9.7, { size: scan ? 2 : 2.2, back: scan ? null : trim, color: scan ? '#12805a' : '#fff' });
-  const sheet = scan ? add(new THREE.PlaneGeometry(10, 12), beamSheet, X(SITE.gateIn), 6, gz) : null; if (sheet) { sheet.visible = false; sheet.renderOrder = 5; }
+  const sheet = scan ? add(new THREE.PlaneGeometry(10, 12), beamSheet, X(SITE.gateIn), 6, gz) : null; if (sheet) { sheet.visible = false; sheet.renderOrder = 5; sheet.layers.set(2); }
   for (const [x, s, y] of [[357.6, 1, GATE.armIn], [350.4, -1, GATE.armOut]]) {
     const arm = new THREE.Group(), kk = new Kit(); for (let i = 0; i < 6; i++) kk.box(2.2, 0.45, 0.35, i % 2 ? '#fff' : '#d8322b', s * (1.2 + i * 2.2), 0, 0); const am = new THREE.Mesh(kk.geometry(), paint); am.castShadow = true; arm.add(am); arm.position.set(X(x), 3.2, Z(y)); root.add(arm); own.push(am.geometry); arms.push({ arm, s });
     add(new THREE.BoxGeometry(1, 3.4, 1), white, X(x), 1.7, arm.position.z, true);
   }
 
-  /* fence, lamps and trees */
+  /* fence and lamps */
   const f = new Kit(), fence = (x0, y0, x1, y1) => { const L = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.round(L / 12)), t = -Math.atan2(y1 - y0, x1 - x0); for (let i = 0; i <= n; i++) f.box(0.35, 5, 0.35, '#7c828a', X(x0 + (x1 - x0) * i / n), 2.5, Z(y0 + (y1 - y0) * i / n)); for (const h of [1.4, 3.1, 4.8]) f.box(L, 0.12, 0.12, '#9aa0a7', X((x0 + x1) / 2), h, Z((y0 + y1) / 2), { y: t }); };
   fence(-8, 22, -8, 250); fence(420, -45, 420, 250); fence(331, -45, 420, -45); fence(331, -78, 331, 22); fence(288, 22, 331, 22); fence(-78, 22, 84, 22); fence(-78, -78, -78, 22); fence(-78, -78, VAN.inX - 7, -78); fence(VAN.inX + 7, -78, VAN.outX - 7, -78); fence(VAN.outX + 7, -78, 331, -78); fence(-8, 250, 334, 250); fence(376, 250, 420, 250); add(f.geometry(), paint, 0, 0, 0);
-  const poles = new Kit(), heads = new Kit(), masts = [[60, 253], [130, 253], [200, 253], [270, 253], [325, 262], [383, 262], [-10, 100], [-10, 190], [422, 60], [422, 150], [30, -80], [120, -80], [210, -80], [290, -80], [-60, 24], [375, -47]];
-  for (const [x, y] of masts) { const dx = x < 0 ? 1 : x > 420 ? -1 : 0, dy = y > 240 || y === 24 ? -1 : y < 0 ? 1 : 0; poles.tube(0.35, 26, '#6d737b', X(x), 13, Z(y), {}, 8); poles.box(dx ? 6 : 0.4, 0.4, dy ? 6 : 0.4, '#6d737b', X(x) + dx * 3, 25.8, Z(y) + dy * 3); heads.box(dx ? 3.4 : 1.6, 0.35, dy ? 3.4 : 1.6, '#fff', X(x) + dx * 6, 25.5, Z(y) + dy * 6); const p = add(new THREE.PlaneGeometry(95, 95).rotateX(-Math.PI / 2), pool, X(x) + dx * 14, 0.16, Z(y) + dy * 14); p.receiveShadow = false; p.renderOrder = 2; }
+  const poles = new Kit(), heads = new Kit(), masts = [[60, 253], [130, 253], [200, 253], [270, 253], [325, 262], [412, 262], [-10, 100], [-10, 190], [422, 60], [422, 150], [30, -80], [120, -80], [210, -80], [290, -80], [-60, 24], [375, -47]];
+  for (const [x, y] of masts) { const dx = x < 0 ? 1 : x > 420 ? -1 : 0, dy = y > 240 || y === 24 ? -1 : y < 0 ? 1 : 0; poles.tube(0.35, 26, '#6d737b', X(x), 13, Z(y), {}, 8); poles.box(dx ? 6 : 0.4, 0.4, dy ? 6 : 0.4, '#6d737b', X(x) + dx * 3, 25.8, Z(y) + dy * 3); heads.box(dx ? 3.4 : 1.6, 0.35, dy ? 3.4 : 1.6, '#fff', X(x) + dx * 6, 25.5, Z(y) + dy * 6); const p = add(new THREE.PlaneGeometry(95, 95).rotateX(-Math.PI / 2), pool, X(x) + dx * 14, 0.16, Z(y) + dy * 14); p.receiveShadow = false; p.renderOrder = 2; p.layers.set(2); }
   add(poles.geometry(), paint, 0, 0, 0, true); add(heads.geometry(), lampHead, 0, 0, 0);
-  const inside = add(new THREE.PlaneGeometry(W, H).rotateX(-Math.PI / 2), nightInside, midX, 0.42, midZ); inside.receiveShadow = false;
-  const leaf = new THREE.IcosahedronGeometry(1, 1), trunk = new THREE.CylinderGeometry(0.5, 0.7, 5, 6).translate(0, 2.5, 0), places = []; seed = 11;
-  while (places.length < 170) { const x = -330 + R() * 1080, y = -300 + R() * 800; if ((x > -28 && x < 440 && y > -66 && y < 318) || (x > -104 && x < 350 && y > -120 && y < 206) || (y > 268 && y < 318) || (y > -120 && y < -72)) continue; places.push([x, y, 0.8 + R() * 0.9, R()]); }
-  const crowns = new THREE.InstancedMesh(leaf, new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }), places.length * 2), stems = new THREE.InstancedMesh(trunk, new THREE.MeshStandardMaterial({ color: '#5d4a38' }), places.length), M = new THREE.Matrix4(), c = new THREE.Color();
-  places.forEach(([x, y, s, r], i) => { stems.setMatrixAt(i, M.makeScale(s, s, s).setPosition(X(x), 0, Z(y))); c.setHSL(0.24 + r * 0.08, 0.28 + r * 0.1, 0.26 + r * 0.1); crowns.setMatrixAt(i * 2, M.makeScale(4.4 * s, 4.8 * s, 4.4 * s).setPosition(X(x), 7.6 * s, Z(y))); crowns.setColorAt(i * 2, c); crowns.setMatrixAt(i * 2 + 1, M.makeScale(3 * s, 3.4 * s, 3 * s).setPosition(X(x) + s, 11 * s, Z(y) + s * 0.6)); crowns.setColorAt(i * 2 + 1, c.offsetHSL(0, 0, 0.03)); });
-  crowns.castShadow = true; root.add(crowns, stems); own.push(leaf, trunk, crowns.material, stems.material, crowns, stems);
+  const inside = add(new THREE.PlaneGeometry(W, H).rotateX(-Math.PI / 2), nightInside, midX, 0.42, midZ); inside.receiveShadow = false; inside.layers.set(2);
 
   root.traverse(o => { o.matrixAutoUpdate = o === sheet || arms.some(a => a.arm === o); o.updateMatrix(); });
   return { root, roof, sheet, doors, lamps, panels, arms, free, rows, vanBays, vanLamps, dispose() { root.removeFromParent(); own.forEach(o => o.dispose()); } };
 }
+const tyreMarks = new THREE.MeshBasicMaterial({ color: '#0c0e11', transparent: true, opacity: 0.085, depthWrite: false });
 const tapeGrey = new THREE.MeshStandardMaterial({ color: '#56606c', roughness: 0.9 });
 const beamSheet = new THREE.MeshBasicMaterial({ color: '#2ff0b0', transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });   // the gate's scanner
 const nightInside = new THREE.MeshBasicMaterial({ color: '#ffe2ae', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }); nightLights.inside = nightInside;

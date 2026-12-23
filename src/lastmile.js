@@ -17,7 +17,7 @@ export class LastMile {
     const c = sim.cfg; this.sim = sim; this.fleet = FLEETS[c.fleet]; this.share = c.lastMile / 100;
     this.bays = buildVanBays(c.vanBays).sort((a, b) => Math.abs(a.x - 150) - Math.abs(b.x - 150));   // the bays nearest the waiting spots fill first
     this.spots = buildVanSpots(); this.unsorted = 0; this.ready = 0;   // pallets waiting to be sorted, and sorted
-    this.freight = [];   // what is on its way through, oldest first: { n: pallets, arrive: when its truck came }
+    this.freight = [];   // what is on its way through, oldest first: { n: pallets, arrive: when its truck came, key: that truck }
     this.vans = []; this.line = []; this.moving = []; this.extra = 0; this.moved = 0; this.upcoming = 0;   // line: vans called in and not yet at a bay
     const volume = this.share * day.reduce((a, t) => a + t.pallets, 0); this.plan = volume ? this.departures(day, Math.ceil(volume / this.fleet.pallets)) : [];
     for (const d of [-1, 0, 1]) this.plan.forEach((m, i) => this.book(m + d * DAY, `${d}|van${i}`, `V${String(i + 1).padStart(3, '0')}`));
@@ -38,7 +38,7 @@ export class LastMile {
   }
   call(v) { v.st = 'coming'; this.line.push(v); this.line.sort((a, b) => a.due - b.due); }
   rate(t) { const c = this.sim.cfg; return (this.sim.onShift(t) ? c.sorters * c.sortRate : 0) + c.sortRobots * c.sortRobotRate; }   // pallets sorted an hour
-  take(n, arrive) { if (this.share) this.freight.push({ n: n * this.share, arrive }); }
+  take(n, arrive, key) { if (this.share) this.freight.push({ n: n * this.share, arrive, key }); }
 
   drive(v, pts, slot, then) {
     const sim = this.sim, route = new Route({ x: v.x, y: v.y, h: v.h }, pts, slot, sim.weather()?.pace, DRIVE); this.moving = this.moving.filter(m => m.t0 + m.route.time > sim.t);
@@ -79,7 +79,7 @@ export class LastMile {
   }
   load(v, bay) {
     const { sim } = this, n = Math.min(v.cap, this.ready); this.ready -= n; this.line = this.line.filter(x => x !== v); bay.unit = v; v.bay = bay; v.load = n; v.st = 'toBay'; v.freight = [];
-    for (let left = n; left > 1e-9 && this.freight.length;) { const f = this.freight[0], k = Math.min(left, f.n); v.freight.push({ n: k, arrive: f.arrive }); f.n -= k; left -= k; if (f.n < 1e-9) this.freight.shift(); }
+    for (let left = n; left > 1e-9 && this.freight.length;) { const f = this.freight[0], k = Math.min(left, f.n); v.freight.push({ n: k, arrive: f.arrive, key: f.key }); f.n -= k; left -= k; if (f.n < 1e-9) this.freight.shift(); }
     this.drive(v, [{ x: v.x, y: VAN.lane }], bay, () => { v.st = 'loading'; v.tl.start = sim.t; v.tl.need = this.fleet.min * n / v.cap; sim.after(v.tl.need, () => { v.st = 'leaving'; v.tl.out = sim.t; sim.note(null, `Van ${v.id} left with ${Math.round(n * CASES)} parcels${sim.t > v.due + LATE ? `, ${Math.round(sim.t - v.due)} min late` : ''}`, 'info'); this.leave(v); return 'vans'; }); });
     v.spot.unit = null;
   }

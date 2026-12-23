@@ -95,7 +95,7 @@ const yardTractor = robot => keep('yard' + robot, () => {
 export function makeTractor(kind, color) {
   const p = kind === 'driver' ? driverTractor(color) : kind === 'av' ? avTractor(color) : yardTractor(kind === 'yardRobot'), g = new THREE.Group();
   g.add(mesh(p.body, paint), mesh(p.win, glass, false), mesh(p.front, lampFront, false), mesh(p.rear, lampRear, false)); if (p.glow) g.add(mesh(p.glow, sensorGlow, false));
-  const b = new THREE.Mesh(beamGeo(), beam); b.position.x = 9; b.renderOrder = 3; g.add(b); return g;
+  const b = new THREE.Mesh(beamGeo(), beam); b.position.x = 9; b.renderOrder = 3; b.layers.set(2); g.add(b); return g;
 }
 
 /* ---------- trailers: the origin is the middle, 29 long, doors at the back ---------- */
@@ -139,7 +139,7 @@ const van = (kind, color) => keep(`van${kind}${color}`, () => {
 });
 export function makeVan(kind, color) {
   const p = van(kind, color), g = new THREE.Group(); g.add(mesh(p.body, paint), mesh(p.win, glass, false), mesh(p.front, lampFront, false), mesh(p.rear, lampRear, false)); if (p.glow) g.add(mesh(p.glow, sensorGlow, false));
-  const b = new THREE.Mesh(vanBeam(), beam); b.position.x = 7; b.renderOrder = 3; g.add(b); return g;
+  const b = new THREE.Mesh(vanBeam(), beam); b.position.x = 7; b.renderOrder = 3; b.layers.set(2); g.add(b); return g;
 }
 
 /* ---------- inside the building ---------- */

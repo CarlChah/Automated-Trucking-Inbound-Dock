@@ -12,6 +12,9 @@ export const SITE = {
 };
 const { rx0, rx1, ry1 } = SITE;
 export const TRUCK = 38;   // length
+// How far a truck still has to drive on the highway, `left` minutes before it is at the gate. It slows down on the way.
+export const roadLeft = left => 380 * left + 1500 * left * left;
+
 // Last-mile side: vans come in at `inX`, wait nose-out in a spot, pull along the lane, back into a bay and leave at `outX`. One way, all right turns.
 export const VAN = { lane: -8, spotY: -38, back: -62, street: -92, inX: -66, outX: 318, from: -430, to: 800, length: 15 };
 

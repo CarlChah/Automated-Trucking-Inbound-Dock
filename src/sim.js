@@ -314,7 +314,7 @@ export class DockSim {
       Object.assign(visit, { start: this.t, by: w }); Object.assign(u.tl, { start: this.t, need: took }); w.unit = u; u.st = 'unloading'; u.by = w; w.jobs.push([this.t, end]);
       if (u.qc) this.note(u, `${u.id} opened for a quality check`, 'info');
       if (w.robot && u.fault) this.note(u, `${w.id} stopped on ${u.id} and needed a person (${this.cfg.faultMin} min)`, 'warn');
-      for (let k = 1; k <= CHUNKS; k++) this.after(took * k / CHUNKS, () => { s.coming -= u.pallets / CHUNKS; s.stock += u.pallets / CHUNKS; this.lastMile.take(u.pallets / CHUNKS, u.tl.arrive); });
+      for (let k = 1; k <= CHUNKS; k++) this.after(took * k / CHUNKS, () => { s.coming -= u.pallets / CHUNKS; s.stock += u.pallets / CHUNKS; this.lastMile.take(u.pallets / CHUNKS, u.tl.arrive, u.key); });
       this.at(end, () => { w.unit = null; visit.end = this.t; this.unloaded(u); });
     }
   }
