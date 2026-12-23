@@ -26,9 +26,9 @@ export class Setup {
 
   dial(key) {   // label, value, minus, plus and a slider in one
     const [label, format, focus] = CONTROLS[key], [min, max, step] = RANGES[key], id = `f-${key}`, off = this.locked(key), v = this.cfg()[key];
-    const out = h('output', { for: id }, format ? format(v) : String(v)), slide = h('input', { id, type: 'range', min, max, step, value: v, disabled: off, oninput: () => set(+slide.value) });
+    const out = h('output', { for: id }, format ? format(v) : String(v)), slide = h('input', { id, type: 'range', min, max, step, value: v, disabled: !!off, oninput: () => set(+slide.value) });
     const set = n => { const x = clampSetting(key, Math.round(n / step) * step); slide.value = x; paint(x); this.change({ [key]: x }, focus); }, paint = x => { out.textContent = format ? format(x) : String(x); slide.style.setProperty('--p', `${(x - min) / (max - min) * 100}%`); };
-    const nudge = d => h('button.nudge', { type: 'button', disabled: off, 'aria-label': `${label}: ${d > 0 ? 'more' : 'less'}`, onclick: () => set(+slide.value + d * step) }, d > 0 ? '+' : '−'); paint(v);
+    const nudge = d => h('button.nudge', { type: 'button', disabled: !!off, 'aria-label': `${label}: ${d > 0 ? 'more' : 'less'}`, onclick: () => set(+slide.value + d * step) }, d > 0 ? '+' : '−'); paint(v);
     this.parts.set(key, x => { slide.value = x; paint(x); }); return h(`div.dial${off ? '.off' : ''}`, { title: off || null }, h('label', { for: id }, label), h('div.val', nudge(-1), out, nudge(1)), slide);
   }
   locked(key) {   // why a control has no effect right now, or an empty string
