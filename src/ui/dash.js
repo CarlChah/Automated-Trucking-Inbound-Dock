@@ -23,6 +23,7 @@ export const CARDS = {
   pallets: { name: 'Pallets received', value: k => k.pallets, show: count, note: k => `${k.unloaded} of ${k.total} trucks unloaded` },
   staging: { name: 'Staging floor', value: (k, sim) => 100 * k.staging.now / sim.cfg.staging, show: percent, good: 85, low: true, note: (k, sim) => `${count(k.staging.now)} of ${sim.cfg.staging} pallets` },
   cold: { name: 'Cold trailers kept too long', value: k => k.reefers.late, show: count, good: 0, low: true, note: k => `of ${k.reefers.n} refrigerated` },
+  careful: { name: 'Cost of careful driving', value: k => (k.care.moves ? k.care.perTruck : null), show: v => (v == null ? '–' : `${v.toFixed(1)} min`), note: k => `a truck, with ${count(k.care.stops)} stops for people` },
   security: { name: 'Trucks verified', value: k => k.link.checked - k.link.reviewed - k.link.breaches, show: count, bad: k => k.link.breaches > 0, note: k => (k.link.breaches ? `${k.link.breaches} got in unnoticed` : k.link.reviewed ? `${k.link.reviewed} stopped and reviewed` : 'none stopped') },
   paced: { name: 'Arrivals re-timed', value: k => k.link.paced, show: count, note: () => 'waited on the road, not in the yard' },
   detention: { name: 'Detention', value: k => k.detention, show: money, good: 250, low: true, note: k => (k.risk ? `${k.risk} close to the limit` : `${k.all.held} trucks past free time`) },

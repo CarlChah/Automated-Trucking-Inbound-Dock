@@ -50,10 +50,10 @@ export function lines(box, xs, series, { xLabel = v => v, yLabel = v => v, targe
   for (let i = 0; i <= 4; i++) g.push(s('line.grid', { x1: L, x2: W - R, y1: y(top * i / 4), y2: y(top * i / 4) }), s('text.axis', { x: L - 6, y: y(top * i / 4) + 3.5, 'text-anchor': 'end' }, yLabel(top * i / 4)));
   xs.forEach((v, i) => { if (xs.length < 8 || i % 2 === 0) g.push(s('text.axis', { x: x(i), y: H - 6, 'text-anchor': 'middle' }, xLabel(v))); });
   if (target != null) g.push(s('line.goal', { x1: L, x2: W - R, y1: y(target), y2: y(target) }), s('text.axis', { x: L + 4, y: y(target) - 5 }, targetName));
-  const ends = series.map(q => ({ q, y: y(q.values.at(-1) ?? 0) })).sort((a, b) => a.y - b.y); ends.forEach((e, i) => { if (i && e.y - ends[i - 1].y < 15) e.y = ends[i - 1].y + 15; });
-  for (const { q, y: at } of ends) g.push(s('path.line', { d: q.values.map((v, i) => (v == null ? '' : `${i && q.values[i - 1] != null ? 'L' : 'M'}${x(i)} ${y(v)}`)).join(''), stroke: q.color }), s('text.name', { x: W - R + 8, y: at + 4 }, q.name), s('circle', { cx: x(xs.length - 1), cy: y(q.values.at(-1) ?? 0), r: 4, fill: q.color }));
+  const tip = q => q.values.findLastIndex(v => v != null), ends = series.filter(q => tip(q) >= 0).map(q => ({ q, y: y(q.values[tip(q)]) })).sort((a, b) => a.y - b.y); ends.forEach((e, i) => { if (i && e.y - ends[i - 1].y < 15) e.y = ends[i - 1].y + 15; });
+  for (const { q, y: at } of ends) g.push(s('path.line', { d: q.values.map((v, i) => (v == null ? '' : `${i && q.values[i - 1] != null ? 'L' : 'M'}${x(i)} ${y(v)}`)).join(''), stroke: q.color }), s('text.name', { x: W - R + 8, y: at + 4 }, q.name), s('circle', { cx: x(tip(q)), cy: y(q.values[tip(q)]), r: 4, fill: q.color }));
   if (mark != null) g.push(s('line.now', { x1: x(mark), x2: x(mark), y1: T, y2: H - B }));
-  xs.forEach((v, i) => g.push(hover(s('rect', { x: x(i) - (W - L - R) / xs.length / 2, y: 0, width: (W - L - R) / xs.length, height: H - B, fill: 'transparent' }), [xLabel(v), ...series.map(q => `${q.name}: ${yLabel(q.values[i])}`)])));
+  xs.forEach((v, i) => g.push(hover(s('rect', { x: x(i) - (W - L - R) / xs.length / 2, y: 0, width: (W - L - R) / xs.length, height: H - B, fill: 'transparent' }), [xLabel(v), ...series.filter(q => q.values[i] != null).map(q => `${q.name}: ${yLabel(q.values[i])}`)])));
   return s('svg.chart', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img' }, g);
 }
 

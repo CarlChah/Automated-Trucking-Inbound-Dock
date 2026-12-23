@@ -110,27 +110,29 @@ export function weakest(k, targets = TARGETS) {
   if (!k.finished) return { key: 'finished', text: 'freight is left over at the end of the day' }; const [key, by, text] = list.sort((a, b) => b[1] - a[1])[0]; return by > 0.001 ? { key, text } : null;
 }
 
-// How many trucks a day a site can take, and what to add as it grows past that.
-// at(volume) → days. volumes: rising. from: the volume the site is planned for, where the growing starts.
-const CLOSE = 0.025;   // a target missed by a hair on a few sampled days is not a broken site
-export async function growth(at, cfg, { volumes, from, targets = TARGETS, allowed = Object.keys(LEVERS), onStep = () => true, pause = async () => {} }) {
+// How far one number can rise, such as trucks a day or the driverless share, before the site misses a target, and what to add to go further.
+// key: the setting that rises through `values`. at(value) → days. from: where the site is now, and where adding things starts.
+export const CLOSE = 0.025;   // a target missed by a hair on a few sampled days is not a broken site
+export async function growth(at, cfg, { key: rising = 'volume', values, from, targets = TARGETS, allowed = Object.keys(LEVERS), onStep = () => true, pause = async () => {} }) {
   const now = [], path = [], steps = []; let limit = null, broke = null, c = cfg, stuck = null;
-  for (const [i, v] of volumes.entries()) {
-    const days = at(v); let r = null; const size = { volume: v };
+  for (const [i, v] of values.entries()) {
+    const days = at(v); let r = null; const size = { [rising]: v };
     if (now.length < 2 || now.at(-1).miss < 12 || v <= from) { r = rate(days, { ...cfg, ...size }, targets); now.push({ v, k: r.k, miss: r.miss }); await pause(); if (r.miss < CLOSE) { if (!broke) limit = v; } else if (!broke && v >= from) broke = { v, ...weakest(r.k, targets) }; }
-    if (onStep({ done: i, of: volumes.length }) === false) return null; if (v < from || stuck) continue;
-    let here = r && c === cfg ? r : rate(days, { ...c, ...size }, targets); 
+    if (onStep({ done: i, of: values.length }) === false) return null; if (v < from || stuck) continue;
+    let here = r && c === cfg ? r : rate(days, { ...c, ...size }, targets);
     for (let n = 0; here.miss >= CLOSE && n < 10; n++) {
       const first = [], base = { ...c, ...size }, one = [days.map(d => [d, rate([d], base, targets).miss]).sort((a, b) => b[1] - a[1])[0][0]];   // the worst day is the one to fix
-      for (const m of neighbours(base, allowed, [1, 2, 4])) { first.push({ ...m, ...rate(one, m.cfg, targets) }); await pause(); if (onStep({ done: i, of: volumes.length }) === false) return null; }
-      const best = first.sort((a, b) => (better(a, b) ? -1 : 1)).slice(0, 4).map(m => ({ ...m, ...rate(days, m.cfg, targets) })).sort((a, b) => (better(a, b) ? -1 : 1))[0]; await pause();
+      const more = m => m.value === true || m.value > base[m.key], order = (a, b) => (better(a, b) ? -1 : 1), look = async list => { for (const m of list) { first.push({ ...m, ...rate(one, m.cfg, targets) }); await pause(); if (onStep({ done: i, of: values.length }) === false) return false; } return true; };
+      if (!await look(neighbours(base, allowed, [2]).filter(more))) return null;   // a step of two shows which settings matter; those are also tried with less and with more
+      const keys = first.sort(order).slice(0, 4).map(m => m.key); if (!await look(neighbours(base, keys, [1, 4]).filter(m => more(m) && !first.some(f => f.key === m.key && f.value === m.value)))) return null;
+      const best = first.sort(order).slice(0, 4).map(m => ({ ...m, ...rate(days, m.cfg, targets) })).sort((a, b) => (better(a, b) ? -1 : 1))[0]; await pause();
       if (!best || here.miss - best.miss < 0.002) break; const last = steps.at(-1), add = { v, key: best.key, from: c[best.key], to: best.value };
       if (last?.v === v && last.key === add.key) last.to = add.to; else { const same = steps.find(s => s.v === v && s.key === add.key); if (same) same.to = add.to; else steps.push(add); }
       c = { ...c, [best.key]: best.value }; here = best;
     }
     if (here.miss >= CLOSE) { stuck = { v, ...weakest(here.k, targets) }; continue; } path.push({ v, k: here.k, cfg: { ...c, ...size } });
   }
-  return { now, path, limit, broke, stuck, steps: steps.filter(s => s.from !== s.to).map(s => ({ ...s, text: describe(s.key, s.from, s.to) })) };
+  return { now, path, limit, broke, stuck, steps: steps.filter(s => s.from !== s.to && s.v !== stuck?.v).map(s => ({ ...s, text: describe(s.key, s.from, s.to) })) };
 }
 
 // Settings that cannot work, in words. Shown before the day starts.

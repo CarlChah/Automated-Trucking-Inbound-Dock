@@ -1,0 +1,60 @@
+// The questions a site can be tested on. Each one runs days and comes back with an answer in words and the numbers behind it.
+import { CLOSE, TARGETS, growth, miss, weakest } from './advisor.js';
+import { average } from './score.js';
+
+const mins = m => (m < 100 ? `${Math.round(m)} min` : `${Math.floor(Math.round(m) / 60)} h ${String(Math.round(m) % 60).padStart(2, '0')}`);
+const cap = s => s[0].toUpperCase() + s.slice(1);
+
+export const QUESTIONS = {
+  ready: { name: 'Can my site take driverless trucks?', short: 'Driverless trucks', text: 'Raises the share of driverless trucks step by step and finds what has to change.', start: 'today', view: 'gate' },
+  jam:   { name: 'Do careful trucks cause a jam?', short: 'Careful trucks', text: 'Compares trucks that drive like a person with trucks that drive slowly, keep room and stop for people.', start: 'hub', view: 'yard' },
+  grow:  { name: 'How many trucks a day can it take?', short: 'Trucks a day', text: 'Adds trucks until something breaks, and lists what to add next.', start: 'hub', view: 'overview' },
+  bad:   { name: 'Does it survive a bad day?', short: 'Bad days', text: 'Tries storms, broken doors, stopped robots, a lost link and more.', start: 'dark', view: 'doors' },
+  best:  { name: 'What is the cheapest way to run it?', short: 'Lowest cost', text: 'Searches hundreds of set-ups for the cheapest one that meets your targets.', start: 'hub', view: 'inside' },
+};
+
+/* ---------- how far can it go ---------- */
+export async function askGrowth(at, cfg, { values, from, targets = TARGETS, ...more }) {
+  const r = await growth(at, cfg, { values, from, targets, ...more }); if (!r) return null; const last = values.at(-1), past = r.broke && (r.limit == null || r.limit < from);
+  return { ...r, title: past ? `It is past its limit at ${from} trucks a day` : r.broke ? `It can take ${r.limit} trucks a day` : `It can take at least ${last} trucks a day`,
+    text: past ? `${cap(r.broke.text)}. The list shows what fixes that.` : r.broke ? `You plan ${from}. At ${r.broke.v}, ${r.broke.text}.` : 'Nothing breaks in the range that was tried.', good: !past };
+}
+export async function askReady(days, cfg, { targets = TARGETS, ...more } = {}) {
+  const from = Math.floor(cfg.share / 10) * 10, r = await growth(() => days, { ...cfg, link: true }, { key: 'share', values: Array.from({ length: 11 }, (_, i) => i * 10), from, targets, ...more }); if (!r) return null;
+  const ok = r.now.filter(x => x.miss < CLOSE).map(x => x.v), top = ok.at(-1), all = top === 100, why = v => weakest(r.now.find(x => x.v === v).k, targets).text, reach = r.path.at(-1)?.v ?? null; let low = top; while (ok.includes(low - 10)) low -= 10;
+  const next = reach === 100 ? 'With the changes in the list, every truck can be driverless.' : reach != null && reach > (top ?? -1) ? `With the changes in the list, ${reach}% of its trucks can be driverless.` : 'No single change fixes that.';
+  return { ...r, from, limit: top ?? null, title: all ? 'Yes, all of its trucks can be driverless' : top == null ? 'Not as it is' : `Yes, up to ${top}% of its trucks`,
+    text: all && !low ? 'The site meets every target at any share, without changes.' : all ? `It works best when most of them are. Below ${low}%, ${why(low - 10)}, because trucks with a driver need more people here.` : top == null ? `${from ? `At ${from}% driverless` : 'Even without driverless trucks'}, ${why(from)}. ${next}` : `${low ? `It meets every target between ${low}% and ${top}%. ` : ''}At ${top + 10}%, ${why(top + 10)}. ${next}`, good: top != null };
+}
+
+/* ---------- careful driving ---------- */
+export const STYLES = { person: { name: 'Like a person', set: { avPace: 100, avGap: 0, avStop: 8 } }, yours: { name: 'Your setting', set: {} }, extra: { name: 'Extra careful', set: { avPace: 50, avGap: 30, avStop: 60 } } };
+export async function askJam(at, cfg, { values, from, onStep = () => true, pause = async () => {} }) {
+  const used = cfg.share || cfg.autoYard ? cfg : { ...cfg, share: 50, link: true }, at0 = {}, curves = {}; let done = 0; const of = Object.keys(STYLES).length * (values.length + 1);
+  for (const [k, s] of Object.entries(STYLES)) {
+    at0[k] = average(at(from, 6), { ...used, ...s.set, volume: from }); await pause(); if (onStep({ done: done++, of }) === false) return null; curves[k] = [];
+    for (const v of values) { curves[k].push(average(at(v, 2), { ...used, ...s.set, volume: v }).all.turn); await pause(); if (onStep({ done: done++, of }) === false) return null; }
+  }
+  const { person, yours, extra } = at0, adds = yours.all.turn - person.all.turn, worst = extra.all.turn - person.all.turn, jam = yours.care.queue > person.care.queue + 1.5 || adds > 0.15 * person.all.turn, parts = [['its inspection', used.launchMin && used.share ? used.launchMin : 0], ['waiting for a door', yours.doorWait ?? 0], ['the gate', yours.wait ?? 0]].sort((a, b) => b[1] - a[1])[0];
+  return { at: at0, curves, values, share: used.share, assumed: used !== cfg, adds, jam, title: jam ? 'Yes, they slow the site down' : 'No, not at this size',
+    text: `Careful driving ${adds < 0.5 ? 'adds almost nothing to' : `adds about ${mins(adds)} to`} a visit of ${mins(yours.all.turn)}. Extra careful trucks would add ${mins(Math.max(0, worst))}. ${jam ? '' : `What really takes the time is ${parts[0]}, at ${mins(parts[1])}.`}`.trim(), good: !jam };
+}
+
+/* ---------- bad days ---------- */
+export const TROUBLE = {
+  storm:  { name: 'Snowstorm', text: 'Six hours of snow from 09:00', set: { weather: 'snow', stormStart: 9, stormHours: 6 }, from: 9 * 60 },
+  fog:    { name: 'Dense fog', text: 'Six hours of fog from 06:00', set: { weather: 'fog', stormStart: 6, stormHours: 6 }, from: 6 * 60 },
+  doors:  { name: 'Two doors broken', text: 'From 09:00 to 13:00', set: { doorsDown: 2 }, from: 9 * 60 },
+  robots: { name: 'Robots keep stopping', text: 'A third of the trailers need a person to help the robot', set: { fault: 33, faultMin: 25 }, from: 8 * 60 },
+  link:   { name: 'Fleet link lost', text: 'Three times, for an hour each', events: [7, 11, 15].map(h => ({ t: h * 60, type: 'link' })), from: 7 * 60 },
+  help:   { name: 'Trucks get stuck', text: 'A third of the parking moves need remote help', set: { assist: 33, assistMin: 20 }, from: 8 * 60 },
+  people: { name: 'A busy yard', text: '60 people an hour cross the truck lanes', set: { footfall: 60 }, from: 8 * 60 },
+  fakes:  { name: 'Many failed checks', text: 'One in five driverless trucks has something wrong', set: { threat: 20 }, from: 8 * 60 },
+};
+export async function askBad(days, cfg, { targets = TARGETS, onStep = () => true, pause = async () => {} } = {}) {
+  const normal = average(days, cfg), rows = [], list = Object.entries(TROUBLE);
+  for (const [i, [key, x]] of list.entries()) { const k = average(days, { ...cfg, ...x.set }, x.events); rows.push({ key, ...x, k, by: miss(k, targets), broke: weakest(k, targets) }); await pause(); if (onStep({ done: i, of: list.length }) === false) return null; }
+  rows.sort((a, b) => b.by - a.by || b.k.all.turn - a.k.all.turn); const ok = rows.filter(r => r.by < CLOSE).length, w = rows[0], base = miss(normal, targets) < CLOSE;
+  return { normal, rows, ok, title: !base ? 'It already struggles on a normal day' : ok === rows.length ? 'Yes, it copes with all of them' : `It copes with ${ok} of ${rows.length} bad days`,
+    text: !base ? `${cap(weakest(normal, targets).text)}, even when nothing goes wrong.` : w.by < CLOSE ? `The hardest is "${w.name.toLowerCase()}", with ${mins(w.k.all.turn)} on site for each truck.` : `The worst is "${w.name.toLowerCase()}": ${w.broke.text}. It costs $${Math.round(Math.max(0, w.k.cost - normal.cost)).toLocaleString('en-US')} more than a normal day.`, good: base && ok > rows.length / 2 };
+}

@@ -4,11 +4,11 @@ import { applyMix, drawDay } from './schedule.js';
 import { DockSim } from './sim.js';
 
 export const buildDay = (base, cfg, seed) => drawDay(applyMix(base, cfg), cfg, seed);
-export const runDay = (base, cfg, seed) => new DockSim(buildDay(base, cfg, seed), { ...cfg, quick: true }).finish().kpis();   // quick: vans do not wait for each other in the lane, a few seconds at most
+export const runDay = (base, cfg, seed, events) => new DockSim(buildDay(base, cfg, seed), { ...cfg, quick: true }, events).finish().kpis();   // quick: vans do not wait for each other in the lane, a few seconds at most
 
 // The average of several days. days: [{ base, seed }]
-export function average(days, cfg) {
-  const runs = days.map(d => runDay(d.base, cfg, d.seed));
+export function average(days, cfg, events) {   // events: things thrown at every one of the days
+  const runs = days.map(d => runDay(d.base, cfg, d.seed, events));
   const mean = f => { const v = runs.map(f).filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
   const part = g => ({ turn: mean(k => k[g].turn), heldPct: mean(k => k[g].heldPct) });
   const out = { driver: part('driver'), av: part('av'), all: part('all'), finished: runs.every(k => k.finished), runs };
