@@ -64,7 +64,8 @@ export class DockSim {
     this.tractors = buildHomes(cfg.yardTractors).map((home, k) => ({ id: `T${k + 1}`, x: home.x, y: home.y, h: home.h, home, at: home, bare: true, task: null, jobs: [] }));
     this.gate = { queue: [], busy: null, openAt: -Infinity };
     this.link = { down: -Infinity, planned: 0, paced: 0, checked: 0, reviewed: 0, blocked: 0, breaches: 0 };
-    this.moving = []; this.care = { moves: 0, stops: 0, stopped: 0, slower: 0, room: 0, queue: 0 };   // what careful driving costs today: stops, and minutes
+    this.moving = []; this.trail = [];   // every drive of the day, for the traffic map
+    this.care = { moves: 0, stops: 0, stopped: 0, slower: 0, room: 0, queue: 0 };   // what careful driving costs today: stops, and minutes
     this.padQueue = [];
     this.trucks = [];
     this.noShows = day.filter(a => a.noShow).length; this.lastMile = new LastMile(this, day);
@@ -116,7 +117,7 @@ export class DockSim {
     this.moving = this.moving.filter(m => m.t0 + m.route.time > this.t);
     let t0 = this.t; for (let k = 0; k < 80 && this.blocked(route, t0, careful, k < 40 ? c.avGap / FEET : 0); k++) t0 += 0.1;   // after 4 min it settles for less room, after 8 it goes anyway
     if (this.t >= 0 && this.t < DAY) { const k = this.care; k.room += t0 - this.t; if (careful) { k.moves++; k.slower += usual * (1 - c.avPace / 100); if (met != null) { k.stops++; k.stopped += route.time - usual; } } }
-    const move = { route, t0, careful }; this.moving.push(move);
+    const move = { route, t0, careful }; this.moving.push(move); if (!c.quick) this.trail.push({ route, t0, asked: this.t, to: t0 + route.time });
     Object.assign(u, { x: route.end.x, y: route.end.y, h: route.end.h, at: slot, move });
     this.at(t0 + route.time, () => { u.move = null; then(); });
     return t0;
@@ -219,7 +220,7 @@ export class DockSim {
     const u = g.busy = g.queue.shift(); u.st = 'toGate'; Object.assign(u, queueSpot(0));
     g.queue.forEach((q, i) => Object.assign(q, queueSpot(i)));
     this.drive(u, null, () => {
-      u.st = 'gate';
+      u.st = 'gate'; u.atGate = this.t;
       this.after(this.gateTime(u), () => { u.tl.gate = this.t; if (this.check(u)) this.enter(u); });
     }, [{ x: SITE.gateIn, y: SITE.roadIn }, { x: SITE.gateIn, y: SITE.gateY }]);
   }
@@ -242,7 +243,7 @@ export class DockSim {
     this.note(u, `${u.id} cleared by a person after ${this.cfg.reviewMin} min`, 'info'); u.verified = true; this.enter(u);
   }
   clearGate(u) {   // called once u has somewhere to go; the next truck is called when it has pulled away
-    if (this.gate.busy !== u) return;
+    if (this.gate.busy !== u) return; if (!this.cfg.quick) this.trail.push({ stand: { x: SITE.gateIn, y: SITE.gateY, h: -Math.PI / 2 }, t0: u.atGate, to: this.t });
     u.at = { road: { x: SITE.gateIn, y: SITE.gateY - 1 } }; this.gate.openAt = this.t;
     this.after(0.15, () => { this.gate.busy = null; this.gateNext(); });
   }

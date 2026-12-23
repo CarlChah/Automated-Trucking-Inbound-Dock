@@ -13,6 +13,8 @@ import { $, button, h, icon, minutes, money, percent, put, store, toast } from '
 import { Improve } from './improve.js';
 import { Setup } from './setup.js';
 import { QUESTIONS } from '../answers.js';
+import { PLACES } from '../traffic.js';
+import { Versus } from './versus.js';
 import { lookAround } from './around.js';
 import { planTour, stepTour, tourSpeed } from './tour.js';
 import { STEPS, mind } from '../mind.js';
@@ -37,7 +39,7 @@ const siteKey = c => ['layout', 'doors', 'autoDoors', 'stalls', 'pads', 'yardTra
 let built = '';
 function rebuild(t = state.t, events = []) {
   day = buildDay(base(), state.cfg, state.seed); sim = new DockSim(day, state.cfg, events); sim.advance(t); state.t = t;
-  if (scene && built !== siteKey(state.cfg)) { built = siteKey(state.cfg); scene.build(state.cfg); } foresee();
+  if (scene && built !== siteKey(state.cfg)) { built = siteKey(state.cfg); scene.build(state.cfg); } versus.reset(); foresee();
 }
 // Run the same day to its end once, for the small history lines, the marks on the time bar and the end time.
 function foresee() {
@@ -76,7 +78,7 @@ function expect() {
 /* ---------- steps ---------- */
 function mode(next) {
   if (next === state.mode) return; if (tour) endTour(); const from = state.mode; state.mode = next; document.body.dataset.mode = next; improve.stop(); select(null); $('throw').hidden = true;
-  if (next === 'setup') { rebuild(PREVIEW); state.speed = 20; state.playing = true; setup.draw(); scene?.view('overview'); if (!still) scene?.orbit(0.25); }
+  if (next !== 'live') { flow(false); both(false); } if (next === 'setup') { rebuild(PREVIEW); state.speed = 20; state.playing = true; setup.draw(); scene?.view('overview'); if (!still) scene?.orbit(0.25); }
   if (next === 'live') { if (from === 'setup' || state.t < 1) { rebuild(START); state.speed = 20; } state.playing = true; shown = sim.log.length; scene?.orbit(0); scene?.view('overview'); }
   if (next === 'improve') { state.playing = false; improve.show(state.goal ?? undefined); }
   drawModes(); drawPlayer(); resize(); refresh(true);
@@ -85,6 +87,16 @@ const drawModes = () => put($('modes'), ...[['setup', 'Set up'], ['live', 'Watch
 function drawTools() {
   put($('tools'), button('Show me around', around, { ico: 'help', cls: store.get('around') ? '' : 'new', title: 'A walkthrough of how to use this' }), button('Your data', openData, { ico: 'upload', title: 'Use your own receiving data' }), button('Fleet link', linkDialog, { ico: 'shield', title: 'How trucks connect' }), button('Share', share, { ico: 'share', title: 'Send this set-up to someone' }));
 }
+// The traffic map: colour on the ground, and what it adds up to.
+let heatOn = null, bothOn = null, flowText = '';
+function flow(on) { if (!scene) return; scene.traffic(on, sim); if (versus.on) versus.scene.traffic(on, versus.sim); heatOn?.setAttribute('aria-pressed', String(on)); $('flow').hidden = !on; flowText = ''; if (on) { if (state.mode !== 'live') mode('live'); draw(0); drawFlow(); } }
+function drawFlow() {
+  const f = scene?.flow; if (!f) return; const people = f.stops.reduce((a, s) => a + s.min, 0), wait = f.waits.reduce((a, s) => a + s.min, 0), [place, min] = f.busiest, share = Math.min(100, min / Math.max(30, state.t) * 100), text = [f.moves, f.stops.length, people, wait, place, share].join(); if (text === flowText) return; flowText = text;
+  put($('flow'), h('h3', 'Traffic since midnight'), h('dl', h('dt', 'Drives on the site'), h('dd', String(f.moves)), h('dt', h('i.red'), 'Stops for people'), h('dd', `${f.stops.length}, ${minutes(people)}`), h('dt', h('i.amber'), 'Waits for a clear path'), h('dd', `${f.waits.length}, ${minutes(wait)}`)), h('p', min > 1 ? `Busiest: ${PLACES[place]}, in use about ${Math.round(share)}% of the time.` : 'Nothing has moved yet.'), h('div.ramp', h('span', 'Quiet'), h('i'), h('span', 'Busy')));
+}
+// Two sites side by side, on the same clock.
+const versus = new Versus({ stage: $('stage'), scene: () => scene, day: () => ({ base: base(), cfg: state.cfg, seed: state.seed, livery: state.livery }), numbers: () => sim.kpis(), name: () => mixName(), resize: () => resize(), draw: () => draw(0) });
+function both(on) { if (!scene || (!on && !versus.on)) return; if (on) { if (state.mode !== 'live') mode('live'); if (tour) endTour(); versus.open(mixName() === SETUPS.today.name ? 'hub' : 'today'); if (scene.flow) versus.scene.traffic(true, versus.sim); } else { versus.scene.traffic(false); versus.close(); resize(); } bothOn?.setAttribute('aria-pressed', String(on)); }
 let walk = null;
 function around() {
   if (walk || tour) return;
@@ -158,6 +170,7 @@ const checked = () => { const pick = state.selected && sim.trucks.find(u => u.ke
 /* ---------- follow one load ---------- */
 let tour = null;
 function startTour() {
+  both(false);
   const next = scene && planTour(() => new DockSim(day, state.cfg, sim.events), state.t); if (!next) { toast('No truck makes the whole trip on this day.', 'bad'); return; }
   select(null); tour = next; $('throw').hidden = true; document.body.classList.add('touring'); aside(); showStep(0);
 }
@@ -182,7 +195,7 @@ const fixKey = () => JSON.stringify(state.cfg) + (state.data?.name ?? '') + (sta
 function advice() { if (advised.key !== fixKey()) { const r = nextMoves(days(5), state.cfg); advised = { key: fixKey(), ...r, met: r.now.miss < 0.002 }; } return advised; }
 
 /* ---------- drawing ---------- */
-const app = { select, apply, mode, advice, fixKey, verify, checked, days, volumes, refresh: f => refresh(f), step: s => setup.go(s), look: v => scene?.view(v), say: toast, watch, config: () => ({ ...state.cfg }), checksInUse: () => SECURITY[state.cfg.security].checks, message: u => verify(u).then(r => messageDialog(u, r)) };
+const app = { select, apply, mode, advice, fixKey, verify, checked, days, volumes, refresh: f => refresh(f), step: s => setup.go(s), look: v => scene?.view(v), say: toast, traffic: () => { mode('live'); jump(18 * 60); flow(true); scene?.view('yard'); }, watch, config: () => ({ ...state.cfg }), checksInUse: () => SECURITY[state.cfg.security].checks, message: u => verify(u).then(r => messageDialog(u, r)) };
 const dash = new Dash({ app, store }), improve = new Improve({ app, store });
 const setup = new Setup({ cfg: () => state.cfg, change, hasData: () => state.data?.name ?? null, openData, livery: { get value() { return state.livery; }, set(c) { state.livery = c; store.set('livery', c); scene?.colors({ av: c }); } }, goal: { get value() { return state.goal; }, set: aim } });
 
@@ -194,9 +207,9 @@ function feed() {   // new alerts slide in over the dock and leave again
 function refresh(force) {
   const now = performance.now(); if (!force && now - drawn < 220) return; drawn = now; if (state.mode === 'improve') return; const k = sim.kpis(), t = state.t, wx = sim.weather(t);
   const kind = wx ? Object.values(WEATHER).find(w => w === wx) : WEATHER.clear, night = t % DAY < 6 * 60 || t % DAY > 20 * 60; put($('time'), h('b', clock(t)), h('span', icon(wx ? Object.keys(WEATHER).find(x => WEATHER[x] === wx) : night ? 'moon' : 'sun', 16), state.mode === 'setup' ? 'Live preview' : t >= DAY ? 'Next day' : kind.name));
-  if (state.mode !== 'live') return; dash.drawCards(k, sim, ahead.history, t); dash.drawPanel(k, sim, t); feed(); drawTruck(); const track = $('track'); if (track && document.activeElement !== track) track.value = Math.round(t); if (track) track.style.setProperty('--p', `${t / ahead.end * 100}%`);
+  if (state.mode !== 'live') return; drawFlow(); dash.drawCards(k, sim, ahead.history, t); dash.drawPanel(k, sim, t); feed(); drawTruck(); const track = $('track'); if (track && document.activeElement !== track) track.value = Math.round(t); if (track) track.style.setProperty('--p', `${t / ahead.end * 100}%`);
 }
-const draw = dt => { const wx = sim.weather(); scene.render(sim, state.t, { dt, speed: state.playing ? state.speed : 20, selected: scene.riding === 'ride' || scene.riding === 'sensors' ? null : state.selected, hover: state.hover, sky: wx && Object.keys(WEATHER).find(k => WEATHER[k] === wx) }); };
+const draw = dt => { const wx = sim.weather(), o = { dt, speed: state.playing ? state.speed : 20, sky: wx && Object.keys(WEATHER).find(k => WEATHER[k] === wx) }; scene.render(sim, state.t, { ...o, selected: scene.riding === 'ride' || scene.riding === 'sensors' ? null : state.selected, hover: state.hover }); versus.draw(state.t, o); };
 let slow = 0, quality = Math.min(devicePixelRatio || 1, 1.75);
 function loop(now) {
   requestAnimationFrame(loop); const dt = Math.min(0.1, (now - last) / 1000 || 0.016); last = now; if (state.mode === 'improve' || document.hidden) return;
@@ -207,12 +220,12 @@ function loop(now) {
   if (scene) {
     draw(dt);
     const close = scene.riding === 'ride' || scene.riding === 'sensors', key = state.hover ?? (close ? null : state.selected), at = key && scene.screen(key), u = at && unitOf(key), tag = $('label'); tag.hidden = !u; if (u) { tag.style.transform = `translate(${at.x}px,${at.y}px)`; const text = u.home ? `Yard tractor ${u.id.slice(1)}` : `${u.van ? 'Van ' : ''}${u.id} · ${stateOf(u)}`; if (tag.textContent !== text) tag.textContent = text; }
-    slow = slow * 0.95 + dt * 0.05; if (slow > 0.04 && now > 6000 && (scene.fancy || quality > 0.8)) { if (scene.fancy) scene.plain(); else quality = Math.max(0.8, quality - 0.3); slow = 0; resize(); }   // a slow graphics card gets fewer pixels
+    slow = slow * 0.95 + dt * 0.05; if (slow > 0.04 && now > 6000 && (scene.fancy || quality > 0.8)) { if (scene.fancy && !versus.on) scene.plain(); else quality = Math.max(0.8, quality - 0.3); slow = 0; resize(); }   // a slow graphics card gets fewer pixels
   }
   drawRide(); if (tour) { const since = state.t - tour.arrive, el = $('since'); if (el) el.textContent = since < 0 ? `${tour.id} is almost there` : `${minutes(since)} since it came`; } refresh();
 }
 function resize() {   // draws at once, because a canvas goes blank when its size changes
-  const r = $('stage').getBoundingClientRect(); if (scene && r.width && r.height) { scene.resize(Math.round(r.width), Math.round(r.height), quality); aside(); draw(0); } if (state.mode === 'live') dash.key = null;
+  const r = $('stage').getBoundingClientRect(); if (scene && r.width && r.height) { scene.resize(Math.round(r.width), Math.round(r.height), quality); versus.resize(Math.round(r.width), Math.round(r.height), quality); aside(); draw(0); } if (state.mode === 'live') dash.key = null;
 }
 
 /* ---------- start ---------- */
@@ -220,7 +233,7 @@ const saved = location.hash.length > 1 ? Object.fromEntries(new URLSearchParams(
 try { scene = createScene($('scene')); scene.colors({ av: state.livery }); if (!still) scene.orbit(0.25); } catch (e) { console.warn(e); $('stage').classList.add('flat'); $('stage').append(h('p.nogl', 'This browser cannot draw 3D here, so the dock itself is hidden. The numbers and panels below still work.')); }
 rebuild(PREVIEW); drawModes(); drawTools(); drawPlayer(); setup.mount($('setup-tabs'), $('setup-body')); dash.mount($('cards'), $('dash-tabs'), $('panel')); improve.mount($('improve-tabs'), $('improve-body')); expect();
 $('dash').append(button('', () => dialog('Your dashboard', 'Choose what you want to see while the site runs.', dash.chooser()), { ico: 'tune', title: 'Choose the numbers', cls: 'ghost choose' }));
-$('views').append(...Object.entries(VIEWS).map(([k, v]) => h('button', { type: 'button', onclick: () => { scene?.orbit(0); scene?.view(k); } }, v.name)), ...(() => { let roof = false, lines = true; const r = button('', () => { roof = !roof; scene?.roof(roof); r.setAttribute('aria-pressed', String(roof)); }, { ico: 'roof', title: 'Roof', pressed: false, cls: 'ghost' }), l = button('', () => { lines = !lines; scene?.routes(lines); l.setAttribute('aria-pressed', String(lines)); }, { ico: 'route', title: 'Planned routes', pressed: true, cls: 'ghost' }); return [r, l]; })());
+$('views').append(...Object.entries(VIEWS).map(([k, v]) => h('button', { type: 'button', onclick: () => { scene?.orbit(0); scene?.view(k); } }, v.name)), ...(() => { let roof = false, lines = true; heatOn = button('Traffic', () => flow(!scene?.flow), { ico: 'heat', title: 'Where vehicles drive, stop and wait', pressed: false, cls: 'ghost heat' }); bothOn = button('Compare', () => both(!versus.on), { ico: 'both', title: 'Your site next to another one, with the same trucks', pressed: false, cls: 'ghost heat' }); const r = button('', () => { roof = !roof; scene?.roof(roof); r.setAttribute('aria-pressed', String(roof)); }, { ico: 'roof', title: 'Roof', pressed: false, cls: 'ghost' }), l = button('', () => { lines = !lines; scene?.routes(lines); l.setAttribute('aria-pressed', String(lines)); }, { ico: 'route', title: 'Planned routes', pressed: true, cls: 'ghost' }); return [heatOn, bothOn, r, l]; })());
 const canvas = $('scene'); let down = null;
 canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; }); canvas.addEventListener('pointerup', e => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 5) select(scene.pick(e.clientX, e.clientY)); down = null; });
 let peek = 0; canvas.addEventListener('pointermove', e => { if (e.pointerType === 'touch' || e.buttons || performance.now() - peek < 60) return; peek = performance.now(); state.hover = scene.pick(e.clientX, e.clientY); canvas.style.cursor = state.hover ? 'pointer' : 'grab'; }); canvas.addEventListener('pointerleave', () => { state.hover = null; });

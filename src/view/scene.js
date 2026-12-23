@@ -1,6 +1,8 @@
 // The live 3D dock. Everything on screen is worked out from the simulation and its clock, so the view can jump
 // to any moment and always shows the same thing.
 import * as THREE from 'three';
+import { Traffic } from '../traffic.js';
+import { makeHeat } from './heat.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
@@ -52,6 +54,7 @@ export function createScene(canvas) {
   const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 })), bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.35, 0.42, 1); composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); composer.addPass(new OutputPass()); let fancy = true;
   let site = null, cfg = null, colors = { av: COLORS.av, driver: COLORS.driver }, showRoutes = true, frame = 0, roofOn = false;
   const units = new Map();                   // key → { group, kind, used }
+  const heat = makeHeat(scene, LAYER.effects); let traffic = null, cut = null;   // the traffic map, when it is shown
   const lidar = new Lidar(scene); let own = null;   // own: the vehicle whose sensors are shown
   const ribbons = [], rings = {}, dummy = new THREE.Object3D(), tint = new THREE.Color();
   const pallets = new THREE.InstancedMesh(palletGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), 900); pallets.castShadow = pallets.receiveShadow = true; pallets.frustumCulled = false; scene.add(pallets);
@@ -283,6 +286,7 @@ export function createScene(canvas) {
     views: VIEWS, canvas,
     build(next) { cfg = next; site?.dispose(); site = buildGrounds(cfg); site.roof.visible = roofOn; scene.add(site.root); },
     colors(next) { colors = { ...colors, ...next }; },
+    traffic(on, sim) { traffic = on ? new Traffic(sim) : null; heat.show(on); }, get flow() { return traffic; },
     routes(on) { showRoutes = on; }, roof(on) { roofOn = on; if (site) site.roof.visible = on; },
     // mode: 'follow' leaves the camera to the visitor, 'ride' drives along, 'sensors' drives along and shows what the vehicle's scanner sees
     view, look: gaze, follow(key, mode = 'follow') {
@@ -298,10 +302,13 @@ export function createScene(canvas) {
     // moves the middle of the picture, as a share of the canvas, so a panel does not cover what matters
     shift(x, y) { const r = renderer.getSize(new THREE.Vector2()); if (x || y) camera.setViewOffset(r.x, r.y, -x * r.x, y * r.y, r.x, r.y); else camera.clearViewOffset(); },
     has: key => spots.has(key),
-    render(sim, t, { dt = 0.016, speed = 30, selected = null, hover = null, sky: kind } = {}) {
+    clip(range) { cut = range; if (!range) renderer.setScissorTest(false); }, get camera() { return camera; }, get target() { return controls.target; },   // clip: draw only this part of the width, for two sites in one picture
+    // like: another scene whose camera this one copies
+    render(sim, t, { dt = 0.016, speed = 30, selected = null, hover = null, sky: kind, like = null } = {}) {
       frame++; now = t; vehicles(sim, t, dt); floor(sim, t, speed); lastMile(sim, t, speed); equipment(sim, t); people(sim, t); routes(sim, t, selected);
+      if (traffic) { if (traffic.sim !== sim || t < traffic.t) traffic = new Traffic(sim); heat.draw(traffic.upto(t), performance.now()); }
       for (const [key, u] of units) if (u.used !== frame) { u.group.visible = false; if (frame - u.used > 600) { u.group.removeFromParent(); units.delete(key); } } else u.group.visible = true;
-      weather(kind, performance.now(), dt); light(t); mark(rings.selected, selected); mark(rings.hover, hover === selected ? null : hover); if (ride?.own) rings.selected.visible = false; cameraStep(dt); if (follow && !spots.has(follow)) leave(); if (lidar.on || ride?.own) perceive(dt); renderer.setClearColor(fancy ? '#010102' : '#04070c', 1); if (fancy) composer.render(dt); else renderer.render(scene, camera);
+      weather(kind, performance.now(), dt); light(t); mark(rings.selected, selected); mark(rings.hover, hover === selected ? null : hover); if (ride?.own) rings.selected.visible = false; if (like) { camera.copy(like.camera, false); camera.updateMatrixWorld(); controls.target.copy(like.target); } else cameraStep(dt); if (follow && !spots.has(follow)) leave(); if (lidar.on || ride?.own) perceive(dt); if (cut) { const r = renderer.getSize(new THREE.Vector2()); renderer.setScissorTest(true); renderer.setScissor(cut[0] * r.x, 0, (cut[1] - cut[0]) * r.x, r.y); } renderer.setClearColor(fancy ? '#010102' : '#04070c', 1); if (fancy) composer.render(dt); else renderer.render(scene, camera);
     },
     plain(on = true) { fancy = !on; }, get fancy() { return fancy; },
     info: () => renderer.info.render,
