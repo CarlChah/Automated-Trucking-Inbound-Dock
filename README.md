@@ -6,7 +6,7 @@ Driverless trucks are starting to run freight between cities. Handoff simulates 
 
 You choose the site, watch a full day of it in live 3D, and see what to change. You can also load your own receiving data.
 
-![A day at a handoff site in live 3D, with the numbers that matter below it](docs/screenshot.jpg)
+![One load, from the highway through the gate and a door to its delivery van](docs/tour.webp)
 
 ## What it answers
 
@@ -29,10 +29,14 @@ The same 40 trucks a day through four sites, averaged over ten simulated days wi
 ## What you can do
 
 - **Set it up** in nine short steps: trucks and freight, fleet link and security, doors and yard, last mile, robots and people, bad days, speeds and costs. Four ready-made sites get you started.
-- **Watch it run.** Every truck drives a real route: through the gate, across the yard, backing into a door. Vans load and leave on the other side of the building. Click any truck or van to see where it is and why. Go to any minute of the day.
+- **Watch it run.** Every truck drives a real route: through the gate, across the yard, backing into a door. Vans load and leave on the other side of the building. Go to any minute of the day.
+- **Ride along.** Click any truck, van or yard tractor to see where it is and why, sit behind it as it drives, or switch to what its laser scanner sees.
+- **Follow one load.** A short tour plays one truck's day in about ten steps, from the highway to the van that delivers its parcels.
 - **Test it.** Break a door, stop a robot, start a snowstorm, cut the fleet link, or send a fake truck to the gate.
 - **Improve it.** Find the cheapest set-up that meets your targets, compare sites side by side, see what each extra driverless truck changes, and check good days against bad days.
 - **Pick your numbers.** The dashboard shows six at a time, with ready-made sets for the whole site, doors, last mile, yard and money.
+
+![The site at dusk, with the numbers that matter below it](docs/screenshot.jpg)
 
 ## Connecting trucks
 
@@ -75,8 +79,8 @@ The engine is a discrete-event simulation. It runs the day before, the day itsel
 | [`src/link/`](src/link) | Fleet Link: keys, signed messages, the six checks, gate passes and the simulated fleet |
 | [`src/advisor.js`](src/advisor.js) | Finds the next best change and the cheapest set-up that meets the targets |
 | [`src/data.js`](src/data.js), [`src/xlsx.js`](src/xlsx.js) | Reads Excel and CSV files, matches columns and checks rows |
-| [`src/view/`](src/view) | The 3D site, drawn with [three.js](https://threejs.org) |
-| [`src/ui/`](src/ui) | Set-up, dashboard, charts and dialogs |
+| [`src/view/`](src/view) | The 3D site, drawn with [three.js](https://threejs.org). The laser scan is measured from the scene itself, not drawn by hand |
+| [`src/ui/`](src/ui) | Set-up, dashboard, tour, charts and dialogs |
 | [`server/`](server) | Reference server for a fleet connection, without dependencies |
 | `build.js` | Bundles everything into the single file `index.html` |
 

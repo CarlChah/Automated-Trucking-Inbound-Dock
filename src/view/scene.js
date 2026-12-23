@@ -113,7 +113,7 @@ export function createScene(canvas) {
     const tractor = (key, kind, color, p) => { place(unit(`${key}/cab`, kind + color, () => makeTractor(kind, color)), p.cab.x, p.cab.y, p.cab.h); };
     const box = (key, u, p, open) => { const g = unit(`${key}/box`, `box${u.type}${u.carrier}`, () => makeTrailer(u.type, u.carrier)); place(g, p.x, p.y, p.h); g.userData.open(open); };
     for (const u of sim.trucks) {
-      if (u.st === 'scheduled' || u.st === 'gone') continue; const p = truckPose(sim, u, t, dt); if (outOfSight(p)) continue;
+      if (u.st === 'scheduled' || u.st === 'gone') continue; const p = truckPose(sim, u, t, dt); if (u.st !== 'gateQueue' && (u.st === 'approach' ? u.arrive - t > 0.6 : outOfSight(p))) continue;
       tractor(u.key, u.driverless ? 'av' : 'driver', u.driverless ? colors.av : colors.driver, p); if (!u.bare) box(u.key, u.hauls ?? u, p, u.st === 'docked' || u.st === 'unloading'); spots.set(u.key, { ...p, unit: u });
     }
     for (const u of trailers) { const p = sim.posAt(u, t), key = `${u.key}|t`; box(key, u, p, u.st === 'docked' || u.st === 'unloading'); if (!u.tow) spots.set(key, { ...p, unit: u, trailer: true }); }
@@ -215,7 +215,7 @@ export function createScene(canvas) {
     const k = ease(back), tail = small ? 32 : bare ? 36 : 66, bx = Math.cos(p.h), by = Math.sin(p.h), up = mix(small || bare ? 17 : 25, 26, k);   // driving: behind it, looking ahead. reversing: in front of it, looking at the slot
     const e0 = [c.x - bx * tail - by * 7, c.y - by * tail + bx * 7], e1 = [c.x + dx * 42 - dy * 18, c.y + dy * 42 + dx * 18], a0 = [c.x + dx * 22, c.y + dy * 22], a1 = [p.x - bx * 10, p.y - by * 10];
     eye.set(X(mix(e0[0], e1[0], k)), up, Z(mix(e0[1], e1[1], k))); look.set(X(mix(a0[0], a1[0], k)), 1, Z(mix(a0[1], a1[1], k)));
-    const near = ride.fresh ? 1 : Math.min(1, dt * 2.6); ride.fresh = false; camera.position.lerp(eye, near); controls.target.lerp(look, ride.k = Math.min(1, near * 1.7));
+    const near = ride.fresh || camera.position.distanceTo(eye) > 700 ? 1 : Math.min(1, dt * 2.6); ride.fresh = false; camera.position.lerp(eye, near); controls.target.lerp(look, ride.k = Math.min(1, near * 1.7));
   }
   const pointOf = v => new THREE.Vector3(X(v[0]), v[1], Z(v[2]));
   function fly(at, from, ms = 1100) { flight = { t0: performance.now(), ms, a0: controls.target.clone(), p0: camera.position.clone(), a1: at, p1: from }; }
@@ -281,7 +281,7 @@ export function createScene(canvas) {
     render(sim, t, { dt = 0.016, speed = 30, selected = null, hover = null, sky: kind } = {}) {
       frame++; vehicles(sim, t, dt); floor(sim, t, speed); lastMile(sim, t, speed); equipment(sim, t); routes(sim, t, selected);
       for (const [key, u] of units) if (u.used !== frame) { u.group.visible = false; if (frame - u.used > 600) { u.group.removeFromParent(); units.delete(key); } } else u.group.visible = true;
-      weather(kind, performance.now(), dt); light(t); mark(rings.selected, selected); mark(rings.hover, hover === selected ? null : hover); cameraStep(dt); if (follow && !spots.has(follow)) leave(); if (lidar.on) perceive(dt); renderer.setClearColor('#04070c', 1); if (fancy) composer.render(dt); else renderer.render(scene, camera);
+      weather(kind, performance.now(), dt); light(t); mark(rings.selected, selected); mark(rings.hover, hover === selected ? null : hover); cameraStep(dt); if (follow && !spots.has(follow)) leave(); if (lidar.on) perceive(dt); renderer.setClearColor(fancy ? '#010102' : '#04070c', 1); if (fancy) composer.render(dt); else renderer.render(scene, camera);
     },
     plain(on = true) { fancy = !on; }, get fancy() { return fancy; },
     info: () => renderer.info.render,
