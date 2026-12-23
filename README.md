@@ -38,7 +38,8 @@ The same 40 trucks a day through four sites, averaged over ten simulated days wi
 - **Compare two sites live.** Drag a line across the picture to see your site and another one side by side, with the same trucks on the same clock.
 - **Follow one load.** A short tour plays one truck's day in about ten steps, from the highway to the van that delivers its parcels.
 - **Test it.** Break a door, stop a robot, start a snowstorm, cut the fleet link, or send a fake truck to the gate.
-- **Get the answer.** Each question gets a clear result, the numbers behind it, and the changes to make in order. One click puts them on your site. You can also compare sites side by side.
+- **Get the answer.** One page answers all six questions for your site. Each has a clear result, the numbers behind it, and the changes to make in order. One click puts them on your site.
+- **Share a report.** One file with a picture of your site, the answers and the numbers. It opens in any browser and prints on three pages.
 - **Pick your numbers.** The dashboard shows six at a time, with ready-made sets for the whole site, doors, last mile, yard and money.
 
 New here? **Show me around** explains the page in seven stops.
@@ -53,6 +54,8 @@ New here? **Show me around** explains the page in seven stops.
 | **What the truck sees**, with its reasons and the risks it watches | **Traffic so far today**, with a post wherever a truck stopped or waited |
 | ![The answer to "Can my site take driverless trucks?"](docs/answer.jpg) | ![The site at dusk, with the numbers that matter below it](docs/screenshot.jpg) |
 | **An answer**, with what to change first | **The dashboard**, six numbers you choose |
+| ![Six questions about one site, each with its answer](docs/all-answers.jpg) | ![The first page of a report, with a picture of the site](docs/report.jpg) |
+| **All answers** for your site on one page | **A report** you can send to others |
 
 ## Connecting trucks
 

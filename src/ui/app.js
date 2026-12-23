@@ -33,7 +33,7 @@ function days(n, volume) {   // typical days for averages: sample days, or the c
 }
 function volumes() {   // the numbers of trucks a day to try, from a quiet site to more than twice the plan
   if (!state.data) return { from: state.cfg.volume, values: Array.from({ length: 17 }, (_, i) => 10 + i * 5) };
-  const n = Math.max(1, Math.round(days(5).reduce((a, d) => a + d.base.length, 0) / 5)), step = Math.max(1, Math.round(n / 7)); return { from: n, values: Array.from({ length: 17 }, (_, i) => n + (i - 6) * step).filter(v => v > 0) };
+  const n = Math.max(1, Math.round(days(5).reduce((a, d) => a + d.base.length, 0) / 5)), step = Math.ceil(Math.max(60, n * 2.4) / 16), low = (n - 1) % step + 1; return { from: n, values: Array.from({ length: 17 }, (_, i) => low + i * step) };
 }
 const siteKey = c => ['layout', 'doors', 'autoDoors', 'stalls', 'pads', 'yardTractors', 'autoGate', 'autoYard', 'lifts', 'carts', 'vanBays', 'sorters', 'sortRobots'].map(k => c[k]).join() + (c.lastMile > 0);
 let built = '';
@@ -70,7 +70,7 @@ const mixName = () => { const c = state.cfg, own = Object.values(SETUPS).find(x 
 function expect() {
   const k = average(days(4), state.cfg), before = guess; guess = k; const issues = problems(state.cfg, base()); if (!issues.length && !k.finished) issues.push('More arrives than this site can unload. Add robots, crews or hours.');
   const row = (name, f, show, eps) => { const v = f(k), d = before && f(before) != null && v != null ? v - f(before) : 0; return h('div', h('span', name), h('b', show(v)), Math.abs(d) > eps ? h(`i.${d < 0 ? 'down' : 'up'}`, `${d < 0 ? '▾' : '▴'} ${show(Math.abs(d))}`) : null); };
-  put($('expect'), state.goal ? h('p.goal', QUESTIONS[state.goal].name) : null, h('h2', mixName()), h('p', `${base().length} trucks a day${state.data ? ' from your data' : ''}, ${FREIGHT[Object.keys(FREIGHT).find(f => FREIGHT[f].set.reefer === state.cfg.reefer && FREIGHT[f].set.floor === state.cfg.floor)]?.name.toLowerCase() ?? 'your own mix'}`),
+  put($('expect'), state.goal ? h('p.goal', QUESTIONS[state.goal].name) : null, h('h2', mixName()), h('p', `${base().length} ${base().length === 1 ? 'truck' : 'trucks'} a day${state.data ? ' from your data' : `, ${FREIGHT[Object.keys(FREIGHT).find(f => FREIGHT[f].set.reefer === state.cfg.reefer && FREIGHT[f].set.floor === state.cfg.floor)]?.name.toLowerCase() ?? 'your own mix'}`}`),
     h('div.nums', row('Truck time on site', x => x.all.turn, minutes, 1), row('Held past free time', x => x.all.heldPct, percent, 1), state.cfg.lastMile ? row('From truck to van', x => x.vans.handoff, minutes, 2) : row('Arrival to empty', x => x.toEmpty, minutes, 2), row('Cost a day', x => x.cost, money, 25)),
     issues.length ? h('p.warn', icon('alert', 15), issues[0]) : null, h('div.go', button('Start the day', () => mode('live'), { cls: 'primary big', ico: 'play' }), state.goal ? button('Get the answer', () => mode('improve'), { ico: 'target' }) : null, button('Follow one load', () => { mode('live'); startTour(); }, { ico: 'route', title: 'A short tour from the highway to the delivery van' })));
 }
@@ -80,7 +80,7 @@ function mode(next) {
   if (next === state.mode) return; if (tour) endTour(); const from = state.mode; state.mode = next; document.body.dataset.mode = next; improve.stop(); select(null); $('throw').hidden = true;
   if (next !== 'live') { flow(false); both(false); } if (next === 'setup') { rebuild(PREVIEW); state.speed = 20; state.playing = true; setup.draw(); scene?.view('overview'); if (!still) scene?.orbit(0.25); }
   if (next === 'live') { if (from === 'setup' || state.t < 1) { rebuild(START); state.speed = 20; } state.playing = true; shown = sim.log.length; scene?.orbit(0); scene?.view('overview'); }
-  if (next === 'improve') { state.playing = false; improve.show(state.goal ?? undefined); }
+  if (next === 'improve') { state.playing = false; improve.show(state.goal ?? 'all'); }
   drawModes(); drawPlayer(); resize(); refresh(true);
 }
 const drawModes = () => put($('modes'), ...[['setup', 'Set up'], ['live', 'Watch it run'], ['improve', 'Get answers']].map(([k, n], i) => h('button', { type: 'button', 'aria-current': state.mode === k ? 'step' : null, onclick: () => mode(k) }, h('i', String(i + 1)), h('span', n))));
@@ -104,6 +104,9 @@ function around() {
     pick: () => { const on = u => !['scheduled', 'planned', 'approach', 'gone'].includes(u.st), u = sim.trucks.find(u => on(u) && u.driverless && u.move) ?? sim.trucks.find(u => on(u) && u.driverless) ?? sim.trucks.find(on); if (u) select(u.key); else if (sim.tractors[0]) select(sim.tractors[0].id); } });
 }
 function openData() { dataDialog({ data: state.data, sample: () => [{ date: '2026-11-16', trucks: buildDay(sampleDay(1, 20), state.cfg, 1) }, { date: '2026-11-17', trucks: buildDay(sampleDay(2, 26), state.cfg, 2) }], use: d => { state.data = d; toast(`Your data is loaded: ${d.day.trucks.length} trucks.`, 'good'); reload(); }, clear: () => { state.data = null; reload(); } }); }
+function picture() {   // the site at noon, for the report
+  if (!scene) return null; const noon = new DockSim(day, state.cfg); noon.advance(12 * 60); scene.view('overview', true); scene.resize(1280, 640, 1); scene.render(noon, 12 * 60, { dt: 0 }); const url = $('scene').toDataURL('image/jpeg', 0.86); resize(); return url;
+}
 function reload() { rebuild(state.mode === 'live' ? START : PREVIEW); expect(); setup.draw(); if (state.mode === 'improve') improve.show(); refresh(true); }
 function share() {
   const code = String(new URLSearchParams(Object.entries(state.cfg).filter(([k, v]) => v !== DEFAULTS[k]))), url = framed ? null : `${location.href.split('#')[0]}#${code}`; if (url) history.replaceState(null, '', url);
@@ -195,7 +198,7 @@ const fixKey = () => JSON.stringify(state.cfg) + (state.data?.name ?? '') + (sta
 function advice() { if (advised.key !== fixKey()) { const r = nextMoves(days(5), state.cfg); advised = { key: fixKey(), ...r, met: r.now.miss < 0.002 }; } return advised; }
 
 /* ---------- drawing ---------- */
-const app = { select, apply, mode, advice, fixKey, verify, checked, days, volumes, refresh: f => refresh(f), step: s => setup.go(s), look: v => scene?.view(v), say: toast, dial: key => setup.dial(key), traffic: () => { mode('live'); jump(18 * 60); flow(true); scene?.view('yard'); }, watch, config: () => ({ ...state.cfg }), checksInUse: () => SECURITY[state.cfg.security].checks, message: u => verify(u).then(r => messageDialog(u, r)) };
+const app = { select, apply, mode, advice, fixKey, verify, checked, days, volumes, refresh: f => refresh(f), step: s => setup.go(s), look: v => scene?.view(v), say: toast, dial: key => setup.dial(key), traffic: () => { mode('live'); jump(18 * 60); flow(true); scene?.view('yard'); }, watch, config: () => ({ ...state.cfg }), name: () => mixName(), source: () => (state.data ? `${state.data.name}|${state.data.day.date}|${state.data.pick}|${state.data.day.trucks.length}` : ''), picture, checksInUse: () => SECURITY[state.cfg.security].checks, message: u => verify(u).then(r => messageDialog(u, r)) };
 const dash = new Dash({ app, store }), improve = new Improve({ app, store });
 const setup = new Setup({ cfg: () => state.cfg, change, hasData: () => state.data?.name ?? null, openData, livery: { get value() { return state.livery; }, set(c) { state.livery = c; store.set('livery', c); scene?.colors({ av: c }); } }, goal: { get value() { return state.goal; }, set: aim } });
 
