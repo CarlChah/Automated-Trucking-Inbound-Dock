@@ -4,7 +4,7 @@
 export const TRUCK = { v: 380, rev: 230, turn: 20, past: 20 }, VAN = { v: 330, rev: 150, turn: 9, past: 8, rigid: true };
 const RAMP = 0.06;   // min to reach full speed, or to stop
 
-const sub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y }), len = v => Math.hypot(v.x, v.y);
+const sub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y }), far = (x, y) => Math.sqrt(x * x + y * y), len = v => far(v.x, v.y);   // several times faster than Math.hypot, and this runs millions of times
 const unit = v => { const l = len(v) || 1; return { x: v.x / l, y: v.y / l }; };
 const step = (p, d, s) => ({ x: p.x + d.x * s, y: p.y + d.y * s });
 
@@ -33,7 +33,7 @@ class Leg {   // one stretch in one gear
   at(s) {   // a point on the line, carried straight on past either end
     const { pts, s: cum } = this, n = pts.length; if (n < 2) return pts[0];
     let lo = 0, hi = n - 2; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (cum[m] <= s) lo = m; else hi = m - 1; }
-    return step(pts[lo], unit(sub(pts[lo + 1], pts[lo])), s - cum[lo]);
+    const a = pts[lo], b = pts[lo + 1], k = (s - cum[lo]) / (cum[lo + 1] - cum[lo]); return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
   }
   travelled(t) {
     const { length: L, v, time: T } = this, a = v / RAMP; if (t <= 0) return 0; if (t >= T) return L;
@@ -94,20 +94,19 @@ export class Route {
 }
 
 // The room left between two moving trucks: the smallest distance between three circles along each body, less the width they need.
-const BODY = [14, 0, -14], WIDTH = 11;
+const NOSE = 5, TAIL = 14, WIDTH = 11, A = new Float64Array(6), B = new Float64Array(6);   // the front circle sits on the cab, past the hinge
+function circles(u, out) {
+  out[0] = u.cab.x + Math.cos(u.cab.h) * NOSE; out[1] = u.cab.y + Math.sin(u.cab.h) * NOSE; out[2] = u.x; out[3] = u.y; out[4] = u.x - Math.cos(u.h) * TAIL; out[5] = u.y - Math.sin(u.h) * TAIL; return out;
+}
 export function gap(a, b) {   // below 0: they touch
-  const apart = Math.hypot(a.x - b.x, a.y - b.y); if (apart > 60) return apart - 34 - WIDTH;   // no circle is more than 17 from the middle
-  let best = Infinity;
-  for (const i of BODY) for (const j of BODY) {
-    const p = i > 9 ? step(a.cab, { x: Math.cos(a.cab.h), y: Math.sin(a.cab.h) }, i - 9) : step(a, { x: Math.cos(a.h), y: Math.sin(a.h) }, i);
-    const q = j > 9 ? step(b.cab, { x: Math.cos(b.cab.h), y: Math.sin(b.cab.h) }, j - 9) : step(b, { x: Math.cos(b.h), y: Math.sin(b.h) }, j);
-    best = Math.min(best, Math.hypot(p.x - q.x, p.y - q.y));
-  }
-  return best - WIDTH;
+  const apart = far(a.x - b.x, a.y - b.y); if (apart > 60) return apart - 34 - WIDTH;   // no circle is more than 17 from the middle
+  const P = circles(a, A), Q = circles(b, B); let best = Infinity;
+  for (let i = 0; i < 6; i += 2) for (let j = 0; j < 6; j += 2) { const x = P[i] - Q[j], y = P[i + 1] - Q[j + 1]; best = Math.min(best, x * x + y * y); }
+  return Math.sqrt(best) - WIDTH;
 }
 export function vanGap(a, b) {   // the same for two vans
-  const apart = Math.hypot(a.x - b.x, a.y - b.y); if (apart > 24) return apart - 9 - 6.4;
-  let best = Infinity; for (const i of [-4.5, 4.5]) for (const j of [-4.5, 4.5]) best = Math.min(best, Math.hypot(a.x + Math.cos(a.h) * i - b.x - Math.cos(b.h) * j, a.y + Math.sin(a.h) * i - b.y - Math.sin(b.h) * j));
+  const apart = far(a.x - b.x, a.y - b.y); if (apart > 24) return apart - 9 - 6.4;
+  let best = Infinity; for (const i of [-4.5, 4.5]) for (const j of [-4.5, 4.5]) best = Math.min(best, far(a.x + Math.cos(a.h) * i - b.x - Math.cos(b.h) * j, a.y + Math.sin(a.h) * i - b.y - Math.sin(b.h) * j));
   return best - 6.4;
 }
 export const CLOSING = 2 * TRUCK.v;   // the fastest two trucks can approach each other
