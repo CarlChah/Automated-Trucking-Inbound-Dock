@@ -54,8 +54,8 @@ export function buildGrounds(cfg) {
   const { bx0, bx1, by0, by1, rx0, rx1, ry1 } = SITE;
 
   /* land and roads */
-  flat(-900, -620, 1300, 920, ground.grass, -0.12);
-  flat(-900, 280, 1300, 304, ground.road, 0); flat(-8, 22, 420, 250, ground.asphalt, 0.01); flat(331, -45, 420, 22, ground.asphalt, 0.01); flat(-78, -78, 331, 22, ground.asphalt, 0.012); for (const x of [VAN.inX, VAN.outX]) flat(x - 7, -88, x + 7, -78, ground.asphalt, 0.012); flat(-900, -106, 1300, -84, ground.road, 0); flat(334, 249, 375, 281, ground.asphalt, 0.015);
+  flat(-2200, -1500, 2600, 1800, ground.grass, -0.12);
+  flat(-2200, 280, 2600, 304, ground.road, 0); flat(-8, 22, 420, 250, ground.asphalt, 0.01); flat(331, -45, 420, 22, ground.asphalt, 0.01); flat(-78, -78, 331, 22, ground.asphalt, 0.012); for (const x of [VAN.inX, VAN.outX]) flat(x - 7, -88, x + 7, -78, ground.asphalt, 0.012); flat(-2200, -106, 2600, -84, ground.road, 0); flat(334, 249, 375, 281, ground.asphalt, 0.015);
   flat(bx0 - 2, by1, bx1 + 2, by1 + 31, ground.apron, 0.03); flat(bx0 - 2, by0 - 20, bx1 + 2, by0, ground.apron, 0.03); if (doors.some(d => d.wall === 'E')) flat(bx1, by0 - 2, bx1 + 31, by1 + 2, ground.apron, 0.03);
   const dashes = []; for (let x = -880; x < 1280; x += 14) dashes.push([x, 292, x + 7, 292, 0.5]); for (let x = -880; x < 1280; x += 14) dashes.push([x, -95, x + 7, -95, 0.45]); paintLines(dashes, white);
   paintLines([[-900, 281.2, 334, 281.2], [375, 281.2, 1300, 281.2], [-900, 302.8, 1300, 302.8], [-900, -105, 1300, -105], [-900, -85, VAN.inX - 7, -85], [VAN.inX + 7, -85, VAN.outX - 7, -85], [VAN.outX + 7, -85, 1300, -85]], white);
@@ -152,7 +152,7 @@ export function buildGrounds(cfg) {
     g.soft(6.4, 7.6, 9, 0.4, '#e8eaec', gx, 3.9, gz); g.box(8.4, 0.7, 11.5, trim, gx, 8, gz); const win = new Kit(); win.box(6.6, 2.6, 6.8, '#000', gx, 5, gz); win.box(4.4, 2.6, 9.2, '#000', gx, 5, gz); add(win.geometry(), glass, 0, 0, 0); add(personGeometry('#ff9b2e'), paint, X(358.6), 0, gz + 6.4, true);
   }
   add(g.geometry(), paint, 0, 0, 0, true); sign(scan ? 'AUTOMATED GATE' : 'RECEIVING', 354, GATE.booth + (scan ? 1.4 : 5.9), scan ? 13.4 : 9.7, { size: scan ? 2 : 2.2, back: scan ? null : trim, color: scan ? '#12805a' : '#fff' });
-  const sheet = scan ? add(new THREE.PlaneGeometry(10, 12), beamSheet, X(SITE.gateIn), 6, gz) : null; if (sheet) { sheet.visible = false; sheet.renderOrder = 5; }
+  const sheet = scan ? add(new THREE.PlaneGeometry(10, 12), beamSheet, X(SITE.gateIn), 6, gz) : null; if (sheet) { sheet.visible = false; sheet.renderOrder = 5; sheet.layers.set(2); }
   for (const [x, s, y] of [[357.6, 1, GATE.armIn], [350.4, -1, GATE.armOut]]) {
     const arm = new THREE.Group(), kk = new Kit(); for (let i = 0; i < 6; i++) kk.box(2.2, 0.45, 0.35, i % 2 ? '#fff' : '#d8322b', s * (1.2 + i * 2.2), 0, 0); const am = new THREE.Mesh(kk.geometry(), paint); am.castShadow = true; arm.add(am); arm.position.set(X(x), 3.2, Z(y)); root.add(arm); own.push(am.geometry); arms.push({ arm, s });
     add(new THREE.BoxGeometry(1, 3.4, 1), white, X(x), 1.7, arm.position.z, true);
@@ -162,9 +162,9 @@ export function buildGrounds(cfg) {
   const f = new Kit(), fence = (x0, y0, x1, y1) => { const L = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.round(L / 12)), t = -Math.atan2(y1 - y0, x1 - x0); for (let i = 0; i <= n; i++) f.box(0.35, 5, 0.35, '#7c828a', X(x0 + (x1 - x0) * i / n), 2.5, Z(y0 + (y1 - y0) * i / n)); for (const h of [1.4, 3.1, 4.8]) f.box(L, 0.12, 0.12, '#9aa0a7', X((x0 + x1) / 2), h, Z((y0 + y1) / 2), { y: t }); };
   fence(-8, 22, -8, 250); fence(420, -45, 420, 250); fence(331, -45, 420, -45); fence(331, -78, 331, 22); fence(288, 22, 331, 22); fence(-78, 22, 84, 22); fence(-78, -78, -78, 22); fence(-78, -78, VAN.inX - 7, -78); fence(VAN.inX + 7, -78, VAN.outX - 7, -78); fence(VAN.outX + 7, -78, 331, -78); fence(-8, 250, 334, 250); fence(376, 250, 420, 250); add(f.geometry(), paint, 0, 0, 0);
   const poles = new Kit(), heads = new Kit(), masts = [[60, 253], [130, 253], [200, 253], [270, 253], [325, 262], [383, 262], [-10, 100], [-10, 190], [422, 60], [422, 150], [30, -80], [120, -80], [210, -80], [290, -80], [-60, 24], [375, -47]];
-  for (const [x, y] of masts) { const dx = x < 0 ? 1 : x > 420 ? -1 : 0, dy = y > 240 || y === 24 ? -1 : y < 0 ? 1 : 0; poles.tube(0.35, 26, '#6d737b', X(x), 13, Z(y), {}, 8); poles.box(dx ? 6 : 0.4, 0.4, dy ? 6 : 0.4, '#6d737b', X(x) + dx * 3, 25.8, Z(y) + dy * 3); heads.box(dx ? 3.4 : 1.6, 0.35, dy ? 3.4 : 1.6, '#fff', X(x) + dx * 6, 25.5, Z(y) + dy * 6); const p = add(new THREE.PlaneGeometry(95, 95).rotateX(-Math.PI / 2), pool, X(x) + dx * 14, 0.16, Z(y) + dy * 14); p.receiveShadow = false; p.renderOrder = 2; }
+  for (const [x, y] of masts) { const dx = x < 0 ? 1 : x > 420 ? -1 : 0, dy = y > 240 || y === 24 ? -1 : y < 0 ? 1 : 0; poles.tube(0.35, 26, '#6d737b', X(x), 13, Z(y), {}, 8); poles.box(dx ? 6 : 0.4, 0.4, dy ? 6 : 0.4, '#6d737b', X(x) + dx * 3, 25.8, Z(y) + dy * 3); heads.box(dx ? 3.4 : 1.6, 0.35, dy ? 3.4 : 1.6, '#fff', X(x) + dx * 6, 25.5, Z(y) + dy * 6); const p = add(new THREE.PlaneGeometry(95, 95).rotateX(-Math.PI / 2), pool, X(x) + dx * 14, 0.16, Z(y) + dy * 14); p.receiveShadow = false; p.renderOrder = 2; p.layers.set(2); }
   add(poles.geometry(), paint, 0, 0, 0, true); add(heads.geometry(), lampHead, 0, 0, 0);
-  const inside = add(new THREE.PlaneGeometry(W, H).rotateX(-Math.PI / 2), nightInside, midX, 0.42, midZ); inside.receiveShadow = false;
+  const inside = add(new THREE.PlaneGeometry(W, H).rotateX(-Math.PI / 2), nightInside, midX, 0.42, midZ); inside.receiveShadow = false; inside.layers.set(2);
   const leaf = new THREE.IcosahedronGeometry(1, 1), trunk = new THREE.CylinderGeometry(0.5, 0.7, 5, 6).translate(0, 2.5, 0), places = []; seed = 11;
   while (places.length < 170) { const x = -330 + R() * 1080, y = -300 + R() * 800; if ((x > -28 && x < 440 && y > -66 && y < 318) || (x > -104 && x < 350 && y > -120 && y < 206) || (y > 268 && y < 318) || (y > -120 && y < -72)) continue; places.push([x, y, 0.8 + R() * 0.9, R()]); }
   const crowns = new THREE.InstancedMesh(leaf, new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }), places.length * 2), stems = new THREE.InstancedMesh(trunk, new THREE.MeshStandardMaterial({ color: '#5d4a38' }), places.length), M = new THREE.Matrix4(), c = new THREE.Color();

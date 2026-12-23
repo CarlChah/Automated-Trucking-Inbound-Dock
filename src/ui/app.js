@@ -5,6 +5,7 @@ import { DemoFleet } from '../link/fleet.js';
 import { sampleDay } from '../schedule.js';
 import { average, buildDay } from '../score.js';
 import { DockSim } from '../sim.js';
+import { roadLeft } from '../site.js';
 import { clock } from '../time.js';
 import { VIEWS, createScene } from '../view/scene.js';
 import { CARDS, Dash, stateOf } from './dash.js';
@@ -12,8 +13,9 @@ import { dataDialog, dialog, linkDialog, messageDialog, shareDialog } from './di
 import { $, button, h, icon, minutes, money, percent, put, store, toast } from './dom.js';
 import { Improve } from './improve.js';
 import { Setup } from './setup.js';
+import { planTour, stepTour, tourSpeed } from './tour.js';
 
-const SEED = 2026, PREVIEW = 7.4 * 60, START = 5.6 * 60, SPEEDS = [10, 20, 60, 300];
+const SEED = 2026, PREVIEW = 7.4 * 60, START = 5.6 * 60, SPEEDS = [3, 20, 60, 300];
 const framed = window.self !== window.top;   // inside another page, a link to this address would not open there
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const state = { cfg: { ...DEFAULTS, ...SETUPS.dark.set }, data: null, mode: 'setup', t: PREVIEW, playing: true, speed: 20, selected: null, hover: null, livery: '#17a673', seed: SEED };
@@ -56,12 +58,12 @@ function expect() {
   const row = (name, f, show, eps) => { const v = f(k), d = before && f(before) != null && v != null ? v - f(before) : 0; return h('div', h('span', name), h('b', show(v)), Math.abs(d) > eps ? h(`i.${d < 0 ? 'down' : 'up'}`, `${d < 0 ? '▾' : '▴'} ${show(Math.abs(d))}`) : null); };
   put($('expect'), h('h2', mixName()), h('p', `${base().length} trucks a day${state.data ? ' from your data' : ''}, ${FREIGHT[Object.keys(FREIGHT).find(f => FREIGHT[f].set.reefer === state.cfg.reefer && FREIGHT[f].set.floor === state.cfg.floor)]?.name.toLowerCase() ?? 'your own mix'}`),
     h('div.nums', row('Truck time on site', x => x.all.turn, minutes, 1), row('Held past free time', x => x.all.heldPct, percent, 1), state.cfg.lastMile ? row('From truck to van', x => x.vans.handoff, minutes, 2) : row('Arrival to empty', x => x.toEmpty, minutes, 2), row('Cost a day', x => x.cost, money, 25)),
-    issues.length ? h('p.warn', icon('alert', 15), issues[0]) : null, button('Start the day', () => mode('live'), { cls: 'primary big', ico: 'play' }));
+    issues.length ? h('p.warn', icon('alert', 15), issues[0]) : null, h('div.go', button('Start the day', () => mode('live'), { cls: 'primary big', ico: 'play' }), button('Follow one load', () => { mode('live'); startTour(); }, { ico: 'route', title: 'A short tour from the highway to the delivery van' })));
 }
 
 /* ---------- steps ---------- */
 function mode(next) {
-  if (next === state.mode) return; const from = state.mode; state.mode = next; document.body.dataset.mode = next; improve.stop(); select(null); $('throw').hidden = true;
+  if (next === state.mode) return; if (tour) endTour(); const from = state.mode; state.mode = next; document.body.dataset.mode = next; improve.stop(); select(null); $('throw').hidden = true;
   if (next === 'setup') { rebuild(PREVIEW); state.speed = 20; state.playing = true; setup.draw(); scene?.view('overview'); if (!still) scene?.orbit(0.25); }
   if (next === 'live') { if (from === 'setup' || state.t < 1) { rebuild(START); state.speed = 20; } state.playing = true; shown = sim.log.length; scene?.orbit(0); scene?.view('overview'); }
   if (next === 'improve') { state.playing = false; improve.show(); }
@@ -84,7 +86,7 @@ function drawPlayer() {
   const track = h('input', { type: 'range', id: 'track', min: 0, max: ahead.end, step: 1, value: Math.round(state.t), 'aria-label': 'Time of day', oninput: e => jump(+e.target.value) });
   put($('player'), play, button('', () => { const n = sim.trucks.filter(u => ['scheduled', 'planned', 'approach'].includes(u.st) && u.arrive > state.t + 2).sort((a, b) => a.arrive - b.arrive)[0]; if (n) { jump(n.arrive - 1); state.playing = true; scene?.view('gate'); drawPlayer(); } }, { ico: 'next', title: 'Skip to the next arrival', cls: 'round' }),
     h('div.bar', h('div', { id: 'marks' }), track), h('div.speeds', { role: 'group', 'aria-label': 'Speed' }, SPEEDS.map(v => h('button', { type: 'button', 'aria-pressed': String(state.speed === v), onclick: () => { state.speed = v; state.playing = true; drawPlayer(); } }, `${v}×`))),
-    button('Test it', () => { const x = $('throw'); x.hidden = !x.hidden; }, { ico: 'bolt', title: 'Throw a problem at the site' })); drawMarks();
+    button('Follow a load', startTour, { ico: 'route', title: 'A short tour from the highway to the delivery van', cls: 'tour-go' }), button('Test it', () => { const x = $('throw'); x.hidden = !x.hidden; }, { ico: 'bolt', title: 'Throw a problem at the site' })); drawMarks();
 }
 function drawMarks() {
   const box = $('marks'); if (!box) return; const end = ahead.end, x = m => `${m / end * 100}%`, night = [[0, 360], [1200, 1800], [2640, 3240]].map(([a, b]) => [a, Math.min(b, end)]).filter(([a, b]) => b > a);
@@ -94,22 +96,60 @@ $('throw').append(h('h3', 'What if…'), ...Object.entries(EVENTS).map(([k, e]) 
 
 /* ---------- one truck ---------- */
 const unitOf = key => sim.lastMile.vans.find(v => v.key === key && v.st !== 'gone') ?? sim.trucks.find(u => u.key === key) ?? sim.tractors.find(T => T.id === key) ?? [...sim.stalls, ...sim.doors].map(p => p.unit).concat(sim.tractors.map(T => T.towing)).find(u => u?.trailer && `${u.key}|t` === key);
-function select(key) { state.selected = key; if (!key) scene?.follow(null); drawTruck(); }
+const FEET = 1.5;   // one unit of the site plan
+function select(key) { if (key !== state.selected) camera(null); state.selected = key; drawTruck(); }
+// The camera that stays with a vehicle. Riding along runs close to real speed, and the old speed comes back afterwards.
+let before = null;
+function camera(way) {
+  const now = scene?.riding, close = way === 'ride' || way === 'sensors'; if (!scene || way === now) return; scene.orbit(0); scene.follow(way ? state.selected : null, way ?? undefined);
+  if (close && before == null) { before = state.speed; state.speed = SPEEDS[0]; drawPlayer(); } if (!close && before != null) { state.speed = before; before = null; drawPlayer(); }
+  document.body.classList.toggle('sensing', way === 'sensors'); if (state.selected) drawTruck();
+}
+const selfDriving = u => (u.van ? state.cfg.fleet === 'auto' : u.home ? state.cfg.autoYard : u.driverless && !u.trailer);
+function drawRide() {   // speed, gear and distance to go, and a name on everything the scanner tracks
+  const way = scene?.riding, u = way && way !== 'follow' && state.mode === 'live' && unitOf(state.selected), tags = $('tracks'); $('ride').hidden = !u; if (!u || way !== 'sensors') { if (tags.childElementCount) put(tags); } if (!u) return;
+  const road = u.st === 'approach', at = t => (road ? { x: -roadLeft(Math.max(0, u.arrive - t)), y: 0, h: 0 } : u.van ? sim.lastMile.posAt(u, t) : sim.posAt(u, t)), t = state.t, a = at(t), b = at(t + 0.01), p = a.cab ?? a, q = b.cab ?? b, run = ((q.x - p.x) * Math.cos(p.h) + (q.y - p.y) * Math.sin(p.h)) / 0.01, mph = Math.abs(run) * FEET * 60 / 5280, togo = u.move ? u.move.route.ahead(t - u.move.t0).reduce((s, x, i, all) => s + (i ? Math.hypot(x.x - all[i - 1].x, x.y - all[i - 1].y) : 0), 0) * FEET : 0;
+  put($('ride'), h('div.speedo', h('b', mph < 0.3 ? '0' : mph.toFixed(mph < 10 ? 1 : 0)), h('span', 'mph')), h('div.gear', ['P', 'R', 'D'].map(g => h(`i${g === (mph < 0.3 ? 'P' : run < 0 ? 'R' : 'D') ? '.on' : ''}`, g))), h('div.what', h('b', stateOf(u)), h('span', road ? 'On the highway' : togo > 5 ? `${Math.round(togo)} ft to go` : 'Standing still')), way === 'sensors' ? h('div.what', h('b', `${scene.tracks().length} vehicles nearby`), h('span', 'Laser scan of the scene around it')) : null);
+  if (way === 'sensors') put(tags, ...scene.tracks().map(o => h('span', { style: { transform: `translate(${o.sx.toFixed(1)}px,${o.sy.toFixed(1)}px) translate(-50%,-100%)`, '--c': o.color } }, o.name, h('i', `${Math.round(o.far * FEET)} ft`))));
+}
 function drawTruck() {
-  const box = $('truck'), u = state.selected && unitOf(state.selected); box.hidden = !u; if (!u) { state.selected = null; return; }
-  const follow = button(scene?.following === state.selected ? 'Stop following' : 'Follow', () => { scene?.follow(scene.following === state.selected ? null : state.selected); drawTruck(); }, { ico: 'target', cls: 'small' }), close = button('', () => select(null), { ico: 'close', cls: 'ghost small', title: 'Close' });
-  if (u.home) { put(box, h('header', h('b', `Yard tractor ${u.id.slice(1)}`), close), h('p', u.st ? { fetch: 'Fetching a trailer', tow: `Towing ${u.towing?.id ?? 'a trailer'}`, home: 'Driving back' }[u.st] : 'Ready'), h('dl', h('dt', 'Moves so far'), h('dd', String(u.jobs.filter(j => j[0] >= 0).length))), h('div.row', follow)); return; }
+  const box = $('truck-info'), u = state.selected && unitOf(state.selected); $('truck').hidden = !u; if (!u) { if (state.selected) camera(null); state.selected = null; return; }
+  const way = scene?.following === state.selected ? scene?.riding : null, follow = h('div.speeds.cams', { role: 'group', 'aria-label': 'Camera' }, [['follow', 'Follow'], ['ride', 'Ride along'], ...(selfDriving(u) ? [['sensors', 'Its sensors']] : [])].map(([k, n]) => h('button', { type: 'button', 'aria-pressed': String(way === k), onclick: () => camera(way === k ? null : k) }, n))), security = u.driverless && !u.trailer && !u.home && u.tl.arrive != null, acts = `${state.selected}|${way}|${security}`, close = button('', () => select(null), { ico: 'close', cls: 'ghost small', title: 'Close' });
+  if ($('truck-acts').dataset.for !== acts) {   // the buttons stay in place while the text above them changes, so a click is never lost
+    $('truck-acts').dataset.for = acts; put($('truck-acts'), follow, security ? button('See its signed message', () => verify(u).then(r => messageDialog(u, r)), { ico: 'shield', cls: 'small' }) : null);
+  }
+  if (u.home) { put(box, h('header', h('b', `Yard tractor ${u.id.slice(1)}`), close), h('p', stateOf(u)), h('dl', h('dt', 'Moves so far'), h('dd', String(u.jobs.filter(j => j[0] >= 0).length)))); return; }
   if (u.van) {
     put(box, h('header', h('b', `Van ${u.id}`), h(`span.tag${state.cfg.fleet === 'auto' ? '.av' : '.driver'}`, FLEETS[state.cfg.fleet].name.replace(/s$/, '')), close), h('p', stateOf(u)), h('dl', h('dt', 'Leaves at'), h('dd', clock(u.due)), u.load ? [h('dt', 'Load'), h('dd', `${Math.round(u.load * 40)} parcels`), h('dt', 'Oldest freight'), h('dd', `in since ${clock(Math.min(...u.freight.map(f => f.arrive)))}`)] : null),
-      u.st === 'loading' ? h('div.meter', h('div', h('span', 'Loaded'), h('b', percent(Math.min(100, (state.t - u.tl.start) / u.tl.need * 100)))), h('i', h('em', { style: { width: `${Math.min(100, (state.t - u.tl.start) / u.tl.need * 100)}%` } }))) : null, h('div.row', follow)); return;
+      u.st === 'loading' ? h('div.meter', h('div', h('span', 'Loaded'), h('b', percent(Math.min(100, (state.t - u.tl.start) / u.tl.need * 100)))), h('i', h('em', { style: { width: `${Math.min(100, (state.t - u.tl.start) / u.tl.need * 100)}%` } }))) : null); return;
   }
   const tl = u.tl, stay = tl.arrive != null ? (tl.out ?? state.t) - tl.arrive : null, free = state.cfg.free, kind = { dry: 'Dry pallets', reefer: 'Refrigerated', floor: 'Loose cases' }[u.type];
   put(box, h('header', h('b', u.id), h(`span.tag${u.driverless ? '.av' : '.driver'}`, u.trailer ? 'Trailer' : u.driverless ? 'Driverless' : 'With a driver'), close), h('p', stateOf(u)), h('dl', h('dt', 'Carrier'), h('dd', u.carrier), u.stranger ? null : [h('dt', 'Load'), h('dd', `${u.pallets} pallets, ${kind.toLowerCase()}`)], h('dt', 'Slot'), h('dd', `${clock(u.appt)}${u.paced ? `, moved ${Math.round(u.paced)} min` : ''}`), h('dt', tl.arrive != null ? 'Arrived' : 'Due'), h('dd', clock(tl.arrive ?? u.arrive ?? u.appt))),
-    stay != null && !u.trailer && !u.stranger ? h('div.meter', h('div', h('span', 'Time on site'), h('b', minutes(stay))), h('i', h('em', { class: stay > free ? 'bad' : stay > free * 0.75 ? 'warn' : '', style: { width: `${Math.min(100, stay / free * 100)}%` } })), h('small', stay > free ? `${Math.round(stay - free)} min past free time` : `${Math.round(free - stay)} min of free time left`)) : null,
-    h('div.row', follow, u.driverless && !u.trailer && tl.arrive != null ? button('Security', () => verify(u).then(r => messageDialog(u, r)), { ico: 'shield', cls: 'small' }) : null));
+    stay != null && !u.trailer && !u.stranger ? h('div.meter', h('div', h('span', 'Time on site'), h('b', minutes(stay))), h('i', h('em', { class: stay > free ? 'bad' : stay > free * 0.75 ? 'warn' : '', style: { width: `${Math.min(100, stay / free * 100)}%` } })), h('small', stay > free ? `${Math.round(stay - free)} min past free time` : `${Math.round(free - stay)} min of free time left`)) : null);
 }
 const verify = async u => { fleet ??= DemoFleet.create(); return (await fleet).check(u); };
 const checked = () => { const pick = state.selected && sim.trucks.find(u => u.key === state.selected); return pick?.driverless && pick.tl.arrive != null ? pick : sim.trucks.filter(u => u.driverless && u.tl.arrive >= 0 && ['gate', 'toBay', 'review', 'flagged'].includes(u.st) || (u.driverless && u.tl.gate >= 0 && (u.scored || u.stranger))).sort((a, b) => b.tl.arrive - a.tl.arrive)[0]; };
+
+/* ---------- follow one load ---------- */
+let tour = null;
+function startTour() {
+  const next = scene && planTour(() => new DockSim(day, state.cfg, sim.events), state.t); if (!next) { toast('No truck makes the whole trip on this day.', 'bad'); return; }
+  select(null); tour = next; $('throw').hidden = true; document.body.classList.add('touring'); aside(); showStep(0);
+}
+const aside = () => { if (tour) innerWidth > 760 ? scene.shift(0.13, 0) : scene.shift(0, 0.16); else scene?.shift(0, 0); };   // keeps the subject clear of the tour's panel
+function endTour() { tour = null; aside(); document.body.classList.remove('touring'); scene?.follow(null); state.selected = null; state.speed = 20; state.playing = true; scene?.view('overview'); shown = sim.log.length; drawPlayer(); resize(); refresh(true); }
+function showStep(i) {
+  if (i >= tour.steps.length) { endTour(); toast('That was one load. Click any truck or van to follow it yourself.', 'good'); return; }
+  const s = tour.steps[tour.i = Math.max(0, i)]; tour.hold = 0; jump(s.t0); state.playing = true; state.speed = tourSpeed(s); const c = s.cam, ride = c.ride ?? c.sensors; state.selected = ride ?? c.near ?? null; scene.render(sim, state.t, {});
+  if (ride) scene.follow(ride, c.sensors ? 'sensors' : 'ride'); else if (c.near) { scene.follow(null); scene.follow(c.near); } else if (c.view) scene.view(c.view);
+  else if (c.door) scene.look([c.door.x - c.door.nx * 6, 2, c.door.y - c.door.ny * 6], [c.door.x + c.door.nx * 66 + c.door.ny * 34, 44, c.door.y + c.door.ny * 66 + c.door.nx * 34]);
+  else if (c.sort) scene.look([c.sort, 1, 43], [c.sort - 46, 34, -26]); else if (c.bay) scene.look([c.bay, 2, 18], [c.bay + 40, 27, -48]); drawTour();
+}
+function drawTour() {
+  const s = tour.steps[tour.i], last = tour.i === tour.steps.length - 1;
+  put($('tour'), h('div.dots', tour.steps.map((x, k) => h(`button${k < tour.i ? '.done' : ''}`, { type: 'button', 'aria-label': x.title, title: x.title, 'aria-current': k === tour.i ? 'step' : null, onclick: () => showStep(k) }))), h('h2', s.title), h('p', s.text), s.checks ? h('ul.ticks', s.checks.map((name, k) => h('li', { style: { '--d': `${0.8 + k * 0.7}s` } }, icon('check', 14), name))) : null,
+    h('div.row', button('Back', () => showStep(tour.i - 1), { cls: 'small', disabled: !tour.i }), button(last ? 'Finish' : 'Next', () => showStep(tour.i + 1), { cls: 'small primary' }), h('span.since', { id: 'since' }), button('Leave the tour', endTour, { cls: 'small ghost' })));
+}
 
 /* ---------- advice ---------- */
 let advised = { key: '' };
@@ -131,23 +171,23 @@ function refresh(force) {
   const kind = wx ? Object.values(WEATHER).find(w => w === wx) : WEATHER.clear, night = t % DAY < 6 * 60 || t % DAY > 20 * 60; put($('time'), h('b', clock(t)), h('span', icon(wx ? Object.keys(WEATHER).find(x => WEATHER[x] === wx) : night ? 'moon' : 'sun', 16), state.mode === 'setup' ? 'Live preview' : t >= DAY ? 'Next day' : kind.name));
   if (state.mode !== 'live') return; dash.drawCards(k, sim, ahead.history, t); dash.drawPanel(k, sim, t); feed(); drawTruck(); const track = $('track'); if (track && document.activeElement !== track) track.value = Math.round(t); if (track) track.style.setProperty('--p', `${t / ahead.end * 100}%`);
 }
-const draw = dt => { const wx = sim.weather(); scene.render(sim, state.t, { dt, speed: state.playing ? state.speed : 20, selected: state.selected, hover: state.hover, sky: wx && Object.keys(WEATHER).find(k => WEATHER[k] === wx) }); };
+const draw = dt => { const wx = sim.weather(); scene.render(sim, state.t, { dt, speed: state.playing ? state.speed : 20, selected: scene.riding === 'ride' || scene.riding === 'sensors' ? null : state.selected, hover: state.hover, sky: wx && Object.keys(WEATHER).find(k => WEATHER[k] === wx) }); };
 let slow = 0, quality = Math.min(devicePixelRatio || 1, 1.75);
 function loop(now) {
   requestAnimationFrame(loop); const dt = Math.min(0.1, (now - last) / 1000 || 0.016); last = now; if (state.mode === 'improve' || document.hidden) return;
   if (state.playing) {
-    let t = state.t + dt * state.speed / 60; if (state.mode === 'setup' && t > 20 * 60) { rebuild(PREVIEW); t = PREVIEW; }
+    let t = tour ? stepTour(tour, state.t, dt) : state.t + dt * state.speed / 60; if (t == null) { showStep(tour.i + 1); t = state.t; } if (state.mode === 'setup' && t > 20 * 60) { rebuild(PREVIEW); t = PREVIEW; }
     if (t >= ahead.end) { t = ahead.end; state.playing = false; drawPlayer(); const k = sim.kpis(); toast(k.finished ? `The day is done: ${k.unloaded} trucks unloaded, ${minutes(k.all.turn)} on site on average.` : 'The day is over, and the site never caught up.', k.finished ? 'good' : 'bad'); } sim.advance(t); state.t = t;
   }
   if (scene) {
     draw(dt);
-    const key = state.hover ?? state.selected, at = key && scene.screen(key), u = at && unitOf(key), tag = $('label'); tag.hidden = !u; if (u) { tag.style.transform = `translate(${at.x}px,${at.y}px)`; const text = u.home ? `Yard tractor ${u.id.slice(1)}` : `${u.van ? 'Van ' : ''}${u.id} · ${stateOf(u)}`; if (tag.textContent !== text) tag.textContent = text; }
+    const close = scene.riding === 'ride' || scene.riding === 'sensors', key = state.hover ?? (close ? null : state.selected), at = key && scene.screen(key), u = at && unitOf(key), tag = $('label'); tag.hidden = !u; if (u) { tag.style.transform = `translate(${at.x}px,${at.y}px)`; const text = u.home ? `Yard tractor ${u.id.slice(1)}` : `${u.van ? 'Van ' : ''}${u.id} · ${stateOf(u)}`; if (tag.textContent !== text) tag.textContent = text; }
     slow = slow * 0.95 + dt * 0.05; if (slow > 0.045 && quality > 0.8 && now > 6000) { quality = Math.max(0.8, quality - 0.3); slow = 0; resize(); }   // a slow graphics card gets fewer pixels
   }
-  refresh();
+  drawRide(); if (tour) { const since = state.t - tour.arrive, el = $('since'); if (el) el.textContent = since < 0 ? `${tour.id} is almost there` : `${minutes(since)} since it came`; } refresh();
 }
 function resize() {   // draws at once, because a canvas goes blank when its size changes
-  const r = $('stage').getBoundingClientRect(); if (scene && r.width && r.height) { scene.resize(Math.round(r.width), Math.round(r.height), quality); draw(0); } if (state.mode === 'live') dash.key = null;
+  const r = $('stage').getBoundingClientRect(); if (scene && r.width && r.height) { scene.resize(Math.round(r.width), Math.round(r.height), quality); aside(); draw(0); } if (state.mode === 'live') dash.key = null;
 }
 
 /* ---------- start ---------- */
@@ -159,9 +199,9 @@ $('views').append(...Object.entries(VIEWS).map(([k, v]) => h('button', { type: '
 const canvas = $('scene'); let down = null;
 canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; }); canvas.addEventListener('pointerup', e => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 5) select(scene.pick(e.clientX, e.clientY)); down = null; });
 let peek = 0; canvas.addEventListener('pointermove', e => { if (e.pointerType === 'touch' || e.buttons || performance.now() - peek < 60) return; peek = performance.now(); state.hover = scene.pick(e.clientX, e.clientY); canvas.style.cursor = state.hover ? 'pointer' : 'grab'; }); canvas.addEventListener('pointerleave', () => { state.hover = null; });
-addEventListener('keydown', e => { if (e.target.closest('input,select,textarea,button,dialog') || state.mode !== 'live') return; if (e.key === ' ') { e.preventDefault(); state.playing = !state.playing; drawPlayer(); } else if (e.key === 'ArrowRight') jump(state.t + 10); else if (e.key === 'ArrowLeft') jump(state.t - 10); else if (e.key === 'Escape') select(null); });
+addEventListener('keydown', e => { if (e.target.closest('input,select,textarea,button,dialog') || state.mode !== 'live') return; if (tour) { if (e.key === 'Escape') endTour(); else if (e.key === 'ArrowRight') showStep(tour.i + 1); else if (e.key === 'ArrowLeft') showStep(tour.i - 1); return; } if (e.key === ' ') { e.preventDefault(); state.playing = !state.playing; drawPlayer(); } else if (e.key === 'ArrowRight') jump(state.t + 10); else if (e.key === 'ArrowLeft') jump(state.t - 10); else if (e.key === 'Escape') select(null); });
 new ResizeObserver(resize).observe($('stage')); resize(); refresh(true); requestAnimationFrame(loop);
 function restore(old) {   // puts a visitor back where they were, after the page was replaced by a newer version
   state.cfg = cleanConfig(old.cfg); state.data = old.data ?? null; expect(); setup.draw(); if (old.mode && old.mode !== 'setup') mode(old.mode); else reload(); if (old.mode === 'live') jump(old.t);
 }
-window.dock = { state, get sim() { return sim; }, scene, jump, mode, restore };
+window.dock = { state, get sim() { return sim; }, scene, jump, mode, restore, select };
