@@ -1,0 +1,1183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Automated Trucking Inbound Dock</title>
+<meta name="description" content="Simulate a day at an inbound dock that receives driverless and conventional trucks.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23141518'/%3E%3Crect x='5' y='11' width='15' height='10' rx='1.5' fill='%23199e70'/%3E%3Crect x='21.5' y='13' width='6' height='8' rx='1.5' fill='%23ecebe8'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>:root{--bg:#0c0d0f;--panel:#141518;--panel2:#101113;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.16);--ink:#ecebe8;--ink2:#c4c3bf;--muted:#96958f;--acc:#4b92f1;
+  --driver:#3987e5;--av:#199e70;--yard:#e8a90c;--good:#86efac;--warn:#fcd27a;--bad:#f59b9b;--crit:#e05252;
+  --display:'Barlow Condensed','Arial Narrow',sans-serif;--body:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;--mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;color-scheme:dark}
+[hidden]{display:none!important}*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--body)}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}.sr:focus-visible{outline:none}label:has(+.sr:focus-visible){outline:2px solid var(--acc);outline-offset:2px}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;padding:12px 18px;border-bottom:1px solid var(--line);background:rgba(12,13,15,.95);position:sticky;top:0;z-index:5}
+.brand{margin-right:auto}.brand h1{margin:0;font:700 25px/1 var(--display)}.brand small{display:block;color:var(--muted);font-size:12px;margin-top:4px}
+.clock{font:500 24px/1 var(--mono);min-width:8ch;text-align:right}
+.btn{cursor:pointer;border:1px solid var(--line2);background:rgba(255,255,255,.03);border-radius:7px;padding:7px 12px;font-weight:600;font-size:13px;white-space:nowrap}
+.btn:hover{border-color:rgba(255,255,255,.36)}.btn.pri{background:var(--ink);color:#0c0d0f;border-color:transparent}.btn.pri:hover{background:#fff}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:7px;overflow:hidden}.seg button{cursor:pointer;border:0;background:transparent;padding:7px 10px;font:500 12.5px var(--mono);color:var(--muted)}
+.seg button[aria-pressed=true]{background:rgba(255,255,255,.12);color:var(--ink)}.seg button:focus-visible{outline-offset:-2px}.seg.wide{display:flex}.seg.wide button{flex:1;font:600 12.5px var(--body);padding:7px 4px}
+.layout{display:grid;grid-template-columns:300px minmax(0,1fr) 300px;gap:14px;padding:14px 18px 40px}
+.ctl,.main,.side{display:flex;flex-direction:column;gap:14px;min-width:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+.panel h2,.panel>summary{margin:0 0 12px;font:600 15px/1.2 var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--ink2);display:flex;align-items:center;gap:8px}
+.panel>summary{cursor:pointer;list-style:none;margin:0}.panel>summary::-webkit-details-marker{display:none}.panel>summary::after{content:'+';margin-left:auto;font:500 16px var(--mono)}.panel[open]>summary{margin-bottom:12px}.panel[open]>summary::after{content:'−'}
+.step{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1px solid var(--line2);font:600 11.5px var(--mono);color:var(--ink);letter-spacing:0}
+.setups{display:flex;flex-direction:column;gap:6px}.setups button{cursor:pointer;text-align:left;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);font-size:12px;line-height:1.35;color:var(--muted)}
+.setups b{display:block;font-size:13px;color:var(--ink);font-weight:600;margin-bottom:1px}.setups button:hover{border-color:var(--line2)}.setups button[aria-pressed=true],.lays button[aria-pressed=true]{border-color:var(--acc);background:rgba(75,146,241,.1)}
+.f{display:grid;grid-template-columns:1fr auto;gap:3px 8px;align-items:center;margin:10px 0}.f label,.lab{font-size:12.5px;color:var(--ink2)}.f output{font:500 12px var(--mono)}.f input{grid-column:1/-1;width:100%;margin:0;accent-color:var(--acc)}.lab{margin:10px 0 6px}
+.off{opacity:.45}
+.check{display:flex;gap:8px;align-items:flex-start;margin:11px 0;font-size:12.5px;color:var(--ink2);cursor:pointer}.check input{accent-color:var(--acc);margin:2px 0 0}
+.hint{font-size:12px;color:var(--muted);margin:6px 0 0}
+.lays{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.lays button{cursor:pointer;border:1px solid var(--line);background:var(--panel2);border-radius:8px;padding:5px 3px;color:var(--ink2);font:500 10.5px/1.15 var(--body)}.lays svg{display:block;width:100%}
+.yard{position:relative;padding:0;overflow:hidden}canvas{display:block;width:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted);padding:8px 14px 12px}.legend.flat{padding:8px 0 0}.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}.legend i.ring{border:2px solid}.legend i.hatch{background:repeating-linear-gradient(135deg,#55575f 0 2px,#1d1e22 2px 5px)}
+.tip{position:absolute;pointer-events:none;background:rgba(12,13,15,.97);border:1px solid var(--line2);border-radius:8px;padding:8px 10px;font-size:12px;max-width:250px;z-index:3}.tip span{color:var(--muted)}
+.swipe{display:none;margin:0;padding:8px 12px 0;font-size:12px;color:var(--muted)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:-4px 0 12px;overflow-x:auto}.tabs button{cursor:pointer;background:none;border:0;border-bottom:2px solid transparent;padding:8px 10px;font:600 13px var(--body);color:var(--muted);white-space:nowrap}.tabs button:focus-visible{outline-offset:-2px}.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--acc)}
+.lead{margin:0 0 12px;font-size:13.5px;color:var(--ink2);max-width:75ch}.lead b{color:var(--ink)}
+.tablewrap{overflow:auto}.tall{max-height:440px}
+table{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+thead th{font:600 12px/1.25 var(--display);letter-spacing:.05em;text-transform:uppercase;color:var(--muted);position:sticky;top:0;background:var(--panel);vertical-align:bottom}
+.num td,.num thead th:nth-child(n+2){text-align:right}.num thead th{white-space:normal;min-width:86px}.num tbody th{font-weight:400;color:var(--ink2)}.num td.good{color:var(--good)}.num td.warn{color:var(--warn)}.num td.bad{color:var(--bad)}.num .you{background:rgba(75,146,241,.08)}
+#trucks tr[data-k]{cursor:pointer}#trucks tr.sel td{background:rgba(75,146,241,.12)}
+.tog{display:inline-flex;border:1px solid var(--line2);border-radius:6px;overflow:hidden}.tog button{cursor:pointer;border:0;background:transparent;padding:3px 8px;font:600 11.5px var(--body);color:var(--muted)}.tog button[aria-pressed=true]{background:rgba(255,255,255,.13);color:var(--ink)}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;position:relative}
+.msg{font-size:12.5px;margin:0 0 10px;color:var(--good)}.msg.err{color:var(--bad)}.msg ul{margin:4px 0 0;padding-left:18px}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px}.k{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:9px 10px;font-size:11.5px;color:var(--muted)}.k.full{grid-column:1/-1}
+.k .v{font:600 27px/1.15 var(--display);color:var(--ink);font-variant-numeric:tabular-nums}.k .v small{font:500 12px var(--body);color:var(--muted);margin-left:3px}
+.pill{display:inline-block;margin-top:4px;padding:1px 7px;border-radius:9px;font:600 10.5px/1.5 var(--body);background:rgba(255,255,255,.08);color:var(--ink2);white-space:nowrap}.pill.good{background:rgba(74,222,128,.13);color:var(--good)}.pill.warn{background:rgba(250,178,25,.15);color:var(--warn)}.pill.bad{background:rgba(208,59,59,.2);color:var(--bad)}
+.verdict{padding:8px 10px;margin:0 0 8px;border-radius:8px;font-size:12.5px;border:1px solid var(--line2);background:rgba(255,255,255,.03)}.verdict.good{border-color:rgba(74,222,128,.35)}.verdict.warn{border-color:rgba(250,178,25,.45)}.verdict.bad{border-color:rgba(208,59,59,.55)}
+.row{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;padding:4px 0;border-bottom:1px solid var(--line)}.row b{font-weight:500;color:var(--muted)}
+.feed{list-style:none;margin:0;padding:0;max-height:320px;overflow:auto;font-size:12.5px}.feed li{display:grid;grid-template-columns:44px 8px 1fr;gap:6px;padding:4px 0;border-bottom:1px solid var(--line);align-items:baseline}.feed time{font:500 11.5px var(--mono);color:var(--muted)}.feed i{width:8px;height:8px;border-radius:50%}
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:18px}.chart{position:relative;min-width:0}.chart h3{margin:0 0 2px;font:600 13px var(--body)}.chart p{margin:0 0 4px;font-size:12px;color:var(--muted)}.chart svg{display:block;width:100%;height:auto;overflow:visible}.chart text{font:500 11px var(--body);fill:var(--muted)}.chart text.name{fill:var(--ink2);font-weight:600}
+.more{margin-top:12px;font-size:12.5px;color:var(--ink2)}.more summary{cursor:pointer}
+@media (max-width:1250px){.layout{grid-template-columns:280px minmax(0,1fr)}.side{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}}
+@media (max-width:820px){.layout{display:flex;flex-direction:column;padding:12px}.main,.side{display:contents}.top{position:static}.yard{order:1}.side>:first-child{order:2}.main>:nth-child(3){order:3}.ctl{order:4}.main>:nth-child(2){order:5}.side>:nth-child(2){order:2}.side>:nth-child(3){order:6}
+  .scroll{overflow-x:auto}.scroll canvas{min-width:760px}.swipe{display:block}.charts{grid-template-columns:1fr}.btn,.seg button{padding:10px 12px}.tog button{padding:8px 10px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><h1>Automated Trucking Inbound Dock</h1><small>Driverless and conventional trucks through the gate, yard, doors and unloading</small></div>
+  <div class="seg" role="group" aria-label="Playback speed" id="speed"><button data-v="60">60×</button><button data-v="180" aria-pressed="true">180×</button><button data-v="600">600×</button><button data-v="1800">1800×</button></div>
+  <button class="btn pri" id="play">Pause</button><button class="btn" id="restart">Restart day</button><button class="btn" id="end">Skip to end</button>
+  <div class="clock" id="clock" aria-label="Simulated time">00:00</div>
+</header>
+<div class="layout">
+  <aside class="ctl" id="settings">
+    <section class="panel"><h2><span class="step">1</span>Start from</h2><div class="setups" id="setups" role="group" aria-label="Starting set-up"></div></section>
+    <section class="panel"><h2><span class="step">2</span>Trucks</h2>
+      <div data-range="volume" data-label="Inbound trucks a day"></div>
+      <div data-range="share" data-label="Driverless trucks"></div>
+      <div class="lab">Driverless trucks hand over by</div>
+      <div class="seg wide" role="group" aria-label="Driverless hand-over" data-choice="avMode"><button data-v="drop">Dropping the trailer</button><button data-v="door">Waiting at a door</button></div>
+      <label class="check"><input type="checkbox" id="aroundClock"><span>Driverless arrivals spread over 24 hours</span></label>
+      <div data-range="dropShare" data-label="Driver trucks that drop"></div>
+    </section>
+    <section class="panel"><h2><span class="step">3</span>Gate, yard and doors</h2>
+      <div class="lab">Door layout</div>
+      <div class="lays" id="lays" role="group" aria-label="Door layout"></div><p class="hint" id="layHint"></p>
+      <div data-range="doors" data-label="Doors"></div>
+      <div data-range="autoDoors" data-label="Doors for driverless and yard moves"></div>
+      <div data-range="stalls" data-label="Yard stalls"></div>
+      <div data-range="yardTractors" data-label="Yard tractors"></div>
+      <label class="check"><input type="checkbox" id="autoYard"><span>Autonomous yard tractors, working all 24 hours</span></label>
+      <label class="check"><input type="checkbox" id="autoGate"><span>Automated gate check-in</span></label>
+      <div data-range="pads" data-label="Launch pads"></div>
+      <p class="hint">A driverless truck is inspected on a launch pad before it goes back on the road.</p>
+    </section>
+    <section class="panel"><h2><span class="step">4</span>Unloading</h2>
+      <div data-range="crews" data-label="Crews on each shift"></div>
+      <div data-range="shiftHours" data-label="Crew hours a day"></div>
+      <div data-range="shiftStart" data-label="First shift starts"></div>
+      <div data-range="rate" data-label="Pallets an hour, one crew"></div>
+      <div data-range="robots" data-label="Unloading robots"></div>
+      <div data-range="robotRate" data-label="Pallets an hour, one robot"></div>
+    </section>
+    <details class="panel"><summary>Rules and assumptions</summary>
+      <div class="lab">Who gets the next door</div>
+      <div class="seg wide" role="group" aria-label="Door queue rule" data-choice="policy"><button data-v="smart">Waiting trucks first</button><button data-v="fcfs">First come</button></div>
+      <div data-range="driverSpread" data-label="Arrival spread, drivers"></div>
+      <div data-range="avSpread" data-label="Arrival spread, driverless"></div>
+      <div data-range="late" data-label="Drivers with a long delay"></div>
+      <div data-range="assist" data-label="Driverless moves needing remote help"></div>
+      <div data-range="assistMin" data-label="Minutes of remote help"></div>
+      <div data-range="gateManual" data-label="Staffed gate, per truck"></div>
+      <div data-range="gateAuto" data-label="Automated gate, per truck"></div>
+      <div data-range="launchMin" data-label="Launch inspection"></div>
+      <div data-range="free" data-label="Free time before detention"></div>
+      <div data-range="detRate" data-label="Detention rate"></div>
+      <div data-range="wage" data-label="Warehouse wage"></div>
+      <div data-range="robotDay" data-label="Robot cost"></div>
+      <div data-range="yardDay" data-label="Autonomous yard tractor cost"></div>
+      <div data-range="gateDay" data-label="Automated gate cost"></div>
+      <p class="hint">The README lists where each default comes from. Equipment costs are placeholders: replace them with your quotes.</p>
+    </details>
+  </aside>
+  <main class="main">
+    <section class="panel yard"><p class="swipe">Swipe sideways to see the whole site</p><div class="scroll"><canvas id="yard" role="img" aria-label="Live view of the dock, yard and gate"></canvas></div><div class="tip" id="tip" hidden></div>
+      <div class="legend"><span><i style="background:var(--driver)"></i>Truck with driver</span><span><i style="background:var(--av)"></i>Driverless truck</span><span><i style="background:#4a4c53"></i>Empty trailer</span><span><i style="background:var(--yard)"></i>Yard tractor</span><span><i class="ring" style="border-color:var(--crit)"></i>Truck past free time</span><span>White bar: pallets still on board</span></div>
+    </section>
+    <section class="panel"><h2>Doors over the day</h2><div class="scroll"><canvas id="gantt" role="img" aria-label="What each door was doing over the day"></canvas></div>
+      <div class="legend flat"><span><i style="background:var(--driver)"></i>Unloading, driver truck</span><span><i style="background:var(--av)"></i>Unloading, driverless</span><span><i class="hatch"></i>At the door, nobody working on it</span><span><i style="background:rgba(255,255,255,.09)"></i>Crews on shift</span></div>
+    </section>
+    <section class="panel">
+      <div class="tabs" role="tablist"><button role="tab" aria-selected="true" data-t="compare">Compare set-ups</button><button role="tab" aria-selected="false" data-t="share">Driverless share</button><button role="tab" aria-selected="false" data-t="trucks">Truck list</button></div>
+      <div data-tab="compare"><p class="lead" id="cmpLead"></p><div class="tablewrap" id="cmp"></div></div>
+      <div data-tab="share" hidden><p class="lead" id="shareLead"></p><div class="charts" id="charts"></div><details class="more"><summary>Show the numbers</summary><div class="tablewrap" id="shareTable"></div></details></div>
+      <div data-tab="trucks" hidden>
+        <div class="toolbar"><button class="btn" id="newDay">New sample day</button><button class="btn" id="save">Download list (.csv)</button><label class="btn pri" for="file">Use my own list</label><input type="file" id="file" accept=".csv" class="sr"><button class="btn" id="sample" hidden>Back to the sample</button></div>
+        <div id="fileMsg" role="status" aria-live="polite"></div>
+        <div class="tablewrap tall"><table id="trucks"></table></div>
+      </div>
+    </section>
+  </main>
+  <aside class="side">
+    <section class="panel"><h2>Today</h2><div id="verdict"></div><div class="kpis" id="kpis"></div></section>
+    <section class="panel" id="card"></section>
+    <section class="panel"><h2>Events</h2><ul class="feed" id="feed"></ul></section>
+  </aside>
+</div>
+<script>
+'use strict';
+const modules = {};
+modules['src/config.js'] = (() => {
+// Every input of the simulator, its default and its allowed range, plus the four starting set-ups.
+
+const DAY = 24 * 60;   // minutes; the simulated clock runs midnight to midnight
+
+const DEFAULTS = {
+  // trucks
+  volume: 40,         // inbound trucks a day
+  share: 0,           // % of trucks that are driverless
+  avMode: 'drop',     // driverless hand-over: 'drop' the trailer in the yard, or back in and wait at the 'door'
+  aroundClock: false, // spread driverless arrivals over 24 h instead of keeping their booked daytime slot
+  dropShare: 20,      // % of driver trucks that drop their trailer
+  // site
+  layout: 'shared',
+  doors: 6,
+  autoDoors: 3,       // doors reserved for driverless trucks and yard moves (every layout except 'shared')
+  stalls: 14,
+  yardTractors: 1,
+  autoYard: false,    // autonomous yard tractors: they also work outside the shift
+  autoGate: false,
+  pads: 2,            // launch pads, where a driverless truck is inspected before it returns to the road
+  // unloading
+  crews: 3,
+  shiftStart: 6,
+  shiftHours: 16,
+  rate: 30,           // pallets an hour, one crew
+  robots: 0,
+  robotRate: 20,      // pallets an hour, one robot
+  // rules and assumptions
+  policy: 'smart',    // door queue: 'smart' or 'fcfs'
+  driverSpread: 20,   // arrival spread around the appointment, ± min (one standard deviation)
+  avSpread: 10,
+  late: 10,           // % of driver trucks that hit a long delay
+  assist: 5,          // % of driverless docking or parking moves that need remote help
+  assistMin: 10,
+  gateManual: 5,      // min per truck at a staffed gate
+  gateAuto: 0.5,
+  launchMin: 30,      // min per pre-departure inspection
+  free: 120,          // min on site before detention starts
+  detRate: 75,        // $ per hour
+  wage: 26.02,        // $ per hour, before benefits
+  benefits: 46,       // % of wage
+  robotDay: 300,      // $ per robot per day
+  yardDay: 350,       // $ per autonomous yard tractor per day
+  gateDay: 100,       // $ per day for the automated gate
+};
+
+// key: [min, max, step]
+const RANGES = {
+  volume: [10, 90, 1], share: [0, 100, 5], dropShare: [0, 100, 5],
+  doors: [2, 12, 1], autoDoors: [1, 11, 1], stalls: [2, 16, 1], yardTractors: [1, 4, 1], pads: [1, 3, 1],
+  crews: [0, 10, 1], shiftStart: [0, 12, 1], shiftHours: [8, 24, 8], rate: [10, 60, 2], robots: [0, 8, 1], robotRate: [6, 60, 2],
+  driverSpread: [0, 60, 5], avSpread: [0, 60, 5], late: [0, 40, 1], assist: [0, 50, 1], assistMin: [2, 60, 1],
+  gateManual: [1, 15, 0.5], gateAuto: [0.25, 5, 0.25], launchMin: [0, 60, 5],
+  free: [60, 240, 15], detRate: [25, 150, 5], wage: [15, 45, 0.25],
+  robotDay: [0, 1000, 25], yardDay: [0, 1000, 25], gateDay: [0, 500, 25],
+};
+
+// Four steps from a conventional dock to one that receives around the clock.
+// Volume, doors, stalls, rates and rules stay as the user set them, so the steps compare like for like.
+const SETUPS = {
+  today: {
+    name: 'Today', text: 'Every truck has a driver. Staffed gate, one yard driver, crews on two shifts.',
+    set: { share: 0, aroundClock: false, layout: 'shared', autoGate: false, autoYard: false, yardTractors: 1, robots: 0, crews: 3, shiftHours: 16 },
+  },
+  arrivals: {
+    name: 'Driverless trucks, same dock', text: 'Six in ten trucks arrive without a driver, back into a door and wait there. Nothing else changes.',
+    set: { share: 60, avMode: 'door', aroundClock: false, layout: 'shared', autoGate: false, autoYard: false, yardTractors: 1, robots: 0, crews: 3, shiftHours: 16 },
+  },
+  yard: {
+    name: 'Drop yard, automated gate', text: 'Driverless trucks drop their trailer day or night and leave. Autonomous yard tractors stage the doors.',
+    set: { share: 60, avMode: 'drop', aroundClock: true, layout: 'split', autoGate: true, autoYard: true, yardTractors: 2, robots: 0, crews: 3, shiftHours: 16 },
+  },
+  lights: {
+    name: 'Robots on nights', text: 'The automated yard, plus unloading robots that work all 24 hours beside a smaller crew.',
+    set: { share: 60, avMode: 'drop', aroundClock: true, layout: 'split', autoGate: true, autoYard: true, yardTractors: 2, robots: 2, crews: 2, shiftHours: 16 },
+  },
+};
+
+const clampSetting = (key, v) => {
+  const r = RANGES[key];
+  return r ? Math.min(r[1], Math.max(r[0], v)) : v;
+};
+return { DAY, DEFAULTS, RANGES, SETUPS, clampSetting };
+})();
+modules['src/time.js'] = (() => {
+const pad = n => String(n).padStart(2, '0');
+
+// Minutes after midnight → "HH:MM", with the day marked once it runs past midnight.
+function clock(min) {
+  const m = Math.floor(min), day = Math.floor(m / 1440), r = ((m % 1440) + 1440) % 1440;
+  return `${pad(Math.floor(r / 60))}:${pad(r % 60)}${day > 0 ? ` +${day}` : ''}`;
+}
+function parseClock(text) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(text).trim());
+  return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null;
+}
+return { clock, parseClock };
+})();
+modules['src/csv.js'] = (() => {
+// Read and write the truck list as CSV. A bad file is refused with the row and the fix, never half loaded.
+const { clock, parseClock } = modules['src/time.js'];
+
+const COLUMNS = {
+  id: ['id', 'truck', 'truck id', 'load', 'load id', 'reference'],
+  carrier: ['carrier', 'carrier name'],
+  appt: ['appointment', 'appointment (hh:mm)', 'appt', 'time'],
+  pallets: ['pallets', 'pallet count', 'qty'],
+  driverless: ['driverless', 'driverless (yes/no)', 'autonomous', 'av'],
+  mode: ['mode', 'mode (live/drop)', 'live/drop'],
+};
+const YES = /^(yes|y|true|1)$/i, NO = /^(no|n|false|0)$/i;
+
+function parseCsv(text) {
+  const rows = []; let row = [], cell = '', quoted = false;
+  text = text.replace(/^\uFEFF/, '');
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) { if (c !== '"') cell += c; else if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false; }
+    else if (c === '"') quoted = true;
+    else if (c === ',') { row.push(cell); cell = ''; }
+    else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+    else if (c !== '\r') cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows.map(r => r.map(c => c.trim()));
+}
+
+// → { trucks, errors }. trucks is empty when there is any error.
+function readTrucks(text) {
+  const [head = [], ...rows] = parseCsv(text), errors = [], trucks = [], col = {};
+  for (const [key, names] of Object.entries(COLUMNS)) col[key] = head.findIndex(h => names.includes(h.toLowerCase()));
+  for (const key of ['appt', 'pallets']) if (col[key] < 0) errors.push(`Column "${COLUMNS[key][0]}" is missing from the first row.`);
+  if (errors.length) return { trucks: [], errors };
+  const seen = new Set();
+  rows.forEach((r, i) => {
+    if (r.every(c => !c)) return;
+    const line = i + 2, get = key => col[key] >= 0 ? r[col[key]] ?? '' : '';
+    const appt = parseClock(get('appt')), pallets = Number(get('pallets')), dl = get('driverless'), mode = get('mode').toLowerCase();
+    const id = get('id') || `IN-${String(trucks.length + 1).padStart(2, '0')}`;
+    if (appt == null) errors.push(`Row ${line}: "${get('appt')}" is not a time. Use 24-hour HH:MM, such as 07:30.`);
+    if (!Number.isInteger(pallets) || pallets < 1 || pallets > 30) errors.push(`Row ${line}: pallets must be a whole number from 1 to 30.`);
+    if (dl && !YES.test(dl) && !NO.test(dl)) errors.push(`Row ${line}: driverless must be yes, no or blank.`);
+    if (mode && mode !== 'live' && mode !== 'drop') errors.push(`Row ${line}: mode must be live, drop or blank.`);
+    if (seen.has(id)) errors.push(`Row ${line}: the id "${id}" is used twice.`);
+    seen.add(id);
+    trucks.push({
+      id, carrier: get('carrier') || 'Carrier', appt, pallets, rankAv: ((i * 0.618034) % 1), rankDrop: ((i * 0.414214) % 1),
+      fixedDriverless: dl ? YES.test(dl) : null, fixedMode: mode || null,
+    });
+  });
+  if (!errors.length && !trucks.length) errors.push('The file has no trucks. Add one row per truck under the headers.');
+  if (trucks.length > 150) errors.push(`The file has ${trucks.length} trucks; the most this dock can show is 150.`);
+  return errors.length ? { trucks: [], errors } : { trucks: trucks.sort((a, b) => a.appt - b.appt), errors };
+}
+
+const quote = v => /[",\n]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
+const writeTrucks = trucks => ['id,carrier,appointment,pallets,driverless,mode', ...trucks.map(t => [t.id, t.carrier, clock(t.appt), t.pallets, t.driverless ? 'yes' : 'no', t.mode].map(quote).join(','))].join('\r\n') + '\r\n';
+return { parseCsv, readTrucks, writeTrucks };
+})();
+modules['src/schedule.js'] = (() => {
+// The day's trucks: a seeded sample day, the driverless mix applied to it, and arrival times around the appointments.
+const { DAY } = modules['src/config.js'];
+
+function rng(seed) {   // mulberry32
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), a | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const gauss = R => Math.sqrt(-2 * Math.log(1 - R())) * Math.cos(2 * Math.PI * R());
+
+const CARRIERS = ['Northline Freight', 'Riverbend Transport', 'Maple Truckload', 'Boreal Logistics', 'Eastgate Cartage', 'Summit Haulage', 'Laurentide Express', 'Atlas Route'];
+// bookings by hour, 05:00 to 20:00: a morning peak and a smaller one after lunch
+const PROFILE = [2, 5, 8, 9, 9, 8, 6, 4, 6, 6, 5, 4, 3, 2, 1];
+
+// rankAv and rankDrop decide which trucks convert first, so raising a share only ever adds trucks to the group.
+function sampleDay(seed, volume) {
+  const R = rng(seed), total = PROFILE.reduce((a, b) => a + b, 0), list = [];
+  for (let i = 0; i < volume; i++) {
+    let x = (i + R()) / volume * total, h = 0;
+    while (h < PROFILE.length - 1 && x > PROFILE[h]) x -= PROFILE[h++];
+    list.push({
+      appt: Math.round(((5 + h) * 60 + Math.min(1, x / PROFILE[h]) * 60) / 15) * 15,
+      carrier: CARRIERS[Math.floor(R() * CARRIERS.length)], pallets: 18 + Math.floor(R() * 13), rankAv: R(), rankDrop: R(),
+    });
+  }
+  list.sort((a, b) => a.appt - b.appt);
+  list.forEach((t, i) => { t.id = `IN-${String(i + 1).padStart(2, '0')}`; });
+  return list;
+}
+
+// Decide which trucks are driverless and which drop their trailer. Trucks whose file says so keep what the file says.
+function applyMix(base, cfg) {
+  const top = (list, rank, pct) => new Set([...list].sort((a, b) => a[rank] - b[rank]).slice(0, Math.round(list.length * pct / 100)));
+  const open = base.filter(t => t.fixedDriverless == null), av = top(open, 'rankAv', cfg.share);
+  for (const t of base) if (t.fixedDriverless) av.add(t);
+  const drivers = base.filter(t => !av.has(t)), drops = top(drivers.filter(t => t.fixedMode == null), 'rankDrop', cfg.dropShare);
+  const slots = cfg.aroundClock ? clockSlots(base, av) : null;
+  return base.map(t => {
+    const driverless = av.has(t);
+    return {
+      id: t.id, carrier: t.carrier, pallets: t.pallets, driverless,
+      mode: driverless ? (cfg.avMode === 'drop' ? 'drop' : 'live') : t.fixedMode ?? (drops.has(t) ? 'drop' : 'live'),
+      booked: t.appt, appt: slots && slots.has(t) ? slots.get(t) : t.appt,
+    };
+  }).sort((a, b) => a.appt - b.appt || a.id.localeCompare(b.id));
+}
+// Even spacing over 24 h, keeping the trucks in their booked order.
+function clockSlots(base, av) {
+  const list = base.filter(t => av.has(t)).sort((a, b) => a.appt - b.appt);
+  return new Map(list.map((t, i) => [t, Math.round((i + 0.5) * DAY / list.length / 15) * 15 % DAY]));
+}
+
+// Draw arrival offsets and remote-assist events. Each truck has its own stream, so changing one truck leaves the rest alone.
+function drawDay(trucks, cfg, seed) {
+  return trucks.map(t => {
+    let h = seed >>> 0; for (const c of t.id) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+    const R = rng(h), z = gauss(R), slow = R() * 100 < cfg.late, extra = 30 + R() * 90, help = R() * 100 < cfg.assist;
+    const offset = t.driverless ? z * cfg.avSpread : z * cfg.driverSpread + (slow ? extra : 0);
+    return { ...t, arrive: t.appt + offset, assist: t.driverless && help ? cfg.assistMin : 0 };
+  });
+}
+return { rng, sampleDay, applyMix, drawDay };
+})();
+modules['src/site.js'] = (() => {
+// Site geometry (one unit is about 1.5 ft): a building inside a ring road, yard stalls and launch pads
+// below it, and the gate on the right. Everything that moves follows the ring road.
+
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+const SITE = {
+  W: 420, H: 284,
+  bx0: 84, bx1: 288, by0: 50, by1: 150,     // building
+  rx0: 40, rx1: 332, ry0: 6, ry1: 194,      // ring road
+  parkY: 222, roadY: 270, gateY: 240, gateIn: 348, gateOut: 362,
+};
+const stallX = k => 52 + k * 15;
+const padX = k => 300 + k * 14;
+
+const { rx0, rx1, ry0, ry1 } = SITE;
+const RW = rx1 - rx0, RH = ry1 - ry0, PERIMETER = 2 * (RW + RH);
+const CORNERS = [[rx0, ry0, 0], [rx1, ry0, RW], [rx1, ry1, RW + RH], [rx0, ry1, 2 * RW + RH]];
+
+/* ---------- doors ---------- */
+// Door types: 'driver' takes live trucks with a driver, 'auto' takes driverless trucks and yard moves, 'both' takes any.
+// Walls: S front (faces the yard), N back, W left end, E right end.
+const LAYOUTS = {
+  shared:  { name: 'Shared', text: 'Every front door takes any truck.', walls: (d, a) => [['S', 'both', d + a]] },
+  split:   { name: 'Split front', text: 'Drivers and driverless at opposite ends of the front wall.', walls: (d, a) => [['S', 'driver', d], ['S', 'auto', a]] },
+  through: { name: 'Front and back', text: 'Drivers at the front, driverless and yard moves at the back.', walls: (d, a) => [['S', 'driver', d], ['N', 'auto', a]] },
+  corner:  { name: 'Front and side', text: 'Drivers at the front, driverless and yard moves on the right side.', walls: (d, a) => [['S', 'driver', d], ['E', 'auto', a]] },
+};
+
+function doorGroups(cfg) {
+  const auto = clamp(cfg.autoDoors, 1, cfg.doors - 1);
+  return LAYOUTS[cfg.layout].walls(cfg.doors - auto, auto);
+}
+
+function buildDoors(cfg) {
+  const byWall = { S: [], E: [], N: [], W: [] };
+  for (const g of doorGroups(cfg)) byWall[g[0]].push(g);
+  const doors = [];
+  for (const [wall, groups] of Object.entries(byWall)) {
+    if (!groups.length) continue;
+    const flat = wall === 'S' || wall === 'N';
+    const lo = (flat ? SITE.bx0 : SITE.by0) + 10, hi = (flat ? SITE.bx1 : SITE.by1) - 10;
+    const slots = groups.reduce((n, g) => n + g[2], 0) + (groups.length - 1) * 1.2;
+    const step = Math.min(15, (hi - lo) / Math.max(1, slots - 1));
+    let pos = (lo + hi) / 2 - step * (slots - 1) / 2;
+    for (const [, type, n] of groups) {
+      for (let k = 0; k < n; k++, pos += step) {
+        const nx = wall === 'E' ? 1 : wall === 'W' ? -1 : 0, ny = wall === 'S' ? 1 : wall === 'N' ? -1 : 0;
+        const x = flat ? pos : nx > 0 ? SITE.bx1 : SITE.bx0, y = flat ? (ny > 0 ? SITE.by1 : SITE.by0) : pos;
+        doors.push({
+          id: `D${doors.length + 1}`, type, wall, x, y, nx, ny,
+          road: { x: nx ? (nx > 0 ? rx1 : rx0) : x, y: ny ? (ny > 0 ? ry1 : ry0) : y },   // where the door meets the ring road
+          unit: null, visits: [],
+        });
+      }
+      pos += step * 1.2;
+    }
+  }
+  return doors;
+}
+const dockPos = (door, off = 22) => ({ x: door.x + door.nx * off, y: door.y + door.ny * off });
+
+/* ---------- ring road ---------- */
+function snap(p) {   // nearest point on the ring
+  const x = clamp(p.x, rx0, rx1), y = clamp(p.y, ry0, ry1);
+  return [[Math.abs(y - ry0), { x, y: ry0 }], [Math.abs(x - rx1), { x: rx1, y }], [Math.abs(y - ry1), { x, y: ry1 }], [Math.abs(x - rx0), { x: rx0, y }]]
+    .sort((a, b) => a[0] - b[0])[0][1];
+}
+function along(p) {   // distance round the ring from its top-left corner
+  if (Math.abs(p.y - ry0) < 0.5) return p.x - rx0;
+  if (Math.abs(p.x - rx1) < 0.5) return RW + (p.y - ry0);
+  if (Math.abs(p.y - ry1) < 0.5) return RW + RH + (rx1 - p.x);
+  return 2 * RW + RH + (ry1 - p.y);
+}
+function ringPath(from, to) {   // corners to pass, then `to`, the shorter way round
+  const mod = v => ((v % PERIMETER) + PERIMETER) % PERIMETER;
+  const a = along(from), b = along(to), ahead = mod(b - a), clockwise = ahead <= PERIMETER - ahead;
+  const length = clockwise ? ahead : PERIMETER - ahead;
+  return CORNERS.map(([x, y, s]) => ({ x, y, d: clockwise ? mod(s - a) : mod(a - s) }))
+    .filter(c => c.d > 0.01 && c.d < length - 0.01).sort((p, q) => p.d - q.d)
+    .map(({ x, y }) => ({ x, y })).concat([{ x: to.x, y: to.y }]);
+}
+return { SITE, stallX, padX, LAYOUTS, doorGroups, buildDoors, dockPos, snap, ringPath };
+})();
+modules['src/sim.js'] = (() => {
+// The dock as a discrete-event simulation. Every arrival, move, inspection and unload is an event on one queue;
+// nothing is time-stepped, so a day runs in milliseconds and gives the same answer at any playback speed.
+//
+// The same day is simulated three times back to back (yesterday, today, tomorrow) and only today's trucks are scored.
+// That way the day opens with the trailers yesterday left behind and closes under tomorrow's arrivals.
+const { DAY } = modules['src/config.js'];
+const { SITE, buildDoors, dockPos, padX, ringPath, snap, stallX } = modules['src/site.js'];
+
+const SPEED = 380;          // yard speed, units per minute (about 6.5 mph)
+const HOOK = 4, UNHOOK = 3; // min to couple or uncouple a trailer: lines, landing gear, checks
+const SETUP = 5;            // min per trailer before pallets move: door, plate, first count
+const PAPERWORK = 5;        // min for a driver to sign out; driverless trucks close electronically
+
+class EventQueue {   // binary heap ordered by time, then by insertion
+  constructor() { this.heap = []; this.n = 0; }
+  static before(a, b) { return a.t < b.t || (a.t === b.t && a.n < b.n); }
+  get next() { return this.heap[0]; }
+  push(t, run) {
+    const h = this.heap, e = { t, n: this.n++, run }; let i = h.length; h.push(e);
+    while (i > 0) { const p = (i - 1) >> 1; if (!EventQueue.before(e, h[p])) break; h[i] = h[p]; i = p; }
+    h[i] = e;
+  }
+  pop() {
+    const h = this.heap, top = h[0], e = h.pop();
+    if (h.length) {
+      let i = 0;
+      for (;;) {
+        let c = 2 * i + 1; if (c >= h.length) break;
+        if (c + 1 < h.length && EventQueue.before(h[c + 1], h[c])) c++;
+        if (!EventQueue.before(h[c], e)) break;
+        h[i] = h[c]; i = c;
+      }
+      h[i] = e;
+    }
+    return top;
+  }
+}
+
+const overlap = (a, b, lo, hi) => Math.max(0, Math.min(b, hi) - Math.max(a, lo));
+
+class DockSim {
+  constructor(day, cfg) {
+    this.cfg = cfg; this.t = -DAY; this.queue = new EventQueue(); this.log = [];
+    this.doors = buildDoors(cfg);
+    this.stalls = Array.from({ length: cfg.stalls }, (_, k) => ({ id: `Y${k + 1}`, x: stallX(k), unit: null }));
+    this.pads = Array.from({ length: cfg.pads }, (_, k) => ({ id: `L${k + 1}`, x: padX(k), unit: null }));
+    this.unloaders = [
+      ...Array.from({ length: cfg.crews }, (_, k) => ({ id: `Crew ${k + 1}`, rate: cfg.rate, robot: false, unit: null, jobs: [] })),
+      ...Array.from({ length: cfg.robots }, (_, k) => ({ id: `Robot ${k + 1}`, rate: cfg.robotRate, robot: true, unit: null, jobs: [] })),
+    ];
+    this.tractors = Array.from({ length: cfg.yardTractors }, (_, k) => ({ id: `T${k + 1}`, x: SITE.rx0 + 8 + k * 14, y: SITE.ry1, h: 0, home: SITE.rx0 + 8 + k * 14, task: null, jobs: [] }));
+    this.gate = { queue: [], busy: null };
+    this.padQueue = [];
+    this.trucks = [];
+    for (const d of [-1, 0, 1]) for (const a of day) {
+      const u = {
+        ...a, key: `${d}|${a.id}`, scored: d === 0, appt: a.appt + d * DAY, arrive: a.arrive + d * DAY,
+        st: 'scheduled', x: SITE.W + 60, y: SITE.roadY, h: Math.PI, bare: false, empty: false, door: null, stall: null, trailer: null, tl: {},
+      };
+      this.trucks.push(u); this.at(u.arrive, () => this.arriveAtGate(u));
+    }
+    this.scored = this.trucks.filter(u => u.scored);
+    this.liveTrucks = day.some(a => a.mode === 'live');
+    this.waiting = [];   // trucks and dropped trailers that need a door
+    this.at(cfg.shiftStart * 60 - DAY, () => this.shiftStarts());
+    this.advance(0);
+  }
+
+  /* ---------- clock ---------- */
+  at(t, run) { this.queue.push(Math.max(t, this.t), run); }
+  after(min, run) { this.at(this.t + min, run); }
+  advance(t) {
+    while (this.queue.next && this.queue.next.t <= t) { const e = this.queue.pop(); this.t = e.t; e.run(); this.dispatch(); }
+    this.t = t;
+  }
+  get done() { return this.t >= DAY && this.scored.every(u => u.tl.out != null && u.tl.unloaded != null); }
+  // Run on until today's last trailer is empty. The limit stops a dock that can never catch up.
+  finish(limit = 3 * DAY) {
+    this.advance(Math.max(this.t, DAY));
+    while (!this.done && this.queue.next && this.queue.next.t <= limit) this.advance(this.queue.next.t);
+    if (!this.done) this.advance(limit);
+    return this;
+  }
+  shiftStarts() {   // the event itself is enough: after every event, dispatch() gives idle crews work
+    if (this.trucks.some(u => u.tl.out == null || u.tl.unloaded == null)) this.after(DAY, () => this.shiftStarts());
+  }
+  onShift(t = this.t) { const m = (((t - this.cfg.shiftStart * 60) % DAY) + DAY) % DAY; return m < this.cfg.shiftHours * 60; }
+  note(u, text, kind) { if (u.scored) this.log.unshift({ t: this.t, text, kind: kind ?? (u.driverless ? 'av' : 'driver') }); }
+
+  /* ---------- movement ---------- */
+  // Drive through `pts`, then call `then`. A point with rev: true is reversed into.
+  drive(u, pts, then) {
+    const p = this.posAt(u), legs = []; let t = this.t, from = p;
+    for (const to of pts) {
+      const len = Math.hypot(to.x - from.x, to.y - from.y); if (len < 1e-6) continue;
+      const h = Math.atan2(to.y - from.y, to.x - from.x) + (to.rev ? Math.PI : 0);
+      legs.push({ from, to, h, t0: t, t1: t + len / SPEED }); t += len / SPEED; from = to;
+    }
+    const last = legs[legs.length - 1];
+    Object.assign(u, { x: from.x, y: from.y, h: last ? last.h : p.h, legs });
+    this.at(t, () => { u.legs = null; then(); });
+  }
+  posAt(u, t = this.t) {
+    const leg = u.legs && u.legs.find(l => t < l.t1); if (!leg) return { x: u.x, y: u.y, h: u.h };
+    const f = Math.max(0, (t - leg.t0) / (leg.t1 - leg.t0));
+    return { x: leg.from.x + (leg.to.x - leg.from.x) * f, y: leg.from.y + (leg.to.y - leg.from.y) * f, h: leg.h };
+  }
+  toRing(u) {   // from where u stands back onto the ring road
+    const p = this.posAt(u);
+    if (u.door) return [u.door.road];
+    if (p.x > SITE.rx1 + 1) return [{ x: p.x, y: SITE.ry1 }, { x: SITE.rx1, y: SITE.ry1 }];
+    if (p.y > SITE.ry1 + 1) return [{ x: p.x, y: SITE.ry1 }];
+    return [snap(p)];
+  }
+  route(u, to) { const start = this.toRing(u); return start.concat(ringPath(start[start.length - 1], to)); }
+  backInto(slot) { return [{ x: slot.x, y: SITE.parkY, rev: true }]; }
+
+  /* ---------- gate ---------- */
+  arriveAtGate(u) {
+    u.st = 'gateQueue'; u.tl.arrive = this.t; this.gate.queue.push(u);
+    this.note(u, `${u.id} at the gate, ${u.driverless ? 'driverless' : 'with driver'}`);
+    this.gateNext();
+  }
+  gateNext() {
+    const g = this.gate; if (g.busy || !g.queue.length) return;
+    const u = g.busy = g.queue.shift(); u.st = 'gate'; u.x = SITE.gateOut + 22; u.legs = null;
+    this.drive(u, [{ x: SITE.gateIn, y: SITE.roadY }, { x: SITE.gateIn, y: SITE.gateY }], () => {
+      this.after(this.cfg.autoGate ? this.cfg.gateAuto : this.cfg.gateManual, () => { g.busy = null; u.tl.gate = this.t; this.enter(u); this.gateNext(); });
+    });
+  }
+  // Arriving trailers never take the last stall. It stays open so an empty can always leave a door; without it a full yard locks up.
+  dropStall() { return this.stalls.filter(s => !s.unit).length > 1 ? this.freeStall() : null; }
+  freeStall() { return this.stalls.find(s => !s.unit); }
+  enter(u) {
+    const s = u.mode === 'drop' && this.dropStall();
+    if (s) {
+      u.st = 'toDrop'; u.stall = s; s.unit = u;
+      this.drive(u, this.route(u, { x: s.x, y: SITE.ry1 }).concat(this.backInto(s)), () => this.after(u.assist + UNHOOK, () => this.dropped(u, s)));
+      return;
+    }
+    if (u.mode === 'drop') { u.mode = 'live'; u.turnedAway = true; this.liveTrucks = true; this.note(u, `Yard full: ${u.id} has to be unloaded live`, 'warn'); }
+    u.st = 'waiting'; this.waiting.push(u);
+  }
+
+  /* ---------- drop and hook ---------- */
+  dropped(u, s) {
+    const { x, y, h } = u;
+    const trailer = { trailer: true, of: u, id: u.id, key: u.key, scored: u.scored, driverless: u.driverless, carrier: u.carrier, pallets: u.pallets, appt: u.appt, st: 'waiting', x, y, h, stall: s, door: null, empty: false, tl: { arrive: u.tl.arrive, gate: u.tl.gate } };
+    s.unit = trailer; u.dropped = trailer; u.stall = null; u.bare = true; this.waiting.push(trailer);
+    this.note(u, `${u.id} dropped its trailer in ${s.id}`);
+    if (u.assist) this.note(u, `${u.id} needed remote help to park (${u.assist} min)`, 'warn');
+    // take an empty trailer back out if one is ready
+    const e = this.stalls.find(q => q.unit && q.unit.st === 'empty');
+    if (!e) { this.leave(u); return; }
+    const box = e.unit; box.st = 'claimed'; u.st = 'hooking';
+    this.drive(u, this.route(u, { x: e.x, y: SITE.ry1 }).concat(this.backInto(e)), () => this.after(HOOK, () => { e.unit = null; box.st = 'gone'; u.bare = false; u.empty = true; this.leave(u); }));
+  }
+
+  /* ---------- doors ---------- */
+  fits(d, u) { return d.type === 'both' || d.type === (u.driverless || u.trailer ? 'auto' : 'driver'); }
+  // Lower goes first. Smart: a waiting driver, then a waiting driverless truck, then parked trailers, oldest first in each group.
+  // A trailer parked for more than 8 hours moves up to the front, so a busy day cannot strand it.
+  priority(u) {
+    if (this.cfg.policy === 'fcfs') return u.tl.gate;
+    const group = u.trailer ? (this.t - u.tl.gate > 480 ? 0 : 2) : u.driverless ? 1 : 0;
+    return group * 1e6 + u.tl.gate;
+  }
+  assignDoors() {
+    const queue = this.waiting.filter(u => u.st === 'waiting').sort((a, b) => this.priority(a) - this.priority(b));
+    for (const u of queue) {
+      const open = this.doors.filter(d => !d.unit && this.fits(d, u)); if (!open.length) continue;
+      if (!u.trailer) { this.dock(u, open[0]); continue; }
+      // Yard moves keep one shared door open for trucks that have to wait, and stage no more trailers than there are unloaders.
+      if (open[0].type === 'both' && this.liveTrucks && open.length < 2) continue;
+      if (this.doors.filter(d => d.unit && d.unit.trailer && ['fetching', 'docked'].includes(d.unit.st)).length >= this.unloaders.length) continue;
+      const tractor = this.idleTractor(); if (!tractor) continue;
+      this.fetch(tractor, u, open[0]);
+    }
+  }
+  take(u, d) { this.waiting = this.waiting.filter(x => x !== u); d.unit = u; }
+  arriveAtDoor(u, d) { u.st = 'docked'; u.tl.docked = this.t; d.visits.push({ u, t0: this.t, start: null, end: null, t1: null }); }
+  dock(u, d) {
+    this.take(u, d); u.st = 'toDoor'; const pts = this.route(u, d.road).concat([{ ...dockPos(d), rev: true }]); u.door = d;
+    this.drive(u, pts, () => this.after(u.assist, () => {
+      this.arriveAtDoor(u, d); this.note(u, `${u.id} at door ${d.id}${u.assist ? ` after ${u.assist} min of remote help` : ''}`, u.assist ? 'warn' : undefined);
+    }));
+  }
+  startUnloading() {
+    const queue = this.doors.map(d => d.unit).filter(u => u && u.st === 'docked').sort((a, b) => this.priority(a) - this.priority(b));
+    for (const u of queue) {
+      const w = this.unloaders.filter(w => !w.unit && (w.robot || this.onShift())).sort((a, b) => b.rate - a.rate)[0]; if (!w) return;
+      const need = SETUP + u.pallets / w.rate * 60, visit = u.door.visits[u.door.visits.length - 1];
+      w.unit = u; u.st = 'unloading'; u.by = w; u.tl.start = visit.start = this.t; u.tl.need = need; w.jobs.push([this.t, this.t + need]);
+      this.after(need, () => { w.unit = null; visit.end = this.t; this.unloaded(u); });
+    }
+  }
+  unloaded(u) {
+    u.tl.unloaded = this.t; u.empty = true; if (u.trailer) u.of.tl.unloaded = this.t;
+    this.note(u, `${u.id} unloaded at ${u.door.id} by ${u.by.id.toLowerCase()}, ${u.pallets} pallets`);
+    if (u.trailer) { u.st = 'pull'; return; }   // waits for a yard tractor
+    if (u.driverless) { this.leave(u); return; }
+    u.st = 'paperwork'; this.after(PAPERWORK, () => this.leave(u));
+  }
+  clearDoor(u) { const d = u.door; if (!d) return; d.visits[d.visits.length - 1].t1 = this.t; d.unit = null; }
+
+  /* ---------- yard tractors ---------- */
+  idleTractor() { return this.cfg.autoYard || this.onShift() ? this.tractors.find(T => !T.task) : null; }
+  hitched(T, u, then) { u.tow = T; T.towing = u; then(); }
+  release(T, u) { const p = this.posAt(T); u.tow = null; T.towing = null; return p; }
+  finishMove(T) {
+    T.jobs[T.jobs.length - 1][1] = this.t; T.task = null;
+    this.drive(T, this.route(T, { x: T.home, y: SITE.ry1 }), () => {});
+  }
+  fetch(T, u, d) {   // stall → door
+    const s = u.stall; this.take(u, d); u.st = 'fetching'; u.door = d; T.task = u; T.jobs.push([this.t, null]);
+    this.drive(T, this.route(T, { x: s.x, y: SITE.ry1 }).concat([{ x: s.x, y: SITE.parkY - 10, rev: true }]), () => this.after(HOOK, () => this.hitched(T, u, () => {
+      s.unit = null; u.stall = null;
+      this.drive(T, this.route(T, d.road).concat([{ ...dockPos(d, 32), rev: true }]), () => this.after(UNHOOK, () => {
+        this.release(T, u); Object.assign(u, dockPos(d), { h: Math.atan2(d.ny, d.nx) }); this.arriveAtDoor(u, d); this.finishMove(T);
+      }));
+    })));
+  }
+  pullEmpties() {   // door → stall
+    for (const d of this.doors) {
+      const u = d.unit; if (!u || u.st !== 'pull') continue;
+      const T = this.idleTractor(), s = T && (this.freeStall() ?? this.collectEmpty()); if (!s) return;
+      u.st = 'pulling'; s.unit = u; T.task = u; T.jobs.push([this.t, null]);
+      this.drive(T, this.route(T, d.road).concat([{ ...dockPos(d, 32), rev: true }]), () => this.after(HOOK, () => this.hitched(T, u, () => {
+        this.clearDoor(u); u.door = null;
+        this.drive(T, this.route(T, { x: s.x, y: SITE.ry1 }).concat([{ x: s.x, y: SITE.parkY - 10, rev: true }]), () => this.after(UNHOOK, () => {
+          this.release(T, u); Object.assign(u, { x: s.x, y: SITE.parkY, h: -Math.PI / 2, stall: s, st: 'empty' }); this.finishMove(T);
+        }));
+      })));
+    }
+  }
+
+  collectEmpty() {   // the yard is full: a carrier picks up one of the empties already parked
+    const s = this.stalls.find(q => q.unit && q.unit.st === 'empty'); if (!s) return null;
+    this.note(s.unit, `Yard full: the empty trailer in ${s.id} was collected`, 'info'); s.unit.st = 'gone'; s.unit = null;
+    return s;
+  }
+
+  /* ---------- way out ---------- */
+  leave(u) {
+    if (u.driverless && this.cfg.launchMin > 0) { u.st = 'padQueue'; this.padQueue.push(u); return; }   // stays put until a pad is free
+    this.exit(u);
+  }
+  launchChecks() {
+    for (const pad of this.pads) {
+      if (pad.unit || !this.padQueue.length) continue;
+      const u = pad.unit = this.padQueue.shift(); u.st = 'toPad';
+      const pts = this.route(u, { x: pad.x, y: SITE.ry1 }).concat(this.backInto(pad)); this.clearDoor(u); u.door = null;
+      this.drive(u, pts, () => { u.st = 'launchCheck'; this.after(this.cfg.launchMin, () => { pad.unit = null; this.note(u, `${u.id} passed its launch inspection`); this.exit(u); }); });
+    }
+  }
+  exit(u) {
+    const pts = this.route(u, { x: SITE.rx1, y: SITE.ry1 }).concat([{ x: SITE.gateOut, y: SITE.ry1 }, { x: SITE.gateOut, y: SITE.roadY }]);
+    this.clearDoor(u); u.door = null; u.st = 'leaving';
+    this.drive(u, pts, () => {
+      u.tl.out = this.t; const over = this.t - u.tl.arrive - this.cfg.free;
+      if (over > 0) this.note(u, `${u.id} left ${Math.round(over)} min past free time`, 'bad');
+      this.drive(u, [{ x: SITE.W + 60, y: SITE.roadY }], () => { u.st = 'gone'; });
+    });
+  }
+  dispatch() { this.launchChecks(); this.pullEmpties(); this.assignDoors(); this.startUnloading(); }
+
+  /* ---------- results ---------- */
+  // Today's numbers up to the current time. Utilization counts only today's 24 hours.
+  kpis() {
+    const c = this.cfg, now = this.t, end = Math.min(now, DAY), mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+    const here = this.scored.filter(u => u.tl.arrive != null), stay = u => (u.tl.out ?? now) - u.tl.arrive;
+    const group = list => {
+      const left = list.filter(u => u.tl.out != null), held = list.filter(u => stay(u) > c.free + 1e-6);
+      return { n: list.length, left: left.length, turn: mean(left.map(stay)), held: held.length, heldPct: list.length ? 100 * held.length / list.length : null, over: list.reduce((a, u) => a + Math.max(0, stay(u) - c.free), 0) };
+    };
+    const driver = group(here.filter(u => !u.driverless)), av = group(here.filter(u => u.driverless)), all = group(here);
+    const emptied = here.filter(u => u.tl.unloaded != null), toEmpty = emptied.map(u => u.tl.unloaded - u.tl.arrive);
+
+    let duty = 0, over = 0;   // minutes on shift so far today; minutes worked past the end of a shift
+    for (const d of [-1, 0]) duty += overlap(d * DAY + c.shiftStart * 60, d * DAY + (c.shiftStart + c.shiftHours) * 60, 0, end);
+    const busy = list => list.reduce((a, w) => a + w.jobs.reduce((b, [s, e]) => b + overlap(s, e ?? now, 0, end), 0), 0);
+    const crews = this.unloaders.filter(w => !w.robot), robots = this.unloaders.filter(w => w.robot);
+    if (c.shiftHours < 24) for (const w of crews) for (const [s, e] of w.jobs) for (const d of [-1, 0]) {
+      const off = d * DAY + (c.shiftStart + c.shiftHours) * 60; if (s < off && e > off) over += overlap(off, e, 0, end);
+    }
+    const share = (list, minutes) => list.length && minutes > 0 ? 100 * busy(list) / (list.length * minutes) : null;
+    const yardDuty = c.autoYard ? end : duty;
+
+    const rate = c.wage * (1 + c.benefits / 100), checks = here.filter(u => u.driverless && u.tl.out != null).length * c.launchMin;
+    const hours = {
+      crews: (crews.length * duty + over) / 60, yard: c.autoYard ? 0 : this.tractors.length * duty / 60,
+      gate: c.autoGate ? 0 : (c.aroundClock ? end : duty) / 60, checks: checks / 60,
+    };
+    const laborHours = hours.crews + hours.yard + hours.gate + hours.checks, labor = laborHours * rate;
+    const equipment = (robots.length * c.robotDay + (c.autoYard ? this.tractors.length * c.yardDay : 0) + (c.autoGate ? c.gateDay : 0)) * end / DAY;
+    const detention = all.over / 60 * c.detRate, cost = labor + equipment + detention, pallets = emptied.reduce((a, u) => a + u.pallets, 0);
+    return {
+      total: this.scored.length, arrived: here.length, unloaded: emptied.length, pallets, driver, av, all,
+      wait: mean(here.filter(u => u.tl.gate != null).map(u => u.tl.gate - u.tl.arrive)),   // queue and check-in at the gate
+      toEmpty: mean(toEmpty), toEmptyMax: toEmpty.length ? Math.max(...toEmpty) : null,
+      night: here.filter(u => !this.onShift(u.tl.arrive)).length, turnedAway: here.filter(u => u.turnedAway).length,
+      assists: here.filter(u => u.assist).length,
+      crewUse: share(crews, duty), robotUse: share(robots, end), unloadUse: this.unloaders.length ? 100 * busy(this.unloaders) / Math.max(1, crews.length * duty + robots.length * end) : null,
+      yardUse: share(this.tractors, yardDuty), doorUse: end > 0 ? 100 * this.doors.reduce((a, d) => a + d.visits.reduce((b, v) => b + overlap(v.t0, v.t1 ?? now, 0, end), 0), 0) / (this.doors.length * end) : null,
+      hours, laborHours, labor, equipment, detention, cost, costPerPallet: pallets ? cost / pallets : null, finished: this.done,
+    };
+  }
+}
+return { DockSim };
+})();
+modules['src/score.js'] = (() => {
+// Benchmarks for a day at the dock, and the runs that compare set-ups.
+const { SETUPS } = modules['src/config.js'];
+const { applyMix, drawDay } = modules['src/schedule.js'];
+const { DockSim } = modules['src/sim.js'];
+
+// good: the target. warn: past this the value misses instead of being close.
+const BENCHMARKS = {
+  driverTurn: { label: 'Turn time, trucks with a driver', unit: 'min', good: 120, warn: 150, value: k => k.driver.turn },
+  avTurn: { label: 'Turn time, driverless trucks', unit: 'min', good: 60, warn: 120, value: k => k.av.turn },
+  held: { label: 'Trucks held past free time', unit: '%', good: 10, warn: 20, value: k => k.all.heldPct },
+  toEmpty: { label: 'Arrival to empty trailer', unit: 'min', good: 240, warn: 360, value: k => k.toEmpty },
+  unload: { label: 'Unloading capacity used', unit: '%', good: 85, warn: 95, value: k => k.unloadUse },
+};
+function grade(key, k) {
+  const b = BENCHMARKS[key], v = b.value(k);
+  return v == null ? null : v <= b.good + 1e-9 ? 'good' : v <= b.warn + 1e-9 ? 'warn' : 'bad';
+}
+function summary(k) {
+  const g = Object.keys(BENCHMARKS).map(key => grade(key, k)).filter(Boolean);
+  return { met: g.filter(x => x === 'good').length, of: g.length };
+}
+
+const buildDay = (base, cfg, seed) => drawDay(applyMix(base, cfg), cfg, seed);
+const runDay = (base, cfg, seed) => new DockSim(buildDay(base, cfg, seed), cfg).finish().kpis();
+
+// The average of several days. days: [{ base, seed }]
+function average(days, cfg) {
+  const runs = days.map(d => runDay(d.base, cfg, d.seed));
+  const mean = f => { const v = runs.map(f).filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const part = g => ({ turn: mean(k => k[g].turn), heldPct: mean(k => k[g].heldPct) });
+  const out = { driver: part('driver'), av: part('av'), all: part('all'), finished: runs.every(k => k.finished), runs };
+  for (const f of ['toEmpty', 'toEmptyMax', 'unloadUse', 'yardUse', 'labor', 'laborHours', 'equipment', 'detention', 'cost', 'night', 'turnedAway']) out[f] = mean(k => k[f]);
+  return out;
+}
+
+const compareSetups = (days, cfg) => [
+  ...Object.entries(SETUPS).map(([key, s]) => ({ key, name: s.name, k: average(days, { ...cfg, ...s.set }) })),
+  { key: 'yours', name: 'On screen now', k: average(days, cfg) },
+];
+
+// Driverless share from 0 to 100% for the two ways a driverless truck can hand over its trailer.
+function sweepShare(days, cfg, step = 10) {
+  const shares = Array.from({ length: Math.floor(100 / step) + 1 }, (_, i) => i * step);
+  return { shares, drop: shares.map(share => average(days, { ...cfg, share, avMode: 'drop' })), door: shares.map(share => average(days, { ...cfg, share, avMode: 'door' })) };
+}
+return { BENCHMARKS, grade, summary, buildDay, runDay, average, compareSetups, sweepShare };
+})();
+modules['src/ui/charts.js'] = (() => {
+// A small line chart in SVG with a crosshair tooltip.
+const NS = 'http://www.w3.org/2000/svg';
+const niceMax = v => { const p = 10 ** Math.floor(Math.log10(v || 1)); return [1, 1.2, 1.6, 2, 3, 4, 5, 6, 8, 10].map(m => m * p).find(m => m >= v); };
+
+// series: [{ name, color, dash, values }]
+function lineChart(host, { title, note, x, xLabel, series, format, target }) {
+  const W = 420, H = 210, L = 44, R = 12, T = 12, B = 30;
+  const max = niceMax(Math.max(target?.value ?? 0, ...series.flatMap(s => s.values.filter(v => v != null)))), X = i => L + i / (x.length - 1) * (W - L - R), Y = v => T + (1 - v / max) * (H - T - B);
+  let s = '';
+  for (let k = 0; k <= 4; k++) s += `<line x1="${L}" x2="${W - R}" y1="${Y(max * k / 4)}" y2="${Y(max * k / 4)}" stroke="rgba(255,255,255,.08)"/><text x="${L - 6}" y="${Y(max * k / 4) + 4}" text-anchor="end">${format(max * k / 4)}</text>`;
+  x.forEach((v, i) => { if (i % 2 === 0) s += `<text x="${X(i)}" y="${H - 12}" text-anchor="middle">${xLabel(v)}</text>`; });
+  if (target) s += `<line x1="${L}" x2="${W - R}" y1="${Y(target.value)}" y2="${Y(target.value)}" stroke="#96958f" stroke-dasharray="4 3"/><text x="${L + 4}" y="${Y(target.value) - 5}">${target.label}</text>`;
+  for (const { values, color, dash } of series) {
+    const pts = values.map((v, i) => v == null ? null : `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).filter(Boolean);
+    s += `<polyline points="${pts.join(' ')}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"${dash ? ' stroke-dasharray="6 4"' : ''}/>`;
+  }
+  s += `<line class="cross" y1="${T}" y2="${H - B}" stroke="rgba(255,255,255,.35)" visibility="hidden"/>`;
+  host.innerHTML = `<h3>${title}</h3><p>${note}</p><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}. ${note}">${s}</svg><div class="legend flat">${series.map(q => `<span><svg width="18" height="8" aria-hidden="true" style="width:18px"><line x1="0" x2="18" y1="4" y2="4" stroke="${q.color}" stroke-width="2"${q.dash ? ' stroke-dasharray="5 3"' : ''}/></svg>${q.name}</span>`).join('')}</div><div class="tip" hidden></div>`;
+  const svg = host.querySelector('svg'), cross = host.querySelector('.cross'), tip = host.querySelector('.tip');
+  svg.addEventListener('pointermove', e => {
+    const r = svg.getBoundingClientRect(), i = Math.max(0, Math.min(x.length - 1, Math.round(((e.clientX - r.left) / r.width * W - L) / (W - L - R) * (x.length - 1))));
+    cross.setAttribute('x1', X(i)); cross.setAttribute('x2', X(i)); cross.setAttribute('visibility', 'visible');
+    svg.querySelectorAll('circle').forEach(c => c.remove());
+    for (const q of series) if (q.values[i] != null) { const c = document.createElementNS(NS, 'circle'); for (const [a, v] of [['cx', X(i)], ['cy', Y(q.values[i])], ['r', 4], ['fill', q.color], ['stroke', '#141518'], ['stroke-width', 2]]) c.setAttribute(a, v); svg.append(c); }
+    tip.innerHTML = `<b>${xLabel(x[i])} driverless</b>${series.map(q => `<br>${q.name}: ${q.values[i] == null ? 'none' : format(q.values[i])}`).join('')}`;
+    tip.hidden = false; const at = X(i) / W * r.width; tip.style.left = `${at > r.width / 2 ? at - tip.offsetWidth - 10 : at + 10}px`; tip.style.top = '50px';
+  });
+  svg.addEventListener('pointerleave', () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); svg.querySelectorAll('circle').forEach(c => c.remove()); });
+}
+return { lineChart };
+})();
+modules['src/ui/draw.js'] = (() => {
+// The live site view and the door timeline, both on canvas.
+const { DAY } = modules['src/config.js'];
+const { SITE } = modules['src/site.js'];
+const { clock } = modules['src/time.js'];
+
+const COLORS = { driver: '#3987e5', av: '#199e70', both: '#ecebe8', auto: '#199e70', yard: '#e8a90c', crit: '#e05252', ink: '#ecebe8', muted: '#96958f', empty: '#4a4c53' };
+const DISPLAY = "'Barlow Condensed','Arial Narrow',sans-serif", MONO = "'IBM Plex Mono',monospace";
+const { W, H, bx0, bx1, by0, by1, rx0, rx1, ry0, ry1, parkY, roadY, gateY, gateIn, gateOut } = SITE;
+
+function fit(canvas, height, view) {   // match the canvas to its size on screen; view is the width in drawing units
+  const dpr = Math.min(2, window.devicePixelRatio || 1), w = canvas.clientWidth || 800, h = typeof height === 'function' ? height(w) : height;
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); canvas.style.height = `${h}px`; }
+  const g = canvas.getContext('2d'), k = dpr * (view ? w / view : 1);
+  g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, view ?? w, view ? h * view / w : h);
+  return { g, w, h };
+}
+const box = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
+function label(g, text, x, y, { size = 5.5, font = DISPLAY, weight = 600, color = COLORS.muted, align = 'center' } = {}) {
+  g.font = `${weight} ${size}px ${font}`; g.fillStyle = color; g.textAlign = align; g.fillText(text, x, y);
+}
+
+/* ---------- vehicles ---------- */
+// Trailers standing in the yard or at a door, then trucks. A towed trailer sits behind its yard tractor.
+function visibleUnits(sim, t) {
+  const out = [], seen = new Set(), add = (u, p) => { if (!seen.has(u)) { seen.add(u); out.push({ u, ...p }); } };
+  const place = u => { if (!u.tow) return sim.posAt(u, t); const p = sim.posAt(u.tow, t); return { x: p.x - Math.cos(p.h) * 10, y: p.y - Math.sin(p.h) * 10, h: p.h }; };
+  for (const T of sim.tractors) if (T.towing) add(T.towing, place(T.towing));
+  for (const s of [...sim.stalls, ...sim.doors]) if (s.unit && s.unit.trailer) add(s.unit, place(s.unit));
+  let inside = 0, queued = 0;
+  for (const u of sim.trucks) {
+    if (u.st === 'scheduled' || u.st === 'gone') continue;
+    if (u.st === 'gateQueue') { add(u, { x: gateOut + 22 + queued++ * 24, y: roadY, h: Math.PI }); continue; }
+    const p = sim.posAt(u, t);
+    if (u.st === 'waiting') { add(u, { x: rx1, y: ry1 - 24 - inside++ * 34, h: -Math.PI / 2 }); continue; }   // line up on the ring road
+    add(u, p);
+  }
+  return out;
+}
+function drawUnit(g, { u, x, y, h }, sim, t, selected) {
+  const color = u.driverless ? COLORS.av : COLORS.driver;
+  g.save(); g.translate(x, y); g.rotate(h - Math.PI / 2);
+  if (!u.bare) {
+    g.fillStyle = u.empty ? COLORS.empty : color; box(g, -4.2, -24, 8.4, 30, 1.2); g.fill();
+    if (u.st === 'unloading') { const left = 1 - Math.min(1, (t - u.tl.start) / u.tl.need); g.fillStyle = 'rgba(255,255,255,.9)'; g.fillRect(-3, -22 + 26 * (1 - left), 1.6, 26 * left); }
+  }
+  if (!u.trailer) {
+    g.fillStyle = u.driverless ? '#7fd3b3' : '#d6d4cf'; box(g, -3.8, 7, 7.6, 7.5, 1.5); g.fill();
+    if (u.driverless) { g.fillStyle = '#0c0d0f'; g.beginPath(); g.arc(-2.5, 12.5, 0.9, 0, 7); g.arc(2.5, 12.5, 0.9, 0, 7); g.fill(); }   // sensors instead of a windscreen
+    else { g.fillStyle = '#0c0d0f'; g.fillRect(-2.8, 11.5, 5.6, 1.8); }
+    const past = u.tl.arrive != null && u.tl.out == null && t - u.tl.arrive > sim.cfg.free;
+    if (past || selected) { g.strokeStyle = past ? COLORS.crit : COLORS.ink; g.lineWidth = 1.3; if (u.bare) box(g, -5.6, 5.5, 11.2, 11, 2); else box(g, -5.6, -25.4, 11.2, 41.4, 2); g.stroke(); }
+  } else {
+    g.fillStyle = COLORS.muted; g.fillRect(-1, 6, 2, 3);
+    if (selected) { g.strokeStyle = COLORS.ink; g.lineWidth = 1.3; box(g, -5.6, -25.4, 11.2, 35, 2); g.stroke(); }
+  }
+  g.restore();
+}
+
+/* ---------- site ---------- */
+const VIEW = W + 8;
+function drawYard(canvas, sim, t, selected) {
+  const { g } = fit(canvas, w => Math.round(w * H / VIEW), VIEW);
+  g.save(); g.translate(4, 0);
+  // ground, ring road, gate lanes, public road
+  g.fillStyle = '#121316'; g.fillRect(rx0 - 12, 0, gateOut + 14 - (rx0 - 12), gateY + 6);
+  g.strokeStyle = '#212328'; g.lineWidth = 14; g.strokeRect(rx0, ry0 + 1, rx1 - rx0, ry1 - ry0 - 1);
+  g.strokeStyle = 'rgba(250,178,25,.2)'; g.lineWidth = 0.6; g.setLineDash([4, 4]); g.strokeRect(rx0, ry0 + 1, rx1 - rx0, ry1 - ry0 - 1); g.setLineDash([]);
+  g.fillStyle = '#212328'; g.fillRect(gateIn - 6, ry1 - 7, gateOut - gateIn + 12, roadY - ry1 + 7); g.fillRect(rx1, ry1 - 7, gateOut - rx1, 14);
+  g.fillStyle = '#17181b'; g.fillRect(-10, roadY - 8, W + 20, 16);
+  g.strokeStyle = 'rgba(255,255,255,.13)'; g.lineWidth = 0.6; g.setLineDash([5, 4]); g.beginPath(); g.moveTo(-10, roadY); g.lineTo(W + 10, roadY); g.moveTo((gateIn + gateOut) / 2, ry1 + 6); g.lineTo((gateIn + gateOut) / 2, roadY - 8); g.stroke(); g.setLineDash([]);
+  label(g, sim.cfg.autoGate ? 'AUTO GATE' : 'GATE', gateOut + 9, gateY - 2, { align: 'left' });
+  const checking = sim.gate.busy; g.strokeStyle = checking ? COLORS.crit : '#4ade80'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(gateIn - 6, gateY - 16); g.lineTo(gateIn + 6, gateY - 16); g.stroke();
+  // stalls and launch pads
+  for (const s of sim.stalls) { g.strokeStyle = 'rgba(255,255,255,.15)'; g.lineWidth = 0.6; g.strokeRect(s.x - 6, parkY - 16, 12, 44); label(g, s.id, s.x, parkY + 34, { size: 4.4, font: MONO, weight: 500 }); }
+  label(g, 'YARD', rx0 - 10, parkY + 34, { size: 6, align: 'left' });
+  for (const p of sim.pads) { g.strokeStyle = 'rgba(25,158,112,.75)'; g.setLineDash([2, 1.5]); g.strokeRect(p.x - 6, parkY - 16, 12, 44); g.setLineDash([]); label(g, p.id, p.x, parkY + 34, { size: 4.4, font: MONO, weight: 500 }); }
+  label(g, 'LAUNCH PADS', 300 - 6, parkY + 41, { size: 5, align: 'left' });
+  // building
+  const night = !sim.onShift(t); g.fillStyle = night ? '#16171b' : '#1f2025'; g.fillRect(bx0, by0, bx1 - bx0, by1 - by0); g.strokeStyle = 'rgba(255,255,255,.24)'; g.lineWidth = 0.7; g.strokeRect(bx0, by0, bx1 - bx0, by1 - by0);
+  const cx = (bx0 + bx1) / 2, cy = (by0 + by1) / 2;
+  label(g, 'WAREHOUSE', cx, cy, { size: 9, color: 'rgba(236,235,232,.34)' });
+  const crews = sim.unloaders.filter(w => !w.robot), robots = sim.unloaders.filter(w => w.robot), working = l => l.filter(w => w.unit).length;
+  label(g, [`${working(crews)} of ${crews.length} crews working${night ? ' · off shift' : ''}`, robots.length ? `${working(robots)} of ${robots.length} robots working` : ''].filter(Boolean).join(' · '), cx, cy + 9, { size: 5.5, color: 'rgba(236,235,232,.6)' });
+  // doors
+  for (const d of sim.doors) {
+    const flat = d.ny !== 0, c = COLORS[d.type];
+    g.fillStyle = c; g.globalAlpha = d.unit ? 1 : 0.4;
+    if (flat) g.fillRect(d.x - 4.5, d.ny > 0 ? d.y - 2.2 : d.y, 9, 2.2); else g.fillRect(d.nx > 0 ? d.x - 2.2 : d.x, d.y - 4.5, 2.2, 9);
+    g.globalAlpha = 1; label(g, d.id, d.x - d.nx * 7, d.y - d.ny * 5 + 1.5, { size: 4.4, font: MONO, weight: 500, color: '#c4c3bf' });
+  }
+  for (const v of visibleUnits(sim, t)) drawUnit(g, v, sim, t, selected === v.u.key);
+  for (const T of sim.tractors) {
+    const p = sim.posAt(T, t); g.save(); g.translate(p.x, p.y); g.rotate(p.h - Math.PI / 2); g.fillStyle = COLORS.yard; g.globalAlpha = sim.cfg.autoYard || !night || T.task ? 1 : 0.4; box(g, -3.4, -3, 6.8, 7.5, 1.4); g.fill(); g.restore();
+  }
+  g.restore();
+}
+const toSite = (canvas, e) => { const r = canvas.getBoundingClientRect(), k = VIEW / r.width; return { x: (e.clientX - r.left) * k - 4, y: (e.clientY - r.top) * k }; };
+function unitAt(sim, t, p) {
+  let best = null, reach = 15;
+  for (const v of visibleUnits(sim, t)) { const back = v.u.bare ? -10 : 8, d = Math.hypot(v.x - Math.cos(v.h) * back - p.x, v.y - Math.sin(v.h) * back - p.y); if (d < reach) { reach = d; best = v.u; } }
+  return best;
+}
+
+/* ---------- door timeline ---------- */
+function drawGantt(canvas, sim, t) {
+  const rowH = 22, top = 22, left = 34, right = 8, { g, w } = fit(canvas, top + sim.doors.length * rowH + 4);
+  const span = Math.max(DAY, Math.min(t, 2 * DAY)), X = m => left + Math.max(0, Math.min(span, m)) / span * (w - left - right), bottom = top + sim.doors.length * rowH;
+  const c = sim.cfg; g.fillStyle = 'rgba(255,255,255,.035)';
+  for (const d of [-1, 0, 1]) { const a = X(d * DAY + c.shiftStart * 60), b = X(d * DAY + (c.shiftStart + c.shiftHours) * 60); if (b > a) g.fillRect(a, top - 4, b - a, bottom - top + 4); }
+  g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,.07)';
+  for (let h = 0; h <= span / 60; h += span > DAY ? 6 : 3) { g.beginPath(); g.moveTo(X(h * 60), top - 4); g.lineTo(X(h * 60), bottom); g.stroke(); label(g, clock(h * 60 % DAY), Math.min(X(h * 60), w - 18), 12, { size: 10.5, font: MONO, weight: 500 }); }
+  sim.doors.forEach((d, i) => {
+    const y = top + i * rowH + 3, bh = rowH - 6; label(g, d.id, 4, y + 12, { size: 10.5, font: MONO, weight: 500, align: 'left' });
+    for (const v of d.visits) {
+      const x0 = X(v.t0), x1 = X(v.t1 ?? t); if (x1 <= x0) continue;
+      g.save(); g.beginPath(); g.rect(x0, y, x1 - x0, bh); g.clip(); g.fillStyle = '#1d1e22'; g.fillRect(x0, y, x1 - x0, bh); g.strokeStyle = '#4a4c53'; g.beginPath(); for (let k = x0 - bh; k < x1; k += 5) { g.moveTo(k, y + bh); g.lineTo(k + bh, y); } g.stroke(); g.restore();
+      if (v.start == null || v.start > t) continue;
+      const a = X(v.start), b = Math.max(a + 1, X(v.end ?? t)); g.fillStyle = v.u.driverless ? COLORS.av : COLORS.driver; g.beginPath(); g.roundRect(a, y, b - a - 1, bh, 2); g.fill();
+      const name = v.u.id.replace(/^IN-/, ''); g.font = '600 10px sans-serif'; if (b - a > g.measureText(name).width + 6) label(g, name, a + 4, y + 12, { size: 10, font: "'IBM Plex Sans',sans-serif", color: '#fff', align: 'left' });
+    }
+  });
+  if (t < span) { g.strokeStyle = COLORS.ink; g.lineWidth = 1.5; g.beginPath(); g.moveTo(X(t), top - 6); g.lineTo(X(t), bottom); g.stroke(); }
+}
+return { COLORS, fit, visibleUnits, VIEW, drawYard, toSite, unitAt, drawGantt };
+})();
+modules['src/ui/app.js'] = (() => {
+const { DAY, DEFAULTS, RANGES, SETUPS } = modules['src/config.js'];
+const { readTrucks, writeTrucks } = modules['src/csv.js'];
+const { applyMix, sampleDay } = modules['src/schedule.js'];
+const { BENCHMARKS, buildDay, compareSetups, grade, summary, sweepShare } = modules['src/score.js'];
+const { DockSim } = modules['src/sim.js'];
+const { LAYOUTS, doorGroups } = modules['src/site.js'];
+const { clock } = modules['src/time.js'];
+const { lineChart } = modules['src/ui/charts.js'];
+const { COLORS, drawGantt, drawYard, toSite, unitAt } = modules['src/ui/draw.js'];
+
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const int = n => Math.round(n).toLocaleString('en-US'), usd = n => `$${int(n)}`;
+const mins = v => v == null ? '–' : v >= 600 ? `${(v / 60).toFixed(1)} h` : `${Math.round(v)} min`, pct = v => v == null ? '–' : `${Math.round(v)}%`;
+const press = (list, on) => list.forEach(b => b.setAttribute('aria-pressed', String(on(b))));
+
+const FIRST_SEED = 2026, DAYS = 10;
+const cfg = { ...DEFAULTS, ...SETUPS.yard.set };
+const state = { seed: FIRST_SEED, base: null, own: null, sim: null, clock: 0, speed: 180, playing: !matchMedia('(prefers-reduced-motion: reduce)').matches, selected: null, tab: 'compare' };
+
+/* ---------- running a day ---------- */
+const baseFor = seed => state.own ?? sampleDay(seed, cfg.volume);
+const averageDays = () => Array.from({ length: DAYS }, (_, i) => ({ base: baseFor(state.seed + i), seed: state.seed + i }));
+function restart(play = true) {
+  state.base = baseFor(state.seed); state.sim = new DockSim(buildDay(state.base, cfg, state.seed), { ...cfg }); state.clock = 0; state.selected = null;
+  if (play) setPlaying(!matchMedia('(prefers-reduced-motion: reduce)').matches);
+  syncControls(); renderTrucks(); renderTab(); renderLive();
+}
+let pending = 0;
+const changed = () => { clearTimeout(pending); pending = setTimeout(restart, 150); };
+function setPlaying(on) { state.playing = on; $('#play').textContent = on ? 'Pause' : state.sim?.done ? 'Replay' : 'Play'; }
+
+/* ---------- settings ---------- */
+const UNITS = {
+  share: v => `${v}%`, dropShare: v => `${v}%`, late: v => `${v}%`, assist: v => `${v}%`, driverSpread: v => `± ${v} min`, avSpread: v => `± ${v} min`,
+  assistMin: v => `${v} min`, gateManual: v => `${v} min`, gateAuto: v => `${v} min`, launchMin: v => `${v} min`, shiftHours: v => `${v} h`, shiftStart: v => clock(v * 60),
+  free: v => `${v / 60} h`, detRate: v => `$${v}/h`, wage: v => `$${v.toFixed(2)}/h`, robotDay: v => `$${v}/day each`, yardDay: v => `$${v}/day each`, gateDay: v => `$${v}/day`,
+};
+const show = key => (UNITS[key] ?? String)(cfg[key]);
+for (const el of $$('[data-range]')) {
+  const key = el.dataset.range, [min, max, step] = RANGES[key];
+  el.className = 'f'; el.innerHTML = `<label for="${key}">${el.dataset.label}</label><output for="${key}"></output><input type="range" id="${key}" min="${min}" max="${max}" step="${step}">`;
+  el.querySelector('input').addEventListener('input', e => { cfg[key] = +e.target.value; el.querySelector('output').textContent = show(key); syncControls(); changed(); });
+}
+for (const key of ['aroundClock', 'autoYard', 'autoGate']) $(`#${key}`).addEventListener('change', e => { cfg[key] = e.target.checked; changed(); });
+for (const el of $$('[data-choice]')) el.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { cfg[el.dataset.choice] = b.dataset.v; changed(); syncControls(); } });
+$('#setups').innerHTML = Object.entries(SETUPS).map(([k, s]) => `<button data-k="${k}"><b>${s.name}</b>${s.text}</button>`).join('');
+$('#setups').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { Object.assign(cfg, SETUPS[b.dataset.k].set); restart(); } });
+$('#lays').innerHTML = Object.entries(LAYOUTS).map(([k, L]) => `<button data-k="${k}" title="${L.text}"><span class="pic"></span>${L.name}</button>`).join('');
+$('#lays').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { cfg.layout = b.dataset.k; restart(); } });
+
+function layoutIcon(key) {
+  let s = '<svg viewBox="0 0 60 36" aria-hidden="true"><rect x="13" y="8" width="34" height="19" rx="1.5" fill="#24262c" stroke="rgba(255,255,255,.35)" stroke-width=".8"/>';
+  const groups = doorGroups({ ...cfg, layout: key, doors: 6, autoDoors: 3 }), front = groups.filter(g => g[0] === 'S').reduce((n, g) => n + g[2], 0); let i = 0;
+  for (const [wall, type, n] of groups) for (let k = 0; k < n; k++) {
+    s += wall === 'E' ? `<rect x="47" y="${11 + k * 5}" width="4" height="3.4" rx=".5" fill="${COLORS[type]}"/>` : `<rect x="${wall === 'N' ? 23 + k * 5 : 30 - front * 2.5 + i++ * 5 + 0.8}" y="${wall === 'N' ? 4 : 27}" width="3.4" height="4" rx=".5" fill="${COLORS[type]}"/>`;
+  }
+  return `${s}</svg>`;
+}
+function syncControls() {
+  for (const el of $$('[data-range]')) { const key = el.dataset.range; el.querySelector('input').value = cfg[key]; el.querySelector('output').textContent = show(key); }
+  for (const key of ['aroundClock', 'autoYard', 'autoGate']) $(`#${key}`).checked = cfg[key];
+  for (const el of $$('[data-choice]')) press([...el.children], b => b.dataset.v === cfg[el.dataset.choice]);
+  press($$('#setups button'), b => Object.entries(SETUPS[b.dataset.k].set).every(([k, v]) => cfg[k] === v));
+  $$('#lays button').forEach(b => { b.querySelector('.pic').innerHTML = layoutIcon(b.dataset.k); }); press($$('#lays button'), b => b.dataset.k === cfg.layout);
+  const auto = $('[data-range=autoDoors]'), shared = cfg.layout === 'shared', input = auto.querySelector('input');
+  input.max = cfg.doors - 1; if (cfg.autoDoors > cfg.doors - 1) { cfg.autoDoors = cfg.doors - 1; auto.querySelector('output').textContent = show('autoDoors'); }
+  input.value = cfg.autoDoors; input.disabled = shared; auto.classList.toggle('off', shared);
+  const volume = $('[data-range=volume]'); volume.querySelector('input').disabled = !!state.own; volume.classList.toggle('off', !!state.own); if (state.own) volume.querySelector('output').textContent = state.own.length;
+  $('#layHint').textContent = LAYOUTS[cfg.layout].text;
+}
+
+/* ---------- playback ---------- */
+$('#speed').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { state.speed = +b.dataset.v; press($$('#speed button'), x => x === b); } });
+$('#play').onclick = () => { if (state.sim.done) { restart(); setPlaying(true); } else setPlaying(!state.playing); };
+$('#restart').onclick = () => { restart(); setPlaying(true); };
+$('#end').onclick = () => { state.sim.finish(); state.clock = state.sim.t; setPlaying(false); renderLive(); };
+let last = performance.now(), painted = 0;
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now; const sim = state.sim;
+  if (state.playing) {
+    state.clock += dt * state.speed / 60; sim.advance(state.clock);
+    if (sim.done || state.clock > 3 * DAY) { setPlaying(false); renderLive(); }
+  }
+  drawYard($('#yard'), sim, state.clock, state.selected);
+  if (now - painted > 250) { painted = now; renderLive(); }
+  requestAnimationFrame(frame);
+}
+
+/* ---------- live panels ---------- */
+const WORD = { good: '✓ meets', warn: '! close', bad: '✕ misses' };
+const pill = g => g ? `<span class="pill ${g}">${WORD[g]}</span>` : '';
+const target = key => `target ≤ ${BENCHMARKS[key].good}${BENCHMARKS[key].unit === '%' ? '%' : ' min'}`;
+function renderLive() {
+  const sim = state.sim, k = sim.kpis(), c = sim.cfg; $('#clock').textContent = clock(state.clock);
+  const s = summary(k), worst = Object.keys(BENCHMARKS).filter(key => grade(key, k) === 'bad'), close = Object.keys(BENCHMARKS).filter(key => grade(key, k) === 'warn');
+  const stuck = !k.finished && state.clock >= 3 * DAY - 1, names = l => l.map(key => BENCHMARKS[key].label.toLowerCase()).join(', ');
+  $('#verdict').innerHTML = `<div class="verdict ${stuck || worst.length ? 'bad' : close.length ? 'warn' : s.of ? 'good' : ''}">${stuck ? 'This dock cannot keep up: trailers from today are still full two days later. Add crews, robots or doors.' : !s.of ? 'Nothing to score yet.' : `${k.finished ? 'Full day' : 'So far'}: meets ${s.met} of ${s.of} targets.${worst.length ? ` Misses: ${names(worst)}.` : ''}${close.length ? ` Close: ${names(close)}.` : ''}`}</div>`;
+  const tile = (label, value, sub, key, full) => `<div class="k${full ? ' full' : ''}">${label}<div class="v">${value}</div>${sub}${key ? `<br>${pill(grade(key, k))}` : ''}</div>`;
+  const num = v => v == null ? '–' : `${Math.round(v)}<small>min</small>`;
+  $('#kpis').innerHTML = [
+    tile('Trailers emptied', `${k.unloaded}<small>of ${k.total}</small>`, `${int(k.pallets)} pallets`),
+    tile('Arrived off shift', `${k.night}<small>trucks</small>`, 'while no crew was working'),
+    tile('Turn time, with driver', num(k.driver.turn), target('driverTurn'), 'driverTurn'),
+    tile('Turn time, driverless', num(k.av.turn), target('avTurn'), 'avTurn'),
+    tile('Held past free time', pct(k.all.heldPct), `${k.all.held} of ${k.arrived} trucks`, 'held'),
+    tile('Arrival to empty trailer', num(k.toEmpty), `longest ${mins(k.toEmptyMax)}`, 'toEmpty'),
+    tile('Unloading capacity used', pct(k.unloadUse), [k.crewUse != null && `crews ${pct(k.crewUse)}`, k.robotUse != null && `robots ${pct(k.robotUse)}`].filter(Boolean).join(' · '), 'unload'),
+    tile('Yard tractors busy', pct(k.yardUse), `doors occupied ${pct(k.doorUse)}${k.turnedAway ? ` · ${k.turnedAway} could not drop` : ''}`),
+    tile(k.finished ? 'Dock cost, full day' : 'Dock cost so far', usd(k.cost), `labor ${usd(k.labor)} · equipment ${usd(k.equipment)} · detention ${usd(k.detention)}${k.costPerPallet ? ` · $${k.costPerPallet.toFixed(2)} a pallet` : ''}`, null, true),
+  ].join('');
+  const dot = { driver: COLORS.driver, av: COLORS.av, warn: '#fab219', bad: COLORS.crit, info: COLORS.muted };
+  const feed = sim.log.filter(e => e.t >= 0).slice(0, 40).map(e => `<li><time>${clock(e.t % DAY)}</time><i style="background:${dot[e.kind]}"></i><span>${esc(e.text)}</span></li>`).join('') || '<li><time></time><i></i><span>Nothing yet.</span></li>';
+  if (feed !== renderLive.feed) { renderLive.feed = feed; $('#feed').innerHTML = feed; }
+  renderCard(); if (state.tab === 'trucks') updateTrucks();
+  drawGantt($('#gantt'), sim, state.clock);
+}
+const STATUS = {
+  scheduled: 'Scheduled', gateQueue: 'In the gate queue', gate: 'Checking in', toDrop: 'Parking its trailer', waiting: 'Waiting for a door', toDoor: 'Backing in', docked: 'At the door, waiting to be unloaded', unloading: 'Unloading',
+  paperwork: 'Signing out', hooking: 'Hooking up an empty', padQueue: 'Waiting for a launch pad', toPad: 'Going to a launch pad', launchCheck: 'Launch inspection', leaving: 'Leaving', gone: 'Left the site',
+  fetching: 'Being moved to a door', pull: 'Empty, still at the door', pulling: 'Being moved to the yard', empty: 'Empty, in the yard', claimed: 'Empty, being picked up',
+};
+const truckOf = key => state.sim.trucks.find(u => u.key === key);
+function renderCard() {
+  const u = state.selected && truckOf(state.selected), row = (l, v) => `<div class="row"><b>${l}</b><span>${v}</span></div>`;
+  if (!u) { $('#card').innerHTML = '<h2>Selected truck</h2><p class="hint">Click a truck in the yard or a row in the truck list.</p>'; return; }
+  const on = u.tl.arrive != null, box = u.dropped;
+  $('#card').innerHTML = `<h2>${esc(u.id)}</h2>${row('Type', u.driverless ? 'Driverless' : 'With driver')}${row('Carrier', esc(u.carrier))}${row('Appointment', clock((u.appt + DAY) % DAY))}${row('Arrived', on ? clock((u.tl.arrive + DAY) % DAY) : 'Not yet')}${row('Pallets', u.pallets)}${row('Truck', STATUS[u.st])}${box ? row('Trailer', STATUS[box.st] ?? 'Left the site') : ''}${on ? row('Truck time on site', mins((u.tl.out ?? state.clock) - u.tl.arrive)) : ''}${u.assist ? row('Remote help', `${u.assist} min`) : ''}`;
+}
+const yard = $('#yard'), tip = $('#tip');
+yard.addEventListener('pointermove', e => {
+  const u = unitAt(state.sim, state.clock, toSite(yard, e)); yard.style.cursor = u ? 'pointer' : ''; tip.hidden = !u; if (!u) return;
+  tip.innerHTML = `<b>${esc(u.id)}</b> · ${u.trailer ? 'trailer' : u.driverless ? 'driverless' : 'with driver'}<br>${STATUS[u.st]}<br><span>${u.pallets} pallets${u.empty ? ' delivered' : ''}</span>`;
+  const r = yard.closest('.yard').getBoundingClientRect(); tip.style.left = `${Math.min(e.clientX - r.left + 12, r.width - 220)}px`; tip.style.top = `${e.clientY - r.top + 12}px`;
+});
+yard.addEventListener('pointerleave', () => { tip.hidden = true; });
+yard.addEventListener('click', e => { const u = unitAt(state.sim, state.clock, toSite(yard, e)); state.selected = u ? u.key : null; renderCard(); });
+
+/* ---------- tabs ---------- */
+$$('.tabs button').forEach(b => { b.onclick = () => { state.tab = b.dataset.t; $$('.tabs button').forEach(x => x.setAttribute('aria-selected', String(x === b))); $$('[data-tab]').forEach(p => { p.hidden = p.dataset.tab !== state.tab; }); renderTab(); }; });
+function renderTab() { if (state.tab === 'compare') renderCompare(); else if (state.tab === 'share') renderShare(); else updateTrucks(); }
+
+const ROWS = [
+  ['Turn time, with driver', k => mins(k.driver.turn), 'driverTurn'], ['Turn time, driverless', k => mins(k.av.turn), 'avTurn'], ['Trucks held past free time', k => pct(k.all.heldPct), 'held'],
+  ['Arrival to empty trailer', k => mins(k.toEmpty), 'toEmpty'], ['Longest, on the worst day', k => mins(Math.max(...k.runs.map(r => r.toEmptyMax ?? 0)))], ['Unloading capacity used', k => pct(k.unloadUse), 'unload'],
+  ['Trucks received off shift', k => k.night.toFixed(1)], ['Labor hours a day', k => int(k.laborHours)], ['Labor', k => usd(k.labor)], ['Equipment', k => usd(k.equipment)], ['Detention', k => usd(k.detention)], ['Dock cost a day', k => usd(k.cost)],
+];
+function renderCompare() {
+  const list = compareSetups(averageDays(), cfg), by = key => list.find(x => x.key === key).k, today = by('today'), same = by('arrivals'), yardK = by('yard'), lights = by('lights');
+  const change = (a, b, f) => f(a) === f(b) ? `stay at ${f(a)}` : `go from ${f(a)} to ${f(b)}`;
+  $('#cmpLead').innerHTML = `The same trucks through each set-up, averaged over ${DAYS} days. Putting driverless trucks on today's dock makes trucks held past free time ${change(today.all.heldPct, same.all.heldPct, pct)}. With a drop yard and an automated gate a driverless truck turns in <b>${mins(yardK.av.turn)}</b> instead of ${mins(same.av.turn)}, but trailers take ${mins(yardK.toEmpty)} to be emptied. Adding robots at night makes that <b>${mins(lights.toEmpty)}</b>.`;
+  $('#cmp').innerHTML = `<table class="num"><thead><tr><th>Average day</th>${list.map(x => `<th${x.key === 'yours' ? ' class="you"' : ''}>${x.name}</th>`).join('')}</tr></thead><tbody>${ROWS.map(([name, f, key]) => `<tr><th scope="row">${name}${key ? ` <span class="hint">${target(key).replace('target ', '')}</span>` : ''}</th>${list.map(x => { const g = key && grade(key, x.k); return `<td class="${g ?? ''}${x.key === 'yours' ? ' you' : ''}">${g ? `${WORD[g][0]} ` : ''}${f(x.k)}</td>`; }).join('')}</tr>`).join('')}</tbody></table>${list.some(x => !x.k.finished) ? '<p class="hint">At least one set-up could not empty every trailer within two days, so its times are too low and its detention keeps growing.</p>' : ''}`;
+}
+function renderShare() {
+  const { shares, drop, door } = sweepShare(averageDays(), cfg);
+  const two = f => [{ name: 'Dropping the trailer', color: COLORS.av, values: drop.map(f) }, { name: 'Waiting at a door', color: '#9085e9', dash: true, values: door.map(f) }];
+  $('#shareLead').innerHTML = state.own?.some(t => t.fixedDriverless != null) ? 'Your list says which trucks are driverless, so only rows left blank change with the share.' : `Everything on the left stays the same except how many trucks are driverless and how they hand over. Averages over ${DAYS} days.`;
+  $('#charts').innerHTML = '<div class="chart"></div><div class="chart"></div><div class="chart"></div><div class="chart"></div>'; const [a, b, c, d] = $$('#charts .chart');
+  const common = { x: shares, xLabel: v => `${v}%` };
+  lineChart(a, { ...common, title: 'Turn time, driverless trucks', note: 'Minutes, by driverless share', series: two(k => k.av.turn), format: v => String(Math.round(v)), target: { value: BENCHMARKS.avTurn.good, label: 'target' } });
+  lineChart(b, { ...common, title: 'Trucks held past free time', note: 'Percent of all trucks', series: two(k => k.all.heldPct), format: v => `${Math.round(v)}%`, target: { value: BENCHMARKS.held.good, label: 'target' } });
+  lineChart(c, { ...common, title: 'Arrival to empty trailer', note: 'Minutes, average of all trailers', series: two(k => k.toEmpty), format: v => String(Math.round(v)), target: { value: BENCHMARKS.toEmpty.good, label: 'target' } });
+  lineChart(d, { ...common, title: 'Dock cost a day', note: 'Labor, equipment and detention', series: two(k => k.cost), format: v => `$${(v / 1000).toFixed(1)}k` });
+  $('#shareTable').innerHTML = `<table class="num"><thead><tr><th>Driverless share</th><th>Turn, drop</th><th>Turn, wait</th><th>Held, drop</th><th>Held, wait</th><th>To empty, drop</th><th>To empty, wait</th><th>Cost, drop</th><th>Cost, wait</th></tr></thead><tbody>${shares.map((s, i) => `<tr><th scope="row">${s}%</th>${[[k => mins(k.av.turn)], [k => pct(k.all.heldPct)], [k => mins(k.toEmpty)], [k => usd(k.cost)]].map(([f]) => `<td>${f(drop[i])}</td><td>${f(door[i])}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+}
+
+/* ---------- truck list ---------- */
+function renderTrucks() {
+  const mix = applyMix(state.base, cfg), tog = (f, on, a, b) => `<span class="tog"><button data-f="${f}" data-v="1" aria-pressed="${on}">${a}</button><button data-f="${f}" data-v="0" aria-pressed="${!on}">${b}</button></span>`;
+  $('#trucks').innerHTML = `<thead><tr><th>Truck</th><th>Carrier</th><th>Booked</th><th>Appointment</th><th>Pallets</th><th>Truck type</th><th>Hand-over</th><th>Status</th><th>On site</th></tr></thead><tbody>${mix.map(t => `<tr data-k="${esc(t.id)}"><td><b>${esc(t.id)}</b></td><td>${esc(t.carrier)}</td><td>${clock(t.booked)}</td><td>${clock(t.appt)}</td><td>${t.pallets}</td><td>${tog('fixedDriverless', t.driverless, 'Driverless', 'Driver')}</td><td>${t.driverless ? (t.mode === 'drop' ? 'Drops' : 'Waits') : tog('fixedMode', t.mode === 'drop', 'Drops', 'Waits')}</td><td class="st"></td><td class="on"></td></tr>`).join('')}</tbody>`;
+  updateTrucks();
+}
+function updateTrucks() {
+  for (const tr of $$('#trucks tr[data-k]')) {
+    const u = truckOf(`0|${tr.dataset.k}`); if (!u) continue;
+    tr.querySelector('.st').textContent = STATUS[u.st]; tr.querySelector('.on').textContent = u.tl.arrive != null ? mins((u.tl.out ?? state.clock) - u.tl.arrive) : ''; tr.classList.toggle('sel', state.selected === u.key);
+  }
+}
+$('#trucks').addEventListener('click', e => {
+  const tr = e.target.closest('tr[data-k]'); if (!tr) return; const b = e.target.closest('button');
+  if (!b) { state.selected = `0|${tr.dataset.k}`; renderCard(); updateTrucks(); return; }
+  state.own ??= state.base.map(t => ({ ...t })); const t = state.own.find(x => x.id === tr.dataset.k), on = b.dataset.v === '1';   // editing a sample day makes it the user's own list
+  t[b.dataset.f] = b.dataset.f === 'fixedMode' ? (on ? 'drop' : 'live') : on; $('#sample').hidden = false; restart();
+});
+$('#newDay').onclick = () => { state.own = null; state.seed++; $('#sample').hidden = true; $('#fileMsg').innerHTML = ''; restart(); };
+$('#sample').onclick = () => { state.own = null; $('#sample').hidden = true; $('#fileMsg').innerHTML = ''; restart(); };
+$('#save').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([writeTrucks(applyMix(state.base, cfg))], { type: 'text/csv' })); a.download = 'inbound_trucks.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
+$('#file').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return; const { trucks, errors } = readTrucks(await f.text()); e.target.value = '';
+  if (errors.length) { $('#fileMsg').innerHTML = `<div class="msg err">${esc(f.name)} was not loaded.<ul>${errors.slice(0, 8).map(x => `<li>${esc(x)}</li>`).join('')}${errors.length > 8 ? `<li>and ${errors.length - 8} more</li>` : ''}</ul></div>`; return; }
+  state.own = trucks; $('#sample').hidden = false; $('#fileMsg').innerHTML = `<div class="msg">Running ${trucks.length} trucks from ${esc(f.name)}. Rows with a blank driverless column follow the share on the left.</div>`; restart();
+});
+
+new ResizeObserver(() => state.sim && drawGantt($('#gantt'), state.sim, state.clock)).observe($('#gantt').parentElement);
+restart(); state.clock = 5.5 * 60; state.sim.advance(state.clock); renderLive();   // open just before the first shift, with the night's trailers in the yard
+requestAnimationFrame(frame);
+return {  };
+})();
+</script>
+</body>
+</html>
