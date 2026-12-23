@@ -1,12 +1,14 @@
 {
   "name": "automated-trucking-inbound-dock",
-  "version": "1.0.0",
-  "description": "Discrete-event simulator of an inbound dock that receives both driverless and conventional trucks",
+  "version": "2.0.0",
+  "description": "Handoff: a live 3D simulator of the site where driverless freight trucks arrive and last-mile delivery starts",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "node build.js",
-    "test": "node --test"
+    "test": "node --test",
+    "server": "node server/server.js",
+    "demo": "node server/demo.js"
   },
   "engines": {
     "node": ">=20"
