@@ -25,12 +25,13 @@ The same 40 trucks a day through four sites, averaged over ten simulated days wi
 - **Driverless trucks make an unchanged site slower.** They wait at a door like any other truck, then need an inspection before they can leave.
 - **Dropping the trailer is what frees the truck.** Time on site falls by half, and arrivals can spread over the night.
 - **Careful driving is not what slows a site down.** Self-driving trucks that move slower, keep more room and stop for people add about a minute to a 49-minute visit. The inspection before they leave takes 30.
+- **Loads going out need dropped trailers.** Loading 40% of the emptied trailers again adds an hour to every visit at the conventional site. At the lights-out hub it adds nothing, because a truck leaves with a trailer that was loaded before it came.
 - **A quick site means fewer trucks.** On a 240-mile route, 19 driverless trucks do the work of 34 with one driver each. They can run around the clock, and an extra hour at each end costs almost four more trucks.
 - **The best set-up is often smaller, not bigger.** For the driverless hub, the built-in search meets every target with 4 doors instead of 6 and cuts the daily cost by almost half. Equipment costs here are placeholders, so put in your own.
 
 ## What you can do
 
-- **Start with a question.** Can my site take driverless trucks? Do careful trucks cause a jam? How many trucks a day can it take? How many trucks does the route need? Does it survive a bad day? What is the cheapest way to run it?
+- **Start with a question.** Can my site take driverless trucks? Do careful trucks cause a jam? How many trucks a day can it take? Can it send loads out too? How many trucks does the route need? Does it survive a bad day? What is the cheapest way to run it?
 - **Set up the site** in short steps: trucks, how carefully they drive, security, doors and yard, last mile, robots and people, bad days, speeds and costs. Four ready-made sites get you started.
 - **Watch it run.** Every truck drives a real route: through the gate, across the yard, backing into a door. Vans load and leave on the other side of the building. Go to any minute of the day.
 - **See what a truck sees.** Click any vehicle and open its camera or its laser scanner. A panel says what it is doing, why, and which risks it is watching: people on foot, vehicles close by, the weather, the fleet link.
@@ -38,7 +39,7 @@ The same 40 trucks a day through four sites, averaged over ten simulated days wi
 - **Compare two sites live.** Drag a line across the picture to see your site and another one side by side, with the same trucks on the same clock.
 - **Follow one load.** A short tour plays one truck's day in about ten steps, from the highway to the van that delivers its parcels.
 - **Test it.** Break a door, stop a robot, start a snowstorm, cut the fleet link, or send a fake truck to the gate.
-- **Get the answer.** One page answers all six questions for your site. Each has a clear result, the numbers behind it, and the changes to make in order. One click puts them on your site.
+- **Get the answer.** One page answers all seven questions for your site. Each has a clear result, the numbers behind it, and the changes to make in order. One click puts them on your site.
 - **Share a report.** One file with a picture of your site, the answers and the numbers. It opens in any browser and prints on three pages.
 - **Pick your numbers.** The dashboard shows six at a time, with ready-made sets for the whole site, doors, last mile, yard and money.
 
@@ -54,7 +55,7 @@ New here? **Show me around** explains the page in seven stops.
 | **What the truck sees**, with its reasons and the risks it watches | **Traffic so far today**, with a post wherever a truck stopped or waited |
 | ![The answer to "Can my site take driverless trucks?"](docs/answer.jpg) | ![The site at dusk, with the numbers that matter below it](docs/screenshot.jpg) |
 | **An answer**, with what to change first | **The dashboard**, six numbers you choose |
-| ![Six questions about one site, each with its answer](docs/all-answers.jpg) | ![The first page of a report, with a picture of the site](docs/report.jpg) |
+| ![Seven questions about one site, each with its answer](docs/all-answers.jpg) | ![The first page of a report, with a picture of the site](docs/report.jpg) |
 | **All answers** for your site on one page | **A report** you can send to others |
 
 ## Connecting trucks
@@ -134,6 +135,7 @@ Every one of them can be changed in the tool.
 
 - The sample trucks are generated, not taken from a real site.
 - The simulation stops at the van's exit. Delivery routes are not planned. The highway only counts in the question about fleet size, and its fuel and driver costs are left out.
+- Freight going out stands ready behind the doors. Bringing it there from storage is not simulated.
 - Detention is charged the same way for driverless trucks as for trucks with a driver.
 - Sorting is modelled as a flow of pallets, not parcel by parcel.
 - Use it to compare sites, not to forecast cost.

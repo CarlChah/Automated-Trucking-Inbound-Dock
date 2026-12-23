@@ -13,6 +13,8 @@ export const DEFAULTS = {
   dropShare: 20,      // % of driver trucks that drop their trailer
   reefer: 15,         // % refrigerated: a temperature check at the door, and a limit on how long they may wait
   floor: 10,          // % floor-loaded: loose cases instead of pallets
+  outbound: 0,        // % of emptied trailers that are loaded again at the same door before they leave
+  outPallets: 20,     // pallets on each of those loads
   // the link between driverless trucks and the dock
   link: true,         // trucks share their arrival time and the dock tells them when to come
   security: 'strict', // see SECURITY
@@ -95,7 +97,7 @@ export const DEFAULTS = {
 
 // key: [min, max, step]
 export const RANGES = {
-  volume: [10, 90, 1], threat: [0, 30, 1], reviewMin: [5, 60, 5], share: [0, 100, 5], dropShare: [0, 100, 5], reefer: [0, 100, 5], floor: [0, 100, 5],
+  volume: [10, 90, 1], threat: [0, 30, 1], reviewMin: [5, 60, 5], share: [0, 100, 5], dropShare: [0, 100, 5], reefer: [0, 100, 5], floor: [0, 100, 5], outbound: [0, 100, 5], outPallets: [4, 30, 1],
   doors: [2, 12, 1], autoDoors: [1, 11, 1], stalls: [2, 16, 1], yardTractors: [1, 4, 1], pads: [1, 3, 1], staging: [60, 600, 20],
   crews: [0, 10, 1], shiftStart: [0, 12, 1], shiftHours: [8, 24, 8], rate: [10, 60, 2], caseRate: [100, 800, 25],
   robots: [0, 8, 1], robotRate: [6, 60, 2], caseRobots: [0, 6, 1], caseRobotRate: [200, 1000, 50],
