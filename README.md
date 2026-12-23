@@ -1,62 +1,87 @@
-# Automated Trucking Inbound Dock
+# Handoff
 
-**[Open the simulator](https://carlchah.github.io/Automated-Trucking-Inbound-Dock/)**
+**[Try it](https://claude.ai/artifact/6C8qvSuCPYsnWWddurBeCa)** · or download this repository and open `index.html`
 
-What has to change at a warehouse dock when some of the trucks arrive without a driver?
+Driverless trucks are starting to run freight between cities. Handoff simulates the place where that trip ends and last-mile delivery begins: trucks arrive day and night, prove who they are, drop a trailer and leave, and the freight is sorted and out on a van a few hours later.
 
-This browser tool simulates a day at an inbound dock that receives driverless and conventional trucks side by side. It follows each truck through the gate, yard, doors, unloading and launch inspection, and reports turn times, detention, labor and cost.
+You choose the site, watch a full day of it in live 3D, and see what to change. You can also load your own receiving data.
 
-![The simulator mid-morning: driverless trailers dropped overnight are being unloaded while driver trucks use their own doors](docs/screenshot.png)
+![A day at a handoff site in live 3D, with the numbers that matter below it](docs/screenshot.jpg)
 
-## What it shows
+## What it answers
 
-The same 40 trucks a day through four set-ups, averaged over 10 simulated days with the default inputs:
+The same 40 trucks a day through four sites, averaged over ten simulated days with the default inputs:
 
-| | Today | Driverless trucks, same dock | Drop yard, automated gate | Robots on nights |
+| | Conventional site | First driverless lane | Driverless hub | Lights-out hub |
 |---|---:|---:|---:|---:|
-| Driverless share | 0% | 60% | 60% | 60% |
-| Turn time, driverless trucks | – | 125 min | 40 min | 41 min |
-| Trucks held past 2 h free time | 7% | 28% | 1% | 1% |
-| Arrival to empty trailer | 91 min | 92 min | 161 min | 74 min |
-| Dock labor hours a day | 80 | 92 | 60 | 44 |
-| Dock cost a day | $3,090 | $4,015 | $3,105 | $3,095 |
+| Driverless trucks | 0% | 40% | 80% | 100% |
+| Truck time on site | 96 min | 1 h 48 | 48 min | 43 min |
+| Trucks held past 2 h free time | 30% | 35% | 2% | 0% |
+| From truck gate to a leaving van | 2 h 50 | 2 h 34 | 2 h 50 | 3 h 04 |
+| Vans leaving on time | 88% | 86% | 96% | 93% |
+| Staff hours a day | 208 | 200 | 96 | 20 |
+| Cost a day | $9,189 | $9,179 | $6,980 | $4,975 |
 
-- **Driverless trucks make an unchanged dock worse.** They back in and wait like any other truck, then need an inspection before they can leave.
-- **Dropping the trailer is what frees the truck.** Turn time falls by two thirds, but trailers that arrive at night sit until a crew starts.
-- **Robots on nights close that gap.** At these placeholder equipment prices the dock costs about the same as today; the gain is in time and labor hours, not in daily cost.
+- **Driverless trucks make an unchanged site slower.** They wait at a door like any other truck, then need an inspection before they can leave.
+- **Dropping the trailer is what frees the truck.** Time on site falls by half, and arrivals can spread over the night.
+- **The best set-up is often smaller, not bigger.** For the driverless hub, the built-in search meets every target with 4 doors instead of 6 and cuts the daily cost by almost half. Equipment costs here are placeholders, so put in your own.
 
-## What you can change
+## What you can do
 
-- **Trucks:** daily volume, driverless share, drop the trailer or wait at a door, daytime or 24-hour arrivals. You can also load your own truck list as CSV.
-- **Site:** four door layouts, doors reserved for driverless trucks and yard moves, stalls, human or autonomous yard tractors, staffed or automated gate, launch pads.
-- **Unloading:** crews, shift hours, robots and their rates.
-- **Rules and assumptions:** arrival spread, remote help, inspection time, detention terms, wages and equipment costs.
+- **Set it up** in nine short steps: trucks and freight, fleet link and security, doors and yard, last mile, robots and people, bad days, speeds and costs. Four ready-made sites get you started.
+- **Watch it run.** Every truck drives a real route: through the gate, across the yard, backing into a door. Vans load and leave on the other side of the building. Click any truck or van to see where it is and why. Go to any minute of the day.
+- **Test it.** Break a door, stop a robot, start a snowstorm, cut the fleet link, or send a fake truck to the gate.
+- **Improve it.** Find the cheapest set-up that meets your targets, compare sites side by side, see what each extra driverless truck changes, and check good days against bad days.
+- **Pick your numbers.** The dashboard shows six at a time, with ready-made sets for the whole site, doors, last mile, yard and money.
 
-The page plays the day live, draws a door timeline, compares the four set-ups with yours, and charts the effect of the driverless share from 0 to 100%.
+## Connecting trucks
+
+A driverless truck has nobody to show papers at the gate. Handoff includes a small protocol for that, [Fleet Link](docs/fleet-link.md). A truck signs its messages with its own key, shares when it will arrive, and gets a slot. At the gate the site runs six checks: identity, fresh message, booking, route, seal and truck health. A truck that passes gets a pass that works once.
+
+The cryptography is real and runs in your browser. **The fleet is simulated, and no real company is connected.** A [reference server](server/server.js) shows the site's side of a real connection:
+
+```bash
+npm ci
+npm run demo   # one simulated truck books, shares its arrival time, arrives and enters
+```
+
+## Use your own data
+
+Click **Your data** and drop in an Excel or CSV file with one row per truck. Column names are matched for you, and every row is checked. The file stays in your browser.
+
+| Column | Needed | What it is |
+|---|---|---|
+| Appointment | Yes | Booked arrival time, such as `07:30` or `2026-11-16 07:30` |
+| Pallets | Yes | Pallets on the trailer, 1 to 30 |
+| Date | | Day of the appointment. With several days you can watch a typical day or the busiest one |
+| Actual arrival | | When the truck really checked in. It replaces the random early and late arrivals |
+| Truck or load ID | | Rows with the same ID on the same day are added up as one truck |
+| Carrier | | Trucking company |
+| Trailer type | | `dry`, `refrigerated` or `floor-loaded` |
+| Live or drop | | `live` if the driver waits, `drop` if the trailer is left |
+| Driverless | | `yes` or `no` |
+
+A template with these columns is in the tool.
 
 ## How it works
 
-The engine in [`src/sim.js`](src/sim.js) is a discrete-event simulation. Each day is run between a copy of the day before and the day after, so it starts with trailers already in the yard. Only the middle day is scored.
+The engine is a discrete-event simulation. It runs the day before, the day itself and the day after, so the site starts with trailers already in the yard, and only the middle day is scored. The 3D view reads the engine's state at any moment, so what you see is what is measured.
 
 | File | Contents |
 |---|---|
-| `src/sim.js` | The event queue, trucks, gate, yard tractors, doors, unloading and results |
-| `src/site.js` | Site geometry, door layouts and routes on the ring road |
-| `src/schedule.js` | The seeded sample day, driverless mix and arrival times |
-| `src/score.js` | Targets, set-up comparison and driverless-share sweep |
-| `src/config.js` | Every default, its range and the four set-ups |
-| `src/csv.js`, `src/time.js` | Truck list files and clock times |
-| `src/ui/` | The page: controls, site drawing, timeline and charts |
-| `build.js` | Bundles `src/` into the single file `index.html` |
-
-## Run it
-
-Open `index.html` in a browser. There is nothing to install.
-
-To change it, edit `src/` and rebuild with Node 20 or newer:
+| [`src/sim.js`](src/sim.js) | The event queue: trucks, gate, yard tractors, doors, unloading, staging floor and results |
+| [`src/lastmile.js`](src/lastmile.js) | Sorting, van bays, the van plan and the time from truck to van |
+| [`src/path.js`](src/path.js), [`src/site.js`](src/site.js) | Site geometry and drivable routes: turning circles, reversing, braking, giving way |
+| [`src/link/`](src/link) | Fleet Link: keys, signed messages, the six checks, gate passes and the simulated fleet |
+| [`src/advisor.js`](src/advisor.js) | Finds the next best change and the cheapest set-up that meets the targets |
+| [`src/data.js`](src/data.js), [`src/xlsx.js`](src/xlsx.js) | Reads Excel and CSV files, matches columns and checks rows |
+| [`src/view/`](src/view) | The 3D site, drawn with [three.js](https://threejs.org) |
+| [`src/ui/`](src/ui) | Set-up, dashboard, charts and dialogs |
+| [`server/`](server) | Reference server for a fleet connection, without dependencies |
+| `build.js` | Bundles everything into the single file `index.html` |
 
 ```bash
-npm test        # hand-checked cases, plus 200 random docks checked for lost trucks, double bookings and deadlocks
+npm test        # hand-checked cases, plus hundreds of random sites checked for collisions, lost freight, double bookings and deadlocks
 npm run build   # writes index.html
 ```
 
@@ -67,18 +92,19 @@ npm run build   # writes index.html
 | Staffed gate check-in | 5 min | [3 to 10 min per truck](https://www.supplychainbrain.com/technology/all-technology/blog/15882626/whats-actually-working-in-yard-automation-and-whats-just-hype), from a gate-automation vendor |
 | Automated gate check-in | 0.5 min | [Under 20 s](https://www.supplychainbrain.com/technology/all-technology/blog/15882626/whats-actually-working-in-yard-automation-and-whats-just-hype) (vendor) and [about 3 s at a Loblaw site](https://www.freightwaves.com/news/a-look-at-how-loblaw-and-eaigle-are-bringing-automated-gates-to-a-national-distribution-network), rounded up |
 | Launch inspection | 30 min | CVSA's [no-defect inspection before dispatch](https://cvsa.org/news/new-enhanced-cmv-inspection-program/); [30 to 40 min](https://smartloads.io/blog/who-loads-unloads-driverless-trucks) reported. Assumed here to apply to every departure |
-| Free time | 2 h | The usual detention threshold. ATRI found drivers [detained at 39% of stops](https://truckingresearch.org/2024/09/new-research-documents-substantial-financial-and-safety-impacts-from-truck-driver-detention/) in 2023 |
+| Free time | 2 h | The usual detention threshold. Drivers were [detained at 39% of stops](https://ttnews.com/articles/atri-driver-detention-2023) in 2023, and at 56% with a refrigerated trailer |
+| Case robot, loose cases | 600/h | [600 to 800 an hour](https://www.automate.org/motion-control/industry-insights/boston-dynamics-stretch-scales-in-autonomous-truck-unloading), from a robot maker |
 | Warehouse wage | $26.02/h + 46% | [BLS warehousing wage](https://www.bls.gov/iag/tgs/iag493.htm) and [benefits](https://www.bls.gov/news.release/ecec.t02.htm) |
-| Crew and robot rates, detention rate | 30 and 20 pallets/h, $75/h | Planning assumptions |
-| Remote help, arrival spread, coupling times | 5% of moves, ± 10 to 20 min, 3 to 4 min | Planning assumptions |
-| Robot, yard tractor and gate cost | $300, $350, $100 a day | Placeholders, not quotes |
+| Crew, forklift, cart and sorting rates, van size and loading time, detention rate | See the tool | Planning assumptions |
+| Remote help, arrival spread, faults, no-shows, share of trucks with a problem at the gate | See the tool | Planning assumptions |
+| Robots, carts, tractors, gate, doors, stalls and van bays | See the tool | Placeholders, not quotes |
+
+Every one of them can be changed in the tool.
 
 ## Limits
 
 - The sample trucks are generated, not taken from a real site.
-- Only the receiving dock is modelled. Outbound loads and linehaul savings from driverless trucks are left out.
+- The simulation stops at the van's exit. Delivery routes are not planned, and what driverless trucks save on the highway is left out.
 - Detention is charged the same way for driverless trucks as for trucks with a driver.
-- Trailers are palletized; floor-loaded freight would unload much more slowly.
-- Results are for comparing set-ups, not for forecasting cost.
-
-Adapted from Dock Control, the inbound and outbound dock simulator at [gehirn.cc/dock](https://gehirn.cc/dock).
+- Sorting is modelled as a flow of pallets, not parcel by parcel.
+- Use it to compare sites, not to forecast cost.
