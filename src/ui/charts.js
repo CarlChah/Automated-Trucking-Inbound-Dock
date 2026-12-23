@@ -60,7 +60,8 @@ export function lines(box, xs, series, { xLabel = v => v, yLabel = v => v, targe
 // Every simulated day as a dot on one line, with the usual range as a band.
 export function strip(values, { target, format, better = 'low' }) {
   const W = 460, H = 46, v = [...values].sort((a, b) => a - b), lo = Math.min(v[0], target ?? Infinity), hi = Math.max(v.at(-1), target ?? -Infinity), pad = (hi - lo) * 0.06 || 1, x = a => 6 + (a - lo + pad) / (hi - lo + 2 * pad) * (W - 12), q = p => v[Math.min(v.length - 1, Math.floor(p * v.length))], g = [];
-  g.push(s('rect.band', { x: x(q(0.05)), y: 10, width: Math.max(3, x(q(0.95)) - x(q(0.05))), height: 18, rx: 4 })); if (target != null) g.push(s('line.goal', { x1: x(target), x2: x(target), y1: 4, y2: 34 }));
-  v.forEach(a => g.push(hover(s('circle.day', { cx: x(a), cy: 19, r: 4.2, class: `day${target != null && (better === 'low' ? a > target : a < target) ? ' bad' : ''}` }), format(a)))); g.push(s('text.axis', { x: 6, y: 44 }, format(lo)), s('text.axis', { x: W - 6, y: 44, 'text-anchor': 'end' }, format(hi)));
+  g.push(s('rect.band', { x: x(q(0.05)), y: 7, width: Math.max(3, x(q(0.95)) - x(q(0.05))), height: 24, rx: 4 })); if (target != null) g.push(s('line.goal', { x1: x(target), x2: x(target), y1: 4, y2: 34 }));
+  const lanes = [[19, -99], [12.5, -99], [25.5, -99]];   // days with nearly the same value sit above and below each other
+  v.forEach(a => { const lane = lanes.find(l => x(a) - l[1] > 6.5) ?? lanes.reduce((p, l) => (l[1] < p[1] ? l : p)); lane[1] = x(a); g.push(hover(s('circle.day', { cx: x(a), cy: lane[0], r: 3.3, class: `day${target != null && (better === 'low' ? a > target : a < target) ? ' bad' : ''}` }), format(a))); }); g.push(s('text.axis', { x: 6, y: 44 }, format(lo)), s('text.axis', { x: W - 6, y: 44, 'text-anchor': 'end' }, format(hi)));
   return s('svg.strip', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'xMidYMid meet' }, g);
 }

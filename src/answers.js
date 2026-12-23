@@ -1,5 +1,5 @@
 // The questions a site can be tested on. Each one runs days and comes back with an answer in words and the numbers behind it.
-import { CLOSE, TARGETS, growth, miss, weakest } from './advisor.js';
+import { CLOSE, TARGETS, findBest, growth, miss, weakest } from './advisor.js';
 import { DEFAULTS, SETUPS } from './config.js';
 import { trucksNeeded, tripsADay } from './fleet.js';
 import { average } from './score.js';
@@ -45,6 +45,14 @@ export async function askJam(at, cfg, { values, from, onStep = () => true, pause
     text: `Careful driving ${adds < 0.5 ? 'adds almost nothing to' : `adds about ${mins(adds)} to`} a visit of ${mins(yours.all.turn)}. Extra careful trucks would add ${mins(Math.max(0, worst))}. ${jam || parts[1] < 1 ? '' : `What really takes the time is ${parts[0]}, at ${mins(parts[1])}.`}`.trim(), good: !jam };
 }
 
+/* ---------- the cheapest set-up ---------- */
+const dollars = v => `$${Math.round(v).toLocaleString('en-US')}`;
+export async function askBest(days, cfg, { onStep = () => true, ...more } = {}) {
+  const r = await findBest(days, cfg, { ...more, onStep: p => onStep({ ...p, done: p.start - 0.5, of: p.starts }) }); if (r.stopped) return null; const less = r.now.k.cost - r.best.k.cost, cost = dollars(r.best.k.cost), met = r.now.miss < 0.002;
+  return { ...r, good: r.met, title: !r.met ? 'Nothing meets every target' : r.changes.length ? `For ${cost} a day` : 'The way it runs now',
+    text: `${!r.met ? 'This one comes closest. Ease a target or let more things change.' : !r.changes.length ? `Nothing cheaper meets every target. It costs ${cost} a day.` : less > 0 ? `That is ${dollars(less)} a day less than now${met ? '' : ', and it meets every target'}.` : `That is ${dollars(-less)} a day more than now, but now it misses a target.`} ${r.tried} set-ups were tried on ${days.length} days.` };
+}
+
 /* ---------- the fleet that serves it ---------- */
 // Driverless trucks at this site against trucks with a driver at a conventional one. Both ends of the route take as long as the site does.
 export async function routeTimes(days, cfg, { onStep = () => true, pause = async () => {} } = {}) {
@@ -72,5 +80,5 @@ export async function askBad(days, cfg, { targets = TARGETS, onStep = () => true
   for (const [i, [key, x]] of list.entries()) { const k = average(days, { ...cfg, ...x.set }, x.events); rows.push({ key, ...x, k, by: miss(k, targets), broke: weakest(k, targets) }); await pause(); if (onStep({ done: i, of: list.length }) === false) return null; }
   rows.sort((a, b) => b.by - a.by || b.k.all.turn - a.k.all.turn); const ok = rows.filter(r => r.by < CLOSE).length, w = rows[0], base = miss(normal, targets) < CLOSE;
   return { normal, rows, ok, title: !base ? 'It already struggles on a normal day' : ok === rows.length ? 'Yes, it copes with all of them' : `It copes with ${ok} of ${rows.length} bad days`,
-    text: !base ? `${cap(weakest(normal, targets).text)}, even when nothing goes wrong.` : w.by < CLOSE ? `The hardest is "${w.name.toLowerCase()}", with ${mins(w.k.all.turn)} on site for each truck.` : `The worst is "${w.name.toLowerCase()}": ${w.broke.text}. It costs $${Math.round(Math.max(0, w.k.cost - normal.cost)).toLocaleString('en-US')} more than a normal day.`, good: base && ok > rows.length / 2 };
+    text: !base ? `${cap(weakest(normal, targets).text)}, even when nothing goes wrong.` : w.by < CLOSE ? `The hardest is "${w.name.toLowerCase()}", with ${mins(w.k.all.turn)} on site for each truck.` : `The worst is "${w.name.toLowerCase()}": ${w.broke.text}. ${w.k.cost - normal.cost < 1 ? 'It costs the same as a normal day.' : `It costs ${dollars(w.k.cost - normal.cost)} more than a normal day.`}`, good: base && ok > rows.length / 2 };
 }

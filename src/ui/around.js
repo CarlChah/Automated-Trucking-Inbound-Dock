@@ -9,7 +9,7 @@ const STOPS = [
   { title: 'Watch the day', text: 'Pause, change the speed, or jump to any minute on the bar. "Test it" throws a problem at the site. "Traffic", top right, colours the ground where trucks drive, stop and wait.', at: '#player', go: a => a.mode('live') },
   { title: 'Read the numbers that matter', text: 'Green is on target, yellow is close and red is off. The tabs next to them show the reason. The button in the corner lets you choose other numbers.', at: '#dash', go: a => a.mode('live') },
   { title: 'Look through a truck', text: 'Click any vehicle. Ride along, or open its camera or its laser. A panel says what it is doing, why, and what it is watching for.', at: '#truck', go: a => { a.mode('live'); a.pick(); } },
-  { title: 'Get the answer', text: 'Each tab takes one question, runs the days it needs and tells you what to change. One click uses the changes on your site.', at: '#improve-tabs', go: a => a.mode('improve') },
+  { title: 'Get the answer', text: '"All answers" runs six questions for your site and makes a report you can download. Each tab shows one of them, with what to change. One click uses the changes.', at: '#improve-tabs', go: a => a.mode('improve') },
 ];
 
 export function lookAround(app) {
