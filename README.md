@@ -110,6 +110,7 @@ The engine is a discrete-event simulation. It runs the day before, the day itsel
 ```bash
 npm test        # hand-checked cases, plus hundreds of random sites checked for collisions, lost freight, double bookings and deadlocks
 npm run build   # writes index.html
+npm run format  # keeps the code tidy
 ```
 
 ## Where the defaults come from
