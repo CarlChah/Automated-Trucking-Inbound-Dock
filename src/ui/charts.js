@@ -3,65 +3,276 @@ import { h, s } from './dom.js';
 
 const tip = () => document.getElementById('tip');
 export function hover(el, text) {
-  const show = e => { e.stopPropagation(); const t = tip(), lines = [].concat(typeof text === 'function' ? text() : text); t.replaceChildren(...lines.map((x, i) => h(i ? 'span' : 'b', x))); t.hidden = false; const r = (e.touches?.[0] ?? e), w = t.offsetWidth; t.style.left = `${Math.min(innerWidth - w - 8, Math.max(8, r.clientX + 12))}px`; t.style.top = `${r.clientY > innerHeight - 90 ? r.clientY - t.offsetHeight - 12 : r.clientY + 14}px`; };
-  el.addEventListener('pointermove', show); el.addEventListener('pointerleave', () => { tip().hidden = true; }); return el;
+  const show = e => {
+    e.stopPropagation();
+    const t = tip(),
+      lines = [].concat(typeof text === 'function' ? text() : text);
+    t.replaceChildren(...lines.map((x, i) => h(i ? 'span' : 'b', x)));
+    t.hidden = false;
+    const r = e.touches?.[0] ?? e,
+      w = t.offsetWidth;
+    t.style.left = `${Math.min(innerWidth - w - 8, Math.max(8, r.clientX + 12))}px`;
+    t.style.top = `${r.clientY > innerHeight - 90 ? r.clientY - t.offsetHeight - 12 : r.clientY + 14}px`;
+  };
+  el.addEventListener('pointermove', show);
+  el.addEventListener('pointerleave', () => {
+    tip().hidden = true;
+  });
+  return el;
 }
-const clock = m => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(Math.floor(m) % 60).padStart(2, '0')}`;
-const tidy = v => { const p = 10 ** Math.floor(Math.log10(v)); return [1, 1.5, 2, 2.5, 3, 4, 5, 7.5, 10].find(k => k * p >= v - 1e-9) * p; };   // the next round step for an axis
-export const frame = (box, minH = 90) => ({ W: Math.max(240, box.clientWidth), H: Math.max(minH, box.clientHeight) });
-const hourMarks = (x, y, end, every) => { const out = []; for (let m = 0; m <= end; m += every) out.push(s('text.axis', { x: x(m), y, 'text-anchor': m === 0 ? 'start' : m >= end ? 'end' : 'middle' }, clock(m))); return out; };
 
-export function spark(values, { color = 'var(--ink2)', target } = {}) {   // values: numbers or null
-  const W = 100, H = 26, seen = values.filter(v => v != null); if (seen.length < 2) return s('svg.spark', { viewBox: `0 0 ${W} ${H}` });
-  const lo = Math.min(...seen, target ?? Infinity), hi = Math.max(...seen, target ?? -Infinity), y = v => H - 3 - (hi > lo ? (v - lo) / (hi - lo) : 0.5) * (H - 6), n = values.length - 1; let d = '', on = false;
-  values.forEach((v, i) => { if (v == null) { on = false; return; } d += `${on ? 'L' : 'M'}${(i / n * W).toFixed(1)} ${y(v).toFixed(1)}`; on = true; });
-  return s('svg.spark', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none' }, target != null && s('line.goal', { x1: 0, x2: W, y1: y(target), y2: y(target) }), s('path', { d, stroke: color }));
+const clock = m => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(Math.floor(m) % 60).padStart(2, '0')}`;
+const tidy = v => {
+  const p = 10 ** Math.floor(Math.log10(v));
+  return [1, 1.5, 2, 2.5, 3, 4, 5, 7.5, 10].find(k => k * p >= v - 1e-9) * p;
+}; // the next round step for an axis
+export const frame = (box, minH = 90) => ({ W: Math.max(240, box.clientWidth), H: Math.max(minH, box.clientHeight) });
+const hourMarks = (x, y, end, every) => {
+  const out = [];
+  for (let m = 0; m <= end; m += every)
+    out.push(s('text.axis', { x: x(m), y, 'text-anchor': m === 0 ? 'start' : m >= end ? 'end' : 'middle' }, clock(m)));
+  return out;
+};
+
+export function spark(values, { color = 'var(--ink2)', target } = {}) {
+  // values: numbers or null
+  const W = 100,
+    H = 26,
+    seen = values.filter(v => v != null);
+  if (seen.length < 2) return s('svg.spark', { viewBox: `0 0 ${W} ${H}` });
+  const lo = Math.min(...seen, target ?? Infinity),
+    hi = Math.max(...seen, target ?? -Infinity),
+    y = v => H - 3 - (hi > lo ? (v - lo) / (hi - lo) : 0.5) * (H - 6),
+    n = values.length - 1;
+  let d = '',
+    on = false;
+  values.forEach((v, i) => {
+    if (v == null) {
+      on = false;
+      return;
+    }
+    d += `${on ? 'L' : 'M'}${((i / n) * W).toFixed(1)} ${y(v).toFixed(1)}`;
+    on = true;
+  });
+  return s(
+    'svg.spark',
+    { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none' },
+    target != null && s('line.goal', { x1: 0, x2: W, y1: y(target), y2: y(target) }),
+    s('path', { d, stroke: color }),
+  );
 }
 
 // One row per door. visits: [{ t0, start, end, t1, u }]
 export function doorPlan(box, doors, now, end, onPick) {
-  const { W, H } = frame(box), L = 30, B = 16, row = (H - B) / doors.length, bar = Math.min(18, Math.max(5, row - 3)), x = m => L + Math.max(0, Math.min(end, m)) / end * (W - L - 6), g = [];
+  const { W, H } = frame(box),
+    L = 30,
+    B = 16,
+    row = (H - B) / doors.length,
+    bar = Math.min(18, Math.max(5, row - 3)),
+    x = m => L + (Math.max(0, Math.min(end, m)) / end) * (W - L - 6),
+    g = [];
   for (let m = 0; m <= end; m += 120) g.push(s('line.grid', { x1: x(m), x2: x(m), y1: 0, y2: H - B }));
   doors.forEach((d, i) => {
-    const y = i * row + (row - bar) / 2; g.push(s('text.axis', { x: 0, y: y + bar / 2 + 3.5 }, d.id));
+    const y = i * row + (row - bar) / 2;
+    g.push(s('text.axis', { x: 0, y: y + bar / 2 + 3.5 }, d.id));
     for (const v of d.visits) {
-      const e = v.t1 ?? now; if (e < 0 || v.t0 > end) continue; const color = v.u.driverless ? 'var(--av)' : 'var(--driver)', part = (a, b, cls, style) => (b > a && s(`rect.${cls}`, { x: x(a), y, width: Math.max(1, x(b) - x(a) - 0.8), height: bar, rx: 2.5, style }));
-      const out = v.load ? Math.min(v.load[1], now) - v.load[0] : 0, s0 = v.start ?? e, e0 = v.end ?? (v.start == null ? e : now), group = s('g.pick', { onclick: () => onPick(v.u) }, part(v.t0, s0, 'idle'), v.start != null && part(v.start, e0, 'work', { fill: color }), part(e0, e, 'idle'), v.load && part(v.load[0], Math.min(v.load[1], now), 'work', { fill: 'var(--yard)' }));
-      hover(group, () => [`${v.u.id} at ${d.id}`, `${clock(Math.max(0, v.t0))} to ${v.t1 == null ? 'now' : clock(v.t1)}`, v.start == null ? 'Waiting to be unloaded' : `Unloading ${Math.round(e0 - v.start)} min, waiting ${Math.round(s0 - v.t0 + e - e0 - out)} min`, v.load && `Loading ${Math.round(out)} min for the way out`].filter(Boolean)); g.push(group);
+      const e = v.t1 ?? now;
+      if (e < 0 || v.t0 > end) continue;
+      const color = v.u.driverless ? 'var(--av)' : 'var(--driver)',
+        part = (a, b, cls, style) =>
+          b > a && s(`rect.${cls}`, { x: x(a), y, width: Math.max(1, x(b) - x(a) - 0.8), height: bar, rx: 2.5, style });
+      const out = v.load ? Math.min(v.load[1], now) - v.load[0] : 0,
+        s0 = v.start ?? e,
+        e0 = v.end ?? (v.start == null ? e : now),
+        group = s(
+          'g.pick',
+          { onclick: () => onPick(v.u) },
+          part(v.t0, s0, 'idle'),
+          v.start != null && part(v.start, e0, 'work', { fill: color }),
+          part(e0, e, 'idle'),
+          v.load && part(v.load[0], Math.min(v.load[1], now), 'work', { fill: 'var(--yard)' }),
+        );
+      hover(group, () =>
+        [
+          `${v.u.id} at ${d.id}`,
+          `${clock(Math.max(0, v.t0))} to ${v.t1 == null ? 'now' : clock(v.t1)}`,
+          v.start == null
+            ? 'Waiting to be unloaded'
+            : `Unloading ${Math.round(e0 - v.start)} min, waiting ${Math.round(s0 - v.t0 + e - e0 - out)} min`,
+          v.load && `Loading ${Math.round(out)} min for the way out`,
+        ].filter(Boolean),
+      );
+      g.push(group);
     }
-    if (d.down > now) g.push(s('rect.out', { x: x(now), y, width: Math.max(2, x(d.down) - x(now)), height: bar, rx: 2.5 }));
+    if (d.down > now)
+      g.push(s('rect.out', { x: x(now), y, width: Math.max(2, x(d.down) - x(now)), height: bar, rx: 2.5 }));
   });
-  if (now >= 0 && now <= end) g.push(s('line.now', { x1: x(now), x2: x(now), y1: 0, y2: H - B })); g.push(...hourMarks(x, H - 3, end, W < 560 ? 360 : 180));
-  return s('svg.chart', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img', 'aria-label': 'What each door did through the day' }, g);
+  if (now >= 0 && now <= end) g.push(s('line.now', { x1: x(now), x2: x(now), y1: 0, y2: H - B }));
+  g.push(...hourMarks(x, H - 3, end, W < 560 ? 360 : 180));
+  return s(
+    'svg.chart',
+    { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img', 'aria-label': 'What each door did through the day' },
+    g,
+  );
 }
 
 // Pallets arriving in each hour as bars, and what the team can unload in that hour as a line.
 export function hourLoad(box, arriving, able, now) {
-  const { W, H } = frame(box), L = 30, B = 16, T = 6, top = Math.max(10, ...arriving, ...able) * 1.08, bw = (W - L) / 24, y = v => T + (1 - v / top) * (H - B - T), g = [];
-  for (const v of [0, Math.round(top / 2 / 10) * 10, Math.round(top / 10) * 10 - 10]) if (v >= 0) g.push(s('line.grid', { x1: L, x2: W, y1: y(v), y2: y(v) }), s('text.axis', { x: L - 5, y: y(v) + 3.5, 'text-anchor': 'end' }, v));
-  arriving.forEach((v, i) => g.push(hover(s('g', s('rect', { x: L + i * bw, y: 0, width: bw, height: H - B, fill: 'transparent' }), s('rect.load', { x: L + i * bw + 1.5, y: y(v), width: Math.max(1, bw - 3), height: Math.max(0, y(0) - y(v)), rx: 2.5, class: `load${v > able[i] ? ' over' : ''}${now >= (i + 1) * 60 ? ' past' : ''}` })), [`${clock(i * 60)} to ${clock(i * 60 + 60)}`, `${Math.round(v)} pallets arrive`, `${Math.round(able[i])} can be unloaded`])));
-  g.push(s('path.able', { d: able.map((v, i) => `${i ? 'L' : 'M'}${L + i * bw} ${y(v)}H${L + (i + 1) * bw}`).join('') })); if (now >= 0 && now <= 1440) g.push(s('line.now', { x1: L + now / 60 * bw, x2: L + now / 60 * bw, y1: 0, y2: H - B }));
-  g.push(...hourMarks(m => L + m / 60 * bw, H - 3, 1440, W < 420 ? 360 : 180)); return s('svg.chart', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img', 'aria-label': 'Pallets arriving each hour against what the team can unload' }, g);
+  const { W, H } = frame(box),
+    L = 30,
+    B = 16,
+    T = 6,
+    top = Math.max(10, ...arriving, ...able) * 1.08,
+    bw = (W - L) / 24,
+    y = v => T + (1 - v / top) * (H - B - T),
+    g = [];
+  for (const v of [0, Math.round(top / 2 / 10) * 10, Math.round(top / 10) * 10 - 10])
+    if (v >= 0)
+      g.push(
+        s('line.grid', { x1: L, x2: W, y1: y(v), y2: y(v) }),
+        s('text.axis', { x: L - 5, y: y(v) + 3.5, 'text-anchor': 'end' }, v),
+      );
+  arriving.forEach((v, i) =>
+    g.push(
+      hover(
+        s(
+          'g',
+          s('rect', { x: L + i * bw, y: 0, width: bw, height: H - B, fill: 'transparent' }),
+          s('rect.load', {
+            x: L + i * bw + 1.5,
+            y: y(v),
+            width: Math.max(1, bw - 3),
+            height: Math.max(0, y(0) - y(v)),
+            rx: 2.5,
+            class: `load${v > able[i] ? ' over' : ''}${now >= (i + 1) * 60 ? ' past' : ''}`,
+          }),
+        ),
+        [
+          `${clock(i * 60)} to ${clock(i * 60 + 60)}`,
+          `${Math.round(v)} pallets arrive`,
+          `${Math.round(able[i])} can be unloaded`,
+        ],
+      ),
+    ),
+  );
+  g.push(
+    s('path.able', { d: able.map((v, i) => `${i ? 'L' : 'M'}${L + i * bw} ${y(v)}H${L + (i + 1) * bw}`).join('') }),
+  );
+  if (now >= 0 && now <= 1440)
+    g.push(s('line.now', { x1: L + (now / 60) * bw, x2: L + (now / 60) * bw, y1: 0, y2: H - B }));
+  g.push(...hourMarks(m => L + (m / 60) * bw, H - 3, 1440, W < 420 ? 360 : 180));
+  return s(
+    'svg.chart',
+    {
+      viewBox: `0 0 ${W} ${H}`,
+      width: W,
+      height: H,
+      role: 'img',
+      'aria-label': 'Pallets arriving each hour against what the team can unload',
+    },
+    g,
+  );
 }
 
 // Lines over a shared x axis. series: [{ name, color, values }]
 export function lines(box, xs, series, { xLabel = v => v, yLabel = v => v, target, targetName, mark } = {}) {
-  const { W, H } = frame(box, 160), L = 52, R = 110, B = 24, T = 10, all = series.flatMap(q => q.values).filter(v => v != null), step = tidy(Math.max(...all, target ?? 0) * 1.04 / 4 || 1), top = step * 4, x = i => L + i / (xs.length - 1) * (W - L - R), y = v => T + (1 - v / top) * (H - B - T), g = [];
-  for (let i = 0; i <= 4; i++) g.push(s('line.grid', { x1: L, x2: W - R, y1: y(top * i / 4), y2: y(top * i / 4) }), s('text.axis', { x: L - 6, y: y(top * i / 4) + 3.5, 'text-anchor': 'end' }, yLabel(top * i / 4)));
-  xs.forEach((v, i) => { if (xs.length < 8 || i % 2 === 0) g.push(s('text.axis', { x: x(i), y: H - 6, 'text-anchor': 'middle' }, xLabel(v))); });
-  if (target != null) g.push(s('line.goal', { x1: L, x2: W - R, y1: y(target), y2: y(target) }), s('text.axis', { x: L + 4, y: y(target) - 5 }, targetName));
-  const tip = q => q.values.findLastIndex(v => v != null), ends = series.filter(q => tip(q) >= 0).map(q => ({ q, y: y(q.values[tip(q)]) })).sort((a, b) => a.y - b.y); ends.forEach((e, i) => { if (i && e.y - ends[i - 1].y < 15) e.y = ends[i - 1].y + 15; });
-  for (const { q, y: at } of ends) g.push(s('path.line', { d: q.values.map((v, i) => (v == null ? '' : `${i && q.values[i - 1] != null ? 'L' : 'M'}${x(i)} ${y(v)}`)).join(''), stroke: q.color }), s('text.name', { x: W - R + 8, y: at + 4 }, q.name), s('circle', { cx: x(tip(q)), cy: y(q.values[tip(q)]), r: 4, fill: q.color }));
+  const { W, H } = frame(box, 160),
+    L = 52,
+    R = 110,
+    B = 24,
+    T = 10,
+    all = series.flatMap(q => q.values).filter(v => v != null),
+    step = tidy((Math.max(...all, target ?? 0) * 1.04) / 4 || 1),
+    top = step * 4,
+    x = i => L + (i / (xs.length - 1)) * (W - L - R),
+    y = v => T + (1 - v / top) * (H - B - T),
+    g = [];
+  for (let i = 0; i <= 4; i++)
+    g.push(
+      s('line.grid', { x1: L, x2: W - R, y1: y((top * i) / 4), y2: y((top * i) / 4) }),
+      s('text.axis', { x: L - 6, y: y((top * i) / 4) + 3.5, 'text-anchor': 'end' }, yLabel((top * i) / 4)),
+    );
+  xs.forEach((v, i) => {
+    if (xs.length < 8 || i % 2 === 0) g.push(s('text.axis', { x: x(i), y: H - 6, 'text-anchor': 'middle' }, xLabel(v)));
+  });
+  if (target != null)
+    g.push(
+      s('line.goal', { x1: L, x2: W - R, y1: y(target), y2: y(target) }),
+      s('text.axis', { x: L + 4, y: y(target) - 5 }, targetName),
+    );
+  const tip = q => q.values.findLastIndex(v => v != null),
+    ends = series
+      .filter(q => tip(q) >= 0)
+      .map(q => ({ q, y: y(q.values[tip(q)]) }))
+      .sort((a, b) => a.y - b.y);
+  ends.forEach((e, i) => {
+    if (i && e.y - ends[i - 1].y < 15) e.y = ends[i - 1].y + 15;
+  });
+  for (const { q, y: at } of ends)
+    g.push(
+      s('path.line', {
+        d: q.values
+          .map((v, i) => (v == null ? '' : `${i && q.values[i - 1] != null ? 'L' : 'M'}${x(i)} ${y(v)}`))
+          .join(''),
+        stroke: q.color,
+      }),
+      s('text.name', { x: W - R + 8, y: at + 4 }, q.name),
+      s('circle', { cx: x(tip(q)), cy: y(q.values[tip(q)]), r: 4, fill: q.color }),
+    );
   if (mark != null) g.push(s('line.now', { x1: x(mark), x2: x(mark), y1: T, y2: H - B }));
-  xs.forEach((v, i) => g.push(hover(s('rect', { x: x(i) - (W - L - R) / xs.length / 2, y: 0, width: (W - L - R) / xs.length, height: H - B, fill: 'transparent' }), [xLabel(v), ...series.filter(q => q.values[i] != null).map(q => `${q.name}: ${yLabel(q.values[i])}`)])));
+  xs.forEach((v, i) =>
+    g.push(
+      hover(
+        s('rect', {
+          x: x(i) - (W - L - R) / xs.length / 2,
+          y: 0,
+          width: (W - L - R) / xs.length,
+          height: H - B,
+          fill: 'transparent',
+        }),
+        [xLabel(v), ...series.filter(q => q.values[i] != null).map(q => `${q.name}: ${yLabel(q.values[i])}`)],
+      ),
+    ),
+  );
   return s('svg.chart', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img' }, g);
 }
 
 // Every simulated day as a dot on one line, with the usual range as a band.
 export function strip(values, { target, format, better = 'low' }) {
-  const W = 460, H = 46, v = [...values].sort((a, b) => a - b), lo = Math.min(v[0], target ?? Infinity), hi = Math.max(v.at(-1), target ?? -Infinity), pad = (hi - lo) * 0.06 || 1, x = a => 6 + (a - lo + pad) / (hi - lo + 2 * pad) * (W - 12), q = p => v[Math.min(v.length - 1, Math.floor(p * v.length))], g = [];
-  g.push(s('rect.band', { x: x(q(0.05)), y: 7, width: Math.max(3, x(q(0.95)) - x(q(0.05))), height: 24, rx: 4 })); if (target != null) g.push(s('line.goal', { x1: x(target), x2: x(target), y1: 4, y2: 34 }));
-  const lanes = [[19, -99], [12.5, -99], [25.5, -99]];   // days with nearly the same value sit above and below each other
-  v.forEach(a => { const lane = lanes.find(l => x(a) - l[1] > 6.5) ?? lanes.reduce((p, l) => (l[1] < p[1] ? l : p)); lane[1] = x(a); g.push(hover(s('circle.day', { cx: x(a), cy: lane[0], r: 3.3, class: `day${target != null && (better === 'low' ? a > target : a < target) ? ' bad' : ''}` }), format(a))); }); g.push(s('text.axis', { x: 6, y: 44 }, format(lo)), s('text.axis', { x: W - 6, y: 44, 'text-anchor': 'end' }, format(hi)));
+  const W = 460,
+    H = 46,
+    v = [...values].sort((a, b) => a - b),
+    lo = Math.min(v[0], target ?? Infinity),
+    hi = Math.max(v.at(-1), target ?? -Infinity),
+    pad = (hi - lo) * 0.06 || 1,
+    x = a => 6 + ((a - lo + pad) / (hi - lo + 2 * pad)) * (W - 12),
+    q = p => v[Math.min(v.length - 1, Math.floor(p * v.length))],
+    g = [];
+  g.push(s('rect.band', { x: x(q(0.05)), y: 7, width: Math.max(3, x(q(0.95)) - x(q(0.05))), height: 24, rx: 4 }));
+  if (target != null) g.push(s('line.goal', { x1: x(target), x2: x(target), y1: 4, y2: 34 }));
+  const lanes = [
+    [19, -99],
+    [12.5, -99],
+    [25.5, -99],
+  ]; // days with nearly the same value sit above and below each other
+  v.forEach(a => {
+    const lane = lanes.find(l => x(a) - l[1] > 6.5) ?? lanes.reduce((p, l) => (l[1] < p[1] ? l : p));
+    lane[1] = x(a);
+    g.push(
+      hover(
+        s('circle.day', {
+          cx: x(a),
+          cy: lane[0],
+          r: 3.3,
+          class: `day${target != null && (better === 'low' ? a > target : a < target) ? ' bad' : ''}`,
+        }),
+        format(a),
+      ),
+    );
+  });
+  g.push(
+    s('text.axis', { x: 6, y: 44 }, format(lo)),
+    s('text.axis', { x: W - 6, y: 44, 'text-anchor': 'end' }, format(hi)),
+  );
   return s('svg.strip', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'xMidYMid meet' }, g);
 }
