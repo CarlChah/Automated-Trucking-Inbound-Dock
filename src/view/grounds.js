@@ -1,11 +1,13 @@
 // The place itself: roads, yard, building, gate and lamps. Rebuilt whenever a site setting changes.
 import * as THREE from 'three';
+import { WORN, paintWear } from './wear.js';
 import { SITE, VAN, buildBays, buildDoors, buildPads, buildStalls, buildVanBays, buildVanSpots } from '../site.js';
-import { X, Z, weathered } from './land.js';
+import { weathered } from './land.js';
 import { COLORS, Kit, glass, guide, paint, personGeometry, sensorGlow } from './models.js';
+import { snowed } from './snow.js';
+import { X, Z } from './terrain.js';
 
-export { X, Z };
-export const GATE = { booth: 227, armIn: 215, armOut: 238 };
+const GATE = { booth: 227, armIn: 215, armOut: 238 };
 export const LANE = { depth: 27, gap: 5 }; // staging lane behind a door
 export const SORT = { y0: 36.5, y1: 47.5, x0: 102, x1: 270, up: 1.6 }; // the sorting deck, between the racks and the van bays
 const WALL = 12;
@@ -24,6 +26,23 @@ function canvasTexture(w, h, draw, repeat) {
     t.repeat.set(...repeat);
   }
   return t;
+}
+
+// wear: what traffic left on the ground. tracks: the tyre marks alone, half the size, for the snow
+function wearTextures(places) {
+  const blank = w =>
+    Object.assign(document.createElement('canvas'), {
+      width: w,
+      height: Math.round((w * (WORN.y1 - WORN.y0)) / (WORN.x1 - WORN.x0)),
+    });
+  const canvas = blank(2048),
+    small = blank(1024);
+  small.getContext('2d').drawImage(paintWear(canvas, places), 0, 0, small.width, small.height);
+  const wear = new THREE.CanvasTexture(canvas),
+    tracks = new THREE.CanvasTexture(small);
+  wear.colorSpace = THREE.SRGBColorSpace;
+  wear.anisotropy = tracks.anisotropy = 8;
+  return { wear, tracks };
 }
 
 function speckle(g, w, h, base, spread, n, size = 1) {
@@ -87,13 +106,14 @@ const surfaces = {
 };
 
 export const ground = Object.fromEntries(Object.entries(surfaces).map(([k, make]) => [k, make()]));
-weathered(ground.asphalt, 34, 0.42);
-weathered(ground.road, 50, 0.4);
-weathered(ground.apron, 26, 0.3);
-weathered(ground.grass, 90, 0.75, [0.95, 0.9, 0.62]);
+weathered(ground.asphalt, 34, 0.42, { snow: 0.44, tracks: true });
+weathered(ground.road, 50, 0.4, { snow: 0.24 });
+weathered(ground.apron, 26, 0.3, { snow: 0.4, tracks: true });
+weathered(ground.grass, 90, 0.75, { tint: [0.95, 0.9, 0.62], snow: 0.95 });
 const white = new THREE.MeshStandardMaterial({ color: '#e9eaec', roughness: 0.9 }),
   yellow = new THREE.MeshStandardMaterial({ color: '#e8b21c', roughness: 0.9 }),
   green = new THREE.MeshStandardMaterial({ color: '#2fc48d', roughness: 0.9 });
+const outdoors = snowed(paint.clone()); // for painted things that stand outside all day
 const lampHead = new THREE.MeshStandardMaterial({ color: '#fff6e0', emissive: '#ffedc4', emissiveIntensity: 0 });
 const pool = new THREE.MeshBasicMaterial({
   map: canvasTexture(128, 128, g => {
@@ -305,23 +325,21 @@ export function buildGrounds(cfg) {
   for (let i = 0; i <= cfg.yardTractors; i++) homes.push([0, 167.5 - i * 15, 24, 167.5 - i * 15, 0.5]);
   paintLines(homes, yellow);
 
-  const worn = new Kit(),
-    track = (x, y0, y1) => {
-      for (const s of [-2.2, 2.2])
-        worn.add(
-          new THREE.PlaneGeometry(1.5, y1 - y0).rotateX(-Math.PI / 2),
-          '#fff',
-          X(x) + s,
-          0.055,
-          Z((y0 + y1) / 2),
-        );
-    };
-  stalls.forEach(s => track(s.x, 200, 243));
-  pads.forEach(p => track(p.x, 200, 244));
-  doors.filter(d => d.wall === 'S').forEach(d => track(d.wx, by1 + 3, 197));
-  const wearing = add(worn.geometry(), tyreMarks, 0, 0, 0);
-  wearing.layers.set(2);
-  wearing.renderOrder = 1;
+  /* what the traffic left on the ground */
+  const { wear, tracks } = wearTextures({ doors, stalls, pads, vanBays }),
+    { x0, y0, x1, y1 } = WORN;
+  const film = flat(
+    x0,
+    y0,
+    x1,
+    y1,
+    new THREE.MeshBasicMaterial({ map: wear, transparent: true, depthWrite: false }),
+    0.064,
+  );
+  film.receiveShadow = false;
+  film.layers.set(2);
+  film.renderOrder = 1;
+  own.push(wear, tracks, film.material);
 
   /* building: a floor, cutaway walls and a roof that can come off */
   const auto = cfg.autoYard && cfg.autoGate,
@@ -403,7 +421,7 @@ export function buildGrounds(cfg) {
   const roof = new THREE.Group(),
     slab = new THREE.Mesh(
       new THREE.BoxGeometry(W + 2, 1, H + 2),
-      new THREE.MeshStandardMaterial({ color: '#c9ced3', roughness: 0.8 }),
+      snowed(new THREE.MeshStandardMaterial({ color: '#c9ced3', roughness: 0.8 })),
     );
   slab.position.set(midX, WALL + 0.9, midZ);
   slab.castShadow = slab.receiveShadow = true;
@@ -412,7 +430,7 @@ export function buildGrounds(cfg) {
   for (let i = 0; i < 6; i++)
     units.soft(9, 3.2, 6, 0.4, '#aab0b7', X(bx0 + 24 + i * 32), WALL + 3, Z(by0 + (i % 2 ? 30 : 98)));
   for (let i = 0; i < 5; i++) units.box(22, 0.5, 5, '#5f7f9c', X(bx0 + 32 + i * 36), WALL + 1.6, Z(by0 + 60));
-  const u = new THREE.Mesh(units.geometry(), paint);
+  const u = new THREE.Mesh(units.geometry(), outdoors);
   u.castShadow = true;
   roof.add(u);
   roof.visible = false;
@@ -572,7 +590,7 @@ export function buildGrounds(cfg) {
     panes.box(24.3, 3.8, 52, '#000', X(70), h, Z(96));
     panes.box(19, 3.8, 58.3, '#000', X(70), h, Z(96));
   }
-  add(office.geometry(), paint, 0, 0, 0, true);
+  add(office.geometry(), outdoors, 0, 0, 0, true);
   add(panes.geometry(), glass, 0, 0, 0);
   if (!doors.some(d => d.wall === 'E'))
     sign(
@@ -602,7 +620,7 @@ export function buildGrounds(cfg) {
         carGlass.soft(5.1, 0.8, 3.6, 0.3, '#000', X(x) - 0.4, 2.8, Z(y));
         for (const dx of [-2.9, 2.9]) for (const dz of [-1.75, 1.75]) cars.wheel(X(x) + dx, Z(y) + dz, 0.7, 0.5);
       }
-  add(cars.geometry(), paint, 0, 0, 0, true);
+  add(cars.geometry(), outdoors, 0, 0, 0, true);
   add(carGlass.geometry(), glass, 0, 0, 0);
 
   /* gate */
@@ -724,6 +742,8 @@ export function buildGrounds(cfg) {
   return {
     root,
     roof,
+    tracks,
+    film: film.material,
     sheet,
     doors,
     lamps,
@@ -739,13 +759,6 @@ export function buildGrounds(cfg) {
     },
   };
 }
-
-const tyreMarks = new THREE.MeshBasicMaterial({
-  color: '#0c0e11',
-  transparent: true,
-  opacity: 0.085,
-  depthWrite: false,
-});
 
 const tapeGrey = new THREE.MeshStandardMaterial({ color: '#56606c', roughness: 0.9 });
 // the gate's scanner

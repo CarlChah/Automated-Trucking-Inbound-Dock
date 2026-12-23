@@ -3,11 +3,9 @@ import * as THREE from 'three';
 import { SITE, VAN } from '../site.js';
 import { LAYER } from './lidar.js';
 import { COLORS, Kit, glass, lampFront, lampRear, paint } from './models.js';
+import { snowOnGround, snowed } from './snow.js';
+import { NOISE, X, Z } from './terrain.js';
 
-export const CX = 215,
-  CY = 150; // site point at the centre of the scene
-export const X = x => x - CX,
-  Z = y => y - CY;
 // each lane: where, direction, speed in units a second
 const FREEWAY = {
   y0: -262,
@@ -21,24 +19,23 @@ const FREEWAY = {
   from: -1500,
   to: 1900,
 };
-const NOISE = `float hash2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-  float noise2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash2(i), hash2(i + vec2(1, 0)), f.x), mix(hash2(i + vec2(0, 1)), hash2(i + vec2(1, 1)), f.x), f.y); }
-  float cloud2(vec2 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { v += a * noise2(p); p = p * 2.03 + 17.0; a *= 0.5; } return v; }`;
-
 // Slow changes of tone over a large surface, so a repeated texture does not show.
-export function weathered(material, size, amount, tint = [1, 1, 1]) {
+// snow: the most snow that can lie on it. tracks: wheels keep their lanes open.
+export function weathered(material, size, amount, { tint = [1, 1, 1], snow = 0.5, tracks = false } = {}) {
+  const white = snowOnGround(snow, tracks);
   material.onBeforeCompile = shader => {
+    white.use(shader);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec2 onLand;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nonLand = (modelMatrix * vec4(position, 1.0)).xz;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec2 onLand;\n${NOISE}`)
+      .replace('#include <common>', `#include <common>\nvarying vec2 onLand;\n${white.head}\n${NOISE}`)
       .replace(
         '#include <map_fragment>',
-        `#include <map_fragment>\nfloat wear = cloud2(onLand / ${size.toFixed(1)}); diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(${tint.map(v => v.toFixed(2)).join()}), vec3(1.0), wear), 1.0) * (1.0 + (wear - 0.5) * ${amount.toFixed(2)});`,
+        `#include <map_fragment>\nfloat wear = cloud2(onLand / ${size.toFixed(1)}); diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(${tint.map(v => v.toFixed(2)).join()}), vec3(1.0), wear), 1.0) * (1.0 + (wear - 0.5) * ${amount.toFixed(2)});\n${white.body}`,
       );
   };
-  material.customProgramCacheKey = () => `wear${size}${amount}${tint}`;
+  material.customProgramCacheKey = () => `wear${size}${amount}${tint}${snow}${tracks}`;
   return material;
 }
 
@@ -145,7 +142,7 @@ export function buildLand(scene) {
   };
 
   /* the freeway */
-  const tar = weathered(new THREE.MeshStandardMaterial({ color: '#5a5f66', roughness: 0.95 }), 60, 0.35),
+  const tar = weathered(new THREE.MeshStandardMaterial({ color: '#5a5f66', roughness: 0.95 }), 60, 0.35, { snow: 0.2 }),
     white = new THREE.MeshStandardMaterial({ color: '#dfe1e4', roughness: 0.9 }),
     { y0, y1, from, to } = FREEWAY;
   flat(from, y0, to, -234 + 1, tar, 0.02);
@@ -191,7 +188,7 @@ export function buildLand(scene) {
     }
     lit.box(20, 2.2, 0.4, '#fff', X(x + w * 0.3), h - 3.4, Z(y + face * (d / 2 + 0.5)));
   }
-  add(shed.geometry(), paint, true);
+  add(shed.geometry(), snowed(paint.clone()), true);
 
   /* hills on the horizon */
   // the roads run through gaps
@@ -228,7 +225,10 @@ export function buildLand(scene) {
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
     g.setIndex(idx);
     g.computeVertexNormals();
-    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 1, side: THREE.DoubleSide }));
+    const m = new THREE.Mesh(
+      g,
+      snowed(new THREE.MeshStandardMaterial({ color, roughness: 1, side: THREE.DoubleSide }), 0.6),
+    );
     root.add(m);
   };
   ridge(1050, 78, '#5b7258', 0.6);
@@ -258,7 +258,7 @@ export function buildLand(scene) {
     trees[R() < 0.42 + w * 0.12 ? 1 : 0].push([x, y, 0.85 + R() * 0.75, R()]);
   }
   const trunk = new THREE.CylinderGeometry(0.45, 0.75, 8, 6).translate(0, 3.6, 0),
-    leaves = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }),
+    leaves = snowed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), 0.8),
     bark = new THREE.MeshStandardMaterial({ color: '#5a4938', roughness: 1 }),
     M = new THREE.Matrix4(),
     Q = new THREE.Quaternion(),

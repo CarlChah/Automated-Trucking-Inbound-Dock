@@ -1,7 +1,7 @@
 // Draws the traffic map on the ground, with a post where a vehicle stopped for a person or waited for a clear path.
 import * as THREE from 'three';
 import { GRID } from '../traffic.js';
-import { X, Z } from './land.js';
+import { X, Z } from './terrain.js';
 
 // green, yellow, orange, red
 const RAMP = [

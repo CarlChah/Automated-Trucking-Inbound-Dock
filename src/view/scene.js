@@ -13,7 +13,7 @@ import { DAY } from '../config.js';
 import { SITE, queueSpot, roadLeft } from '../site.js';
 import { LAYER, Lidar } from './lidar.js';
 import { buildLand, makeSky, onRoad, outOfSight } from './land.js';
-import { LANE, SORT, X, Z, buildGrounds, ground, laneWidth, nightLights } from './grounds.js';
+import { LANE, SORT, buildGrounds, ground, laneWidth, nightLights } from './grounds.js';
 import {
   COLORS,
   TRAILER,
@@ -35,6 +35,8 @@ import {
   personGeometry,
   sensorGlow,
 } from './models.js';
+import { settled, snow as lying } from './snow.js';
+import { X, Z } from './terrain.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)),
   mix = (a, b, t) => a + (b - a) * t,
@@ -217,28 +219,11 @@ export function createScene(canvas) {
     w.visible = false;
     scene.add(w);
   }
-  const drift = new THREE.Mesh(
-    new THREE.PlaneGeometry(2200, 1540).rotateX(-Math.PI / 2),
-    new THREE.MeshStandardMaterial({
-      color: '#eef3f8',
-      transparent: true,
-      opacity: 0,
-      roughness: 1,
-      depthWrite: false,
-    }),
-  );
-  drift.position.y = 0.2;
-  drift.renderOrder = 1;
-  drift.visible = false;
-  drift.layers.set(LAYER.effects);
-  scene.add(drift);
   let bad = { rain: 0, snow: 0, fog: 0 };
   function weather(kind, now, dt) {
     for (const k of Object.keys(bad)) bad[k] = clamp(bad[k] + (kind === k ? dt : -dt) / 1.6, 0, 1);
     rain.visible = bad.rain > 0.02;
     snow.visible = bad.snow > 0.02;
-    drift.visible = bad.snow > 0.02;
-    drift.material.opacity = bad.snow * 0.62;
     rain.material.opacity = bad.rain * 0.4;
     snow.material.opacity = bad.snow * 0.9;
     const box = [430, 130, 330],
@@ -1223,6 +1208,9 @@ export function createScene(canvas) {
           }
         } else u.group.visible = true;
       weather(kind, performance.now(), dt);
+      lying.cover.value = settled(sim.storm, t);
+      lying.tracks.value = site.tracks;
+      site.film.opacity = 1 - lying.cover.value * 0.6;
       light(t);
       mark(rings.selected, selected);
       mark(rings.hover, hover === selected ? null : hover);
