@@ -59,7 +59,7 @@ Drop in the file your yard, dock or warehouse system exports. A plain gate log i
 1. **Your trucks today.** When trucks wait, what that costs, and which carriers are slower than their hours explain. Nothing is simulated yet.
 2. **The model learns your site.** It finds the crews and the gate time that give your times, and checks itself on days it has not seen.
 3. **Every answer is about your site,** and with several sites in the file, about which one to get ready first.
-4. **Plan tomorrow.** Which trucks will probably stay too long, who to call tonight, and a day sheet to print for the dock.
+4. **Plan tomorrow.** Which trucks will probably stay too long, who to call tonight, and a day sheet to print for the dock. One command does the same [every evening by itself](docs/your-data.md#every-evening-by-itself).
 5. **Did it work?** After a trial it says if the change helped, or if it was chance or just fewer trucks.
 
 [What the file needs, and how each step works](docs/your-data.md)
@@ -125,6 +125,7 @@ The engine is a discrete-event simulation. It runs the day before, the day itsel
 | [`src/data.js`](src/data.js), [`src/xlsx.js`](src/xlsx.js) | Reads Excel and CSV files, matches columns and checks rows |
 | [`src/view/`](src/view) | The 3D site, drawn with [three.js](https://threejs.org). The laser scan is measured from the scene itself, not drawn by hand |
 | [`src/ui/`](src/ui) | Set-up, dashboard, answers, the business case, the drafts to send, tours, charts and dialogs |
+| [`cli.js`](cli.js) | Four of the answers without the page, for a scheduled job or another program |
 | [`server/`](server) | Reference server for a fleet connection, without dependencies |
 | `build.js` | Bundles everything into the single file `index.html` |
 

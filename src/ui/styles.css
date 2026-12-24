@@ -2508,6 +2508,29 @@ body:is([data-mode='improve'], [data-mode='case']) {
 .reply .progress {
   width: 100%;
 }
+.also {
+  margin-top: 26px;
+}
+.also h3 {
+  margin-bottom: 12px;
+}
+.also .replies {
+  grid-template-columns: repeat(3, 1fr);
+}
+button.reply {
+  min-height: 0;
+  text-align: left;
+  cursor: pointer;
+}
+button.reply:hover {
+  border-color: var(--line2);
+}
+button.reply .icon {
+  color: var(--glow);
+}
+button.reply b {
+  font: 600 20px/1.15 var(--display);
+}
 .split-answer {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(300px, 2fr);
@@ -4085,7 +4108,8 @@ pre.wrap {
   .asks .start:not(.worth) .art > :last-child {
     display: none;
   }
-  .replies {
+  .replies,
+  .also .replies {
     grid-template-columns: 1fr;
   }
   .reply {
