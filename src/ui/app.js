@@ -7,8 +7,9 @@ import { DemoFleet } from '../link/fleet.js';
 import { resizeDay, sampleDay } from '../schedule.js';
 import { average, buildDay } from '../score.js';
 import { canMatch, matchSite, withTimes } from '../match.js';
-import { companyIn, guessColumns, typicalDay } from '../data.js';
+import { buildDays, companyIn, guessColumns, typicalDay } from '../data.js';
 import { sampleCompany } from '../sites.js';
+import { sampleTrial } from '../trial.js';
 import { DockSim } from '../sim.js';
 import { clock } from '../time.js';
 import { Pace, density } from '../view/pace.js';
@@ -507,7 +508,7 @@ function openData() {
       toast(`Your data is loaded: ${d.day.trucks.length} trucks.`, 'good');
       if (worth.tab === 'sites') worth.tab = 'plan';
       reload();
-      if (canMatch(d.days)) openMatch();
+      if (canMatch(d.days) && !(state.mode === 'case' && worth.tab === 'trial')) openMatch();
     },
     clear: () => {
       state.data = null;
@@ -1281,6 +1282,20 @@ const app = {
     state.data = { ...companyIn(table, map), table, map, name: table.name, madeUp: true, basis: { ...state.cfg } };
     tell(null);
     worth.show('sites');
+  },
+  // the days in the file with the times trucks came and left, or null
+  dated: () => (state.data && canMatch(state.data.days) ? state.data.days : null),
+  openTrial: () => {
+    const table = sampleTrial(state.cfg),
+      map = guessColumns(table.headers),
+      list = buildDays(table, map).days;
+    state.data = {
+      ...{ table, map, name: table.name, madeUp: true },
+      ...{ days: list, day: typicalDay(list), pick: 'typical', basis: { ...state.cfg } },
+    };
+    tell(null);
+    worth.tab = 'trial';
+    reload();
   },
   openLink: linkDialog,
   checksInUse: () => SECURITY[state.cfg.security].checks,

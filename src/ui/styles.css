@@ -2855,6 +2855,7 @@ body:is([data-mode='improve'], [data-mode='case']) {
   width: 10px;
 }
 .figure input,
+.took input,
 .room input {
   width: 92px;
   text-align: right;
@@ -2866,6 +2867,7 @@ body:is([data-mode='improve'], [data-mode='case']) {
   appearance: textfield;
 }
 .figure input::-webkit-inner-spin-button,
+.took input::-webkit-inner-spin-button,
 .room input::-webkit-inner-spin-button {
   display: none;
 }
@@ -4262,8 +4264,7 @@ pre.wrap {
   color: var(--ink2);
   margin: 5px 0 14px;
 }
-.nosites .icon,
-.nosites svg {
+.nosites > div:first-child {
   color: var(--glow);
 }
 .budget output {
@@ -4284,6 +4285,56 @@ pre.wrap {
   stroke: var(--ink);
   stroke-width: 1.5;
   stroke-dasharray: 3 3;
+}
+/* did it work */
+.fill.trial {
+  height: clamp(200px, 27vh, 320px);
+}
+.trial .maybe {
+  fill: var(--ink2);
+  opacity: 0.1;
+}
+.trial .without,
+.trial .level {
+  stroke: var(--ink2);
+  stroke-width: 2;
+}
+.trial .without {
+  stroke-dasharray: 6 5;
+}
+.trial .level.new {
+  stroke: var(--glow);
+}
+.trial .day {
+  fill: var(--muted);
+}
+.trial .day.new {
+  fill: var(--glow);
+}
+.case-title .dashed {
+  width: 22px;
+  height: 0;
+  border-radius: 0;
+  border-top: 2px dashed var(--ink2);
+  vertical-align: middle;
+}
+.took {
+  display: grid;
+  grid-template-columns: 1fr 104px;
+  gap: 12px;
+  align-items: center;
+  margin-top: 8px;
+}
+[data-tab='trial'] .compare :is(th, td) {
+  vertical-align: middle;
+}
+.case-main .tablebox + .note {
+  margin-top: 10px;
+}
+.compare th small {
+  display: block;
+  font-weight: 400;
+  color: var(--muted);
 }
 .sites {
   display: grid;
