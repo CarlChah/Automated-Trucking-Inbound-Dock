@@ -13,7 +13,10 @@ import { groundShade, skyLight } from './ambient.js';
 import { LAYER, Lidar } from './lidar.js';
 import { buildLand, makeSky, onRoad, outOfSight } from './land.js';
 import { LANE, SORT, buildGrounds, ground, laneWidth, nightLights } from './grounds.js';
+import { WALK } from '../sim.js';
+import { makeCoupling } from './coupling.js';
 import {
+  CAB_FRONT,
   COLORS,
   TRAILER,
   beam,
@@ -392,9 +395,14 @@ export function createScene(canvas) {
   const spots = new Map(); // key → where a vehicle is now, for labels, picking and the follow camera
   const OPEN = ['docked', 'unloading', 'toLoad', 'loading'],
     opened = u => OPEN.includes(u.st); // the trailer doors are open to the building
+  const coupling = makeCoupling(scene);
   function vehicles(sim, t, dt) {
+    // which vehicles carry a robot arm
+    const { arm, avMode, autoYard } = sim.cfg,
+      arms = { truck: arm && avMode === 'drop', yard: arm && autoYard };
     spots.clear();
     shade.clear();
+    coupling.start();
     const trailers = new Set();
     for (const s of sim.stalls) if (s.unit?.trailer) trailers.add(s.unit);
     for (const d of sim.doors) if (d.unit?.trailer) trailers.add(d.unit);
@@ -406,7 +414,7 @@ export function createScene(canvas) {
         p.cab.y,
         p.cab.h,
       );
-      shade.under(p.cab, ...(kind.startsWith('yard') ? [-3.5, 7.6] : [-3.8, 10]), 5.4);
+      shade.under(p.cab, ...(kind.startsWith('yard') ? [-3.5, 7.6] : [-3.8, CAB_FRONT]), 5.4);
     };
     const box = (key, u, p, open) => {
       const g = unit(`${key}/box`, `box${u.type}${u.carrier}`, () => makeTrailer(u.type, u.carrier));
@@ -420,6 +428,15 @@ export function createScene(canvas) {
       if (u.st !== 'gateQueue' && (u.st === 'approach' ? u.arrive - t > 0.6 : outOfSight(p))) continue;
       tractor(u.key, u.driverless ? 'av' : 'driver', u.driverless ? colors.av : colors.driver, p);
       if (!u.bare) box(u.key, u.hauls ?? u, p, opened(u));
+      // backing under a trailer in the yard, it is already in place while the lines go on
+      const job = u.join && { ...u.join, on: u.st === 'hooking' };
+      coupling.add(
+        'truck',
+        p.cab,
+        !u.bare || job ? p : null,
+        { joined: !u.bare, job, arm: arms.truck && u.driverless },
+        t,
+      );
       spots.set(u.key, { ...p, unit: u });
     }
     for (const u of trailers) {
@@ -431,8 +448,11 @@ export function createScene(canvas) {
     for (const T of sim.tractors) {
       const p = sim.posAt(T, t);
       tractor(T.id, cfg.autoYard ? 'yardRobot' : 'yard', '', p);
+      const job = T.join && { ...T.join, on: !T.towing };
+      coupling.add('yard', p.cab, T.towing || job ? p : null, { joined: !!T.towing, job, arm: arms.yard }, t);
       spots.set(T.id, { ...p, unit: T, yard: true });
     }
+    coupling.finish();
   }
 
   /* ---------- the floor: pallets, forklifts, robots ---------- */
@@ -869,12 +889,39 @@ export function createScene(canvas) {
     };
   }
 
+  // A yard hand walks up along the trailer, works between the trailer and the cab, and walks off again.
+  function yardHand(w, t) {
+    const { x, y, h, t0, t1 } = w.spot,
+      c = Math.cos(h),
+      s = Math.sin(h),
+      at = (along, side, turn, k) => ({
+        x: x + c * along - s * side,
+        y: y + s * along + c * side,
+        h: h + turn,
+        k,
+        by: w.id,
+      });
+    const near = [10.9, 3.7],
+      far = [40, 9];
+    if (t < t0 + WALK) {
+      const k = clamp((t - t0) / WALK, 0, 1);
+      return at(mix(far[0], near[0], k), mix(far[1], near[1], k), Math.PI, k);
+    }
+    if (t <= t1) return at(near[0], 3.7 - 0.25 * Math.abs(Math.sin(t * 5)), -Math.PI / 2, 0);
+    const k = (t - t1) / WALK;
+    return k < 1 ? at(mix(near[0], far[0], k), mix(near[1], far[1], k), 0, k) : null;
+  }
+
   const walkers = [];
   let afoot = []; // somebody crosses wherever a vehicle stops for them, and an inspector walks around each truck on a pad
   function people(sim, t) {
     afoot = [];
     for (const u of sim.trucks)
       if (u.st === 'launchCheck' && u.driverless) afoot.push(inspector(u, sim.posAt(u, t), t));
+    for (const w of sim.hands) {
+      const at = w.spot && yardHand(w, t);
+      if (at) afoot.push(at);
+    }
     const all = [
       ...sim.trucks.filter(u => u.move && u.st !== 'gone').map(u => [u, u.key]),
       ...sim.tractors.filter(T => T.move).map(T => [T, T.id]),
@@ -930,7 +977,7 @@ export function createScene(canvas) {
       m = p.unit.move,
       rear = !!m && now > m.t0 && m.route.backing(now - m.t0),
       h = rear ? p.h + Math.PI : c.h,
-      off = rear ? (van ? 8 : bare ? 5 : 19.6) : van ? 8 : 10.6,
+      off = rear ? (van ? 8 : bare ? 5 : 19.6) : van ? 8 : p.yard ? 8.2 : CAB_FRONT + 0.6,
       from = rear && !bare ? p : c;
     const ex = from.x + Math.cos(h) * off,
       ey = from.y + Math.sin(h) * off,
@@ -1048,7 +1095,7 @@ export function createScene(canvas) {
   }
   const SIZES = {
     person: [-1.2, 1.2, 4.6, 2.4],
-    cab: [-4, 10.2, 9.3, 5.8],
+    cab: [-4, CAB_FRONT + 0.2, 9.3, 5.8],
     box: [-19, 11, 9.4, 6],
     van: [-7.6, 7.7, 7, 5],
   };

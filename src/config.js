@@ -27,6 +27,9 @@ export const DEFAULTS = {
   stalls: 14,
   yardTractors: 1,
   autoYard: false, // autonomous yard tractors: they also work outside the shift
+  arm: true, // vehicles without a driver connect trailers with their own robot arm; otherwise a person in the yard does it
+  yardHands: 1, // how many of those people are at work at the same time
+  nightHands: false, // they work day and night, not only on the shift of the crews
   autoGate: false,
   pads: 2, // launch pads, where a driverless truck is inspected before it returns to the road
   staging: 200, // pallets that fit on the floor behind the doors
@@ -90,6 +93,7 @@ export const DEFAULTS = {
   robotDay: 300, // $ per unloading robot per day
   cartDay: 120, // $ per self-driving cart per day
   yardDay: 350, // $ per autonomous yard tractor per day
+  armDay: 40, // $ per robot arm on such a tractor per day; the arms on the trucks belong to the fleet
   gateDay: 100, // $ per day for the automated gate
   doorDay: 55, // $ per dock door per day: building, upkeep, equipment
   stallDay: 8, // $ per yard stall per day
@@ -112,6 +116,7 @@ export const RANGES = {
   autoDoors: [1, 11, 1],
   stalls: [2, 16, 1],
   yardTractors: [1, 4, 1],
+  yardHands: [1, 6, 1],
   pads: [1, 3, 1],
   staging: [60, 600, 20],
   crews: [0, 10, 1],
@@ -158,6 +163,7 @@ export const RANGES = {
   robotDay: [0, 1000, 25],
   cartDay: [0, 500, 10],
   yardDay: [0, 1000, 25],
+  armDay: [0, 300, 10],
   gateDay: [0, 500, 25],
   doorDay: [0, 300, 5],
   stallDay: [0, 60, 1],
@@ -178,6 +184,8 @@ const STAFFED = {
   autoGate: false,
   autoYard: false,
   yardTractors: 1,
+  arm: false,
+  yardHands: 1,
   robots: 0,
   caseRobots: 0,
   crews: 4,
@@ -213,6 +221,7 @@ export const SETUPS = {
       autoGate: true,
       autoYard: true,
       yardTractors: 2,
+      arm: true,
       robots: 2,
       caseRobots: 1,
       crews: 2,
@@ -237,6 +246,7 @@ export const SETUPS = {
       autoGate: true,
       autoYard: true,
       yardTractors: 2,
+      arm: true,
       robots: 3,
       caseRobots: 1,
       crews: 0,

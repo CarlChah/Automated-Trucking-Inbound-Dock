@@ -158,6 +158,9 @@ test('200 random docks: nothing overlaps, no trailer is lost and no yard locks u
       link: R() < 0.7,
       security: pick(Object.keys(SECURITY)),
       threat: 15,
+      arm: n % 2 > 0,
+      nightHands: n % 4 > 1,
+      yardHands: 1 + (n % 3),
     });
     c.outbound = [0, 40, 100][n % 3];
     const events = R() < 0.5 ? Object.keys(EVENTS).map(type => ({ type, t: Math.floor(R() * DAY) })) : [];
@@ -171,7 +174,7 @@ test('200 random docks: nothing overlaps, no trailer is lost and no yard locks u
     for (const d of sim.doors)
       for (let i = 1; i < d.visits.length; i++)
         assert.ok(d.visits[i].t0 >= d.visits[i - 1].t1, `one unit at a door · ${label}`);
-    for (const w of [...sim.unloaders, ...sim.tractors])
+    for (const w of [...sim.unloaders, ...sim.tractors, ...sim.hands])
       for (let i = 1; i < w.jobs.length; i++)
         assert.ok(w.jobs[i][0] >= w.jobs[i - 1][1] - 1e-9, `one job at a time · ${label}`);
     for (const u of sim.trucks)

@@ -1,5 +1,5 @@
 // A report that stands on its own: one HTML file with a picture of the site, the answers and the numbers. It prints on two or three pages.
-import { LEVERS } from '../advisor.js';
+import { LEVERS, matters } from '../advisor.js';
 import { QUESTIONS } from '../answers.js';
 
 const safe = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -29,12 +29,12 @@ ${picture ? `<img src="${picture}" alt="The simulated site from above">` : ''}
 ${table(['', 'This site', 'A conventional site'], numbers)}
 <h2>How the site is set up</h2>
 <ul class="set">${Object.entries(LEVERS)
-    .filter(([k]) => cfg.lastMile || !['sorters', 'sortRobots', 'vanBays'].includes(k))
+    .filter(([k]) => matters(k, cfg))
     .map(
       ([k, l]) =>
         `<li><span>${safe(l.name)}</span><b>${safe(k === 'level' ? (cfg[k] ? 'Spread evenly' : 'Chosen by carriers') : cfg[k] === true ? 'Yes' : cfg[k] === false ? 'No' : k === 'shiftHours' ? `${cfg[k]} h` : cfg[k])}</b></li>`,
     )
     .join('')}</ul>
-<p class="note">Made with Handoff from simulated days. Costs for robots, tractors, gates, doors and van bays are placeholders, not quotes, and how carefully trucks drive is an assumption. Use it to compare sites, not to forecast cost.</p>
+<p class="note">Made with Handoff from simulated days. Costs for robots, robot arms, tractors, gates, doors and van bays are placeholders, not quotes, and how carefully trucks drive is an assumption. Use it to compare sites, not to forecast cost.</p>
 </main></body></html>`;
 }

@@ -53,7 +53,8 @@ export function planTour(make, from) {
     seen = {},
     tr = sim.trucks.find(x => x.key === u.key),
     end = Math.max(van?.tl.out ?? 0, (u.dropped ?? u).tl.unloaded, u.tl.out ?? 0) + 1;
-  let tow = null;
+  let tow = null,
+    couple = null; // how a self-driving yard tractor gets its trailer connected
   for (let t = u.tl.arrive - 1; t <= end; t += 0.1) {
     sim.advance(t);
     seen[tr.st] ??= { t };
@@ -65,6 +66,11 @@ export function planTour(make, from) {
       seen[k].to = t;
       if (d.st === 'fetching') tow ??= { id: d.tow?.id, door: d.door?.id };
       if (d.st === 'fetching' && d.tow) tow.id = d.tow.id;
+      const T = d.st === 'fetching' && !d.tow && sim.tractors.find(T => T.task === d);
+      if (T?.join) {
+        couple ??= { id: T.id, asked: t };
+        if (T.join.t1) Object.assign(couple, T.join);
+      }
     }
   }
   const auto = u.driverless,
@@ -152,12 +158,24 @@ export function planTour(make, from) {
       9,
       { ride: u.key },
     );
+  if (couple?.t1 && couple.by !== 'driver')
+    add(
+      'couple',
+      'Who connects the trailer?',
+      couple.by === 'arm'
+        ? 'There is no driver to connect the air and power lines. A robot arm behind the cab does it.'
+        : `There is no driver to connect the air and power lines, so a person walks up to do it. ${couple.t0 - couple.asked > 5 ? `The tractor waited ${minutes(couple.t0 - couple.asked)} for that.` : 'A robot arm could take over this job.'}`,
+      couple.t0,
+      couple.t1,
+      8,
+      { close: couple.id },
+    );
   if (tow)
     add(
       'yard',
       robot ? 'The yard drives itself' : 'A yard tractor takes over',
       `${robot ? 'A self-driving yard tractor' : 'A yard tractor'} brings the trailer to door ${+tow.door.slice(1)}.`,
-      seen['box fetching'].t,
+      couple?.t1 ?? seen['box fetching'].t,
       seen['box fetching'].to,
       10,
       { ride: tow.id },

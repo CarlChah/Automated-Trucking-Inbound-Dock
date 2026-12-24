@@ -992,6 +992,15 @@ function showStep(i) {
   else if (c.near) {
     scene.follow(null);
     scene.follow(c.near);
+  } else if (c.close) {
+    // from above the lane to the next stall, so the truck that stands there is not in the way
+    const p = scene.spot(c.close)?.cab,
+      at = (along, side, up) => [
+        p.x + Math.cos(p.h) * along - Math.sin(p.h) * side,
+        up,
+        p.y + Math.sin(p.h) * along + Math.cos(p.h) * side,
+      ];
+    if (p) scene.look(at(2.2, 0.6, 3.2), at(7.5, 11, 12.5));
   } else if (c.view) scene.view(c.view);
   else if (c.door)
     scene.look(

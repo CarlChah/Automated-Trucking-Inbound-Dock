@@ -11,9 +11,9 @@ const ease = k => k * k * (3 - 2 * k),
 const glide =
   (at0, from0, at1, from1, fov = 36) =>
   k => ({ at: between(at0, at1, ease(k)), from: between(from0, from1, ease(k)), fov });
-// beside a moving vehicle. ahead and side are measured from its cab
+// beside a moving vehicle, looking at a point `ahead` of its coupling and `up` from the ground. The camera's own place is measured the same way: ahead, to the side, up
 const beside =
-  (spot, [a0, s0, h0], [a1, s1, h1], fov = 34) =>
+  (spot, [a0, s0, h0], [a1, s1, h1], fov = 34, [ahead, up] = [-5, 4.5]) =>
   k => {
     const p = spot(),
       c = p?.cab ?? p;
@@ -23,7 +23,7 @@ const beside =
       s = mix(s0, s1, e),
       [x, y] = [Math.cos(c.h), Math.sin(c.h)];
     return {
-      at: [c.x - x * 5, 4.5, c.y - y * 5],
+      at: [c.x + x * ahead, up, c.y + y * ahead],
       from: [c.x + x * a - y * s, mix(h0, h1, e), c.y + y * a + x * s],
       fov,
     };
@@ -40,7 +40,7 @@ const watch =
 // The shots for each step of a load, as [share of the step, camera]. 'laser' hands over to the vehicle's own scanner.
 function cameras(step, spot) {
   const c = step.cam,
-    key = c.ride ?? c.sensors,
+    key = c.ride ?? c.sensors ?? c.close,
     it = () => spot(key),
     x = c.sort ?? c.bay,
     d = c.door;
@@ -64,6 +64,8 @@ function cameras(step, spot) {
       return [[1, beside(it, [36, 30, 16], [44, 16, 9], 38)]];
     case 'leave':
       return [[1, watch(it, [312, 5, 262], [318, 7, 266], 40)]];
+    case 'couple':
+      return [[1, beside(it, [12, 11.5, 15], [6.5, 9.5, 10], 38, [2.2, 3.2])]];
     case 'yard':
       return [[1, beside(it, [32, 30, 9], [40, 18, 15], 38)]];
     case 'unload':

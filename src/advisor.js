@@ -14,6 +14,9 @@ export const LEVERS = {
   carts: { name: 'Put-away carts', step: [2, -2] },
   yardTractors: { name: 'Yard tractors', step: [1, -1] },
   autoYard: { name: 'Self-driving yard' },
+  arm: { name: 'Robot arms that connect trailers' },
+  yardHands: { name: 'People who connect trailers', step: [1, -1] },
+  nightHands: { name: 'Those people also at night' },
   autoGate: { name: 'Automated gate' },
   level: { name: 'Booking times' },
   doors: { name: 'Doors', step: [1, -1] },
@@ -31,6 +34,7 @@ const NOUNS = {
   caseRobots: 'case robot',
   carts: 'put-away cart',
   yardTractors: 'yard tractor',
+  yardHands: 'yard hand',
   doors: 'door',
   stalls: 'yard stall',
   sorters: 'sorter',
@@ -41,6 +45,9 @@ const NOUNS = {
 export function describe(key, from, to) {
   if (key === 'autoYard') return to ? 'Let the yard tractors drive themselves' : 'Go back to yard drivers';
   if (key === 'autoGate') return to ? 'Automate the gate' : 'Go back to a staffed gate';
+  if (key === 'arm') return to ? 'Connect trailers with robot arms' : 'Let people connect the trailers';
+  if (key === 'nightHands')
+    return to ? 'Have somebody in the yard at night to connect trailers' : 'Leave the yard empty at night';
   if (key === 'level') return to ? 'Spread the bookings evenly over the day' : 'Let carriers pick their own times';
   if (key === 'shiftHours') return `Staff the site ${to} hours a day, not ${from}`;
   return `${to > from ? 'Go up' : 'Go down'} to ${plural(to, NOUNS[key])} from ${from}`;
@@ -51,11 +58,19 @@ export const changes = (from, to) =>
     .filter(k => from[k] !== to[k])
     .map(k => ({ key: k, from: from[k], to: to[k], text: describe(k, from[k], to[k]) }));
 
-const VANS = ['sorters', 'sortRobots', 'vanBays'];
+const VANS = ['sorters', 'sortRobots', 'vanBays'],
+  HANDS = ['yardHands', 'nightHands'];
+// Does anything pick up or drop a trailer without a driver who could connect it?
+export const handsOff = c => c.autoYard || (c.share > 0 && c.avMode === 'drop');
+// Does this setting do anything on this site?
+export const matters = (key, cfg) =>
+  (cfg.lastMile > 0 || !VANS.includes(key)) &&
+  (key !== 'arm' || handsOff(cfg)) &&
+  (!HANDS.includes(key) || (handsOff(cfg) && !cfg.arm));
 function neighbours(cfg, allowed, reach = [1]) {
   const out = [];
   for (const key of allowed) {
-    if (!cfg.lastMile && VANS.includes(key)) continue;
+    if (!matters(key, cfg)) continue;
     const { step } = LEVERS[key];
     if (!step) {
       out.push([key, !cfg[key]]);
@@ -148,6 +163,7 @@ export async function findBest(
       ...cfg,
       ...only({
         autoYard: true,
+        arm: true,
         autoGate: true,
         robots: 3,
         caseRobots: 1,

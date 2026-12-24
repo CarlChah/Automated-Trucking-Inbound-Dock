@@ -48,6 +48,7 @@ export function average(days, cfg, events) {
   out.care = Object.fromEntries(
     ['stops', 'stopped', 'slower', 'room', 'queue', 'perTruck'].map(f => [f, mean(k => k.care[f])]),
   );
+  out.joins = Object.fromEntries(['n', 'wait', 'longest'].map(f => [f, mean(k => k.joins[f])]));
   out.breaches = mean(k => k.link.breaches);
   out.blocked = mean(k => k.link.blocked);
   out.reeferLate = mean(k => k.reefers.late);

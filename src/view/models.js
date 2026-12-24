@@ -72,6 +72,7 @@ export const beam = new THREE.MeshBasicMaterial({
 export class Kit {
   constructor() {
     this.parts = [];
+    this.ahead = 0; // everything added from now on moves this far forward
   }
 
   add(geo, color, x = 0, y = 0, z = 0, turn = {}) {
@@ -79,7 +80,7 @@ export class Kit {
     g.deleteAttribute('uv');
     g.applyMatrix4(
       new THREE.Matrix4().compose(
-        new THREE.Vector3(x, y, z),
+        new THREE.Vector3(x + this.ahead, y, z),
         new THREE.Quaternion().setFromEuler(new THREE.Euler(turn.x ?? 0, turn.y ?? 0, turn.z ?? 0)),
         new THREE.Vector3(1, 1, 1),
       ),
@@ -148,22 +149,29 @@ const cache = new Map(),
 
 /* ---------- tractors: the origin is the coupling ---------- */
 const beamGeo = once(() => new THREE.PlaneGeometry(46, 26).rotateX(-Math.PI / 2).translate(23, 0.12, 0));
-function lights(front, rear) {
+function lights(front, rear, ahead = 0) {
   const f = new Kit(),
     r = new Kit();
+  f.ahead = ahead;
   for (const [x, y, z, w = 0.9] of front) f.box(0.16, 0.5, w, '#fff', x, y, z);
   for (const [x, y, z] of rear) r.box(0.12, 0.35, 0.7, '#f00', x, y, z);
   return [f.geometry(), r.geometry()];
 }
 
+// The cab stands this far ahead of the coupling, which leaves room for the air lines and for the front of a cooled trailer.
+const AHEAD = 2.2;
+export const CAB_BACK = 0.7 + AHEAD,
+  CAB_FRONT = 10 + AHEAD;
 function chassis(k) {
-  k.box(13, 0.5, 1.9, COLORS.dark, 2.6, 1.6, 0);
+  k.box(13 + AHEAD, 0.5, 1.9, COLORS.dark, 2.6 + AHEAD / 2, 1.6, 0);
   for (const z of [-2.35, 2.35]) {
     k.wheel(-2.1, z, 1.05, 1.2);
     k.wheel(0.4, z, 1.05, 1.2);
-    k.wheel(7.4, z);
+    k.wheel(7.4 + AHEAD, z);
   }
   k.tube(1.05, 0.3, '#4a4e55', -0.6, 2.05, 0);
+  k.box(1.7, 0.12, 4.4, '#7d838b', CAB_BACK - 0.95, 2.0, 0); // the deck behind the cab
+  k.ahead = AHEAD;
   for (const z of [-2.2, 2.2]) k.tube(0.62, 2.6, '#b7bcc2', 3.6, 1.45, z, { z: Math.PI / 2 });
   return k;
 }
@@ -205,8 +213,10 @@ const driverTractor = color =>
         [-3.85, 1.7, -0.9],
         [-3.85, 1.7, 0.9],
       ],
+      AHEAD,
     );
     const win = new Kit();
+    win.ahead = AHEAD;
     win.add(new THREE.BoxGeometry(0.12, 2.35, 4.5), '#000', 5.74, 6.42, 0, { z: 0.54 });
     for (const z of [-2.67, 2.67]) win.box(1.9, 1.5, 0.1, '#000', 3.6, 6.1, z);
     return { body: k.geometry(), win: win.geometry(), front, rear };
@@ -248,10 +258,13 @@ const avTractor = color =>
         [-3.85, 1.7, -0.9],
         [-3.85, 1.7, 0.9],
       ],
+      AHEAD,
     );
     const win = new Kit();
+    win.ahead = AHEAD;
     win.add(new THREE.BoxGeometry(0.14, 2.7, 4.3), '#000', 6.78, 6.72, 0, { z: 0.84 });
     const glow = new Kit();
+    glow.ahead = AHEAD;
     glow.box(0.1, 0.12, 4.6, '#fff', 10.2, 3.75, 0);
     for (const z of [-2.2, 2.2]) glow.tube(0.47, 0.14, '#fff', 4.3, 9.35, z, {}, 12);
     for (const z of [-2.76, 2.76]) glow.box(6.4, 0.1, 0.06, '#fff', 3.9, 2.55, z);
@@ -316,7 +329,7 @@ export function makeTractor(kind, color) {
   g.add(mesh(p.body, paint), mesh(p.win, glass, false), mesh(p.front, lampFront, false), mesh(p.rear, lampRear, false));
   if (p.glow) g.add(mesh(p.glow, sensorGlow, false));
   const b = new THREE.Mesh(beamGeo(), beam);
-  b.position.x = 9;
+  b.position.x = kind.startsWith('yard') ? 7 : CAB_FRONT - 1;
   b.renderOrder = 3;
   b.layers.set(2);
   g.add(b);
@@ -361,6 +374,7 @@ const shell = type =>
       y = (TOP + FLOOR) / 2;
     k.box(LEN, 0.25, WIDE, '#7a6a55', MID, FLOOR, 0);
     k.box(0.2, h, WIDE, base, FRONT - 0.1, y, 0);
+    k.box(0.14, 0.7, 1.5, '#3b4046', FRONT + 0.05, 3.65, -0.5); // where the air and power lines go in
     for (const s of [-1, 1]) {
       const z = s * (WIDE / 2 - 0.08);
       k.box(LEN, h, 0.16, base, MID, y, z);
@@ -371,9 +385,9 @@ const shell = type =>
       k.box(LEN, 0.3, 0.3, type === 'floor' ? '#8f4227' : '#b9bec4', MID, FLOOR, z);
     }
     if (type === 'reefer') {
-      k.soft(1.9, 4.2, 4.2, 0.3, '#e3e7ea', FRONT + 0.9, 6.3, 0);
-      k.box(0.1, 1.7, 3.2, '#3b4046', FRONT + 1.88, 6.6, 0);
-      k.tube(0.8, 0.12, '#1d2024', FRONT + 1.9, 6.6, 0, { z: Math.PI / 2 }, 20);
+      k.soft(1.2, 4.2, 4.2, 0.3, '#e3e7ea', FRONT + 0.5, 6.4, 0);
+      k.box(0.1, 1.7, 3.2, '#3b4046', FRONT + 1.08, 6.7, 0);
+      k.tube(0.8, 0.12, '#1d2024', FRONT + 1.1, 6.7, 0, { z: Math.PI / 2 }, 20);
     }
     return k.geometry();
   });
