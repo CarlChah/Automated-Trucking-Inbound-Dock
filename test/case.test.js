@@ -303,3 +303,30 @@ test('a day and a business case are counted with the same prices', () => {
   // two pallet robots and a case robot, as at the driverless hub
   near((2 * perDay('robot') + perDay('caseRobot')) / 3, 'robotDay');
 });
+
+test('the busiest weeks: the same people, more trucks, on both sides', async () => {
+  const c = await once(),
+    peak = c.risks.find(r => r.key === 'peak'),
+    plan = account(c.steps.rows, c.asIs, c.f);
+  assert.ok(peak.then.plan.held < peak.then.asIs.held, JSON.stringify(peak.then));
+  assert.ok(peak.then.asIs.held >= c.asIs.at(-1).k.all.heldPct, 'more trucks do not make an unchanged site quicker');
+  assert.equal(peak.put, plan.put, 'nothing more is bought for them');
+  for (const [i, y] of peak.years.entries()) assert.ok(y.was >= plan.years[i].was - 1, 'nor is anything saved');
+
+  const say = (plan, asIs, more = null) =>
+      riskWords({ ...c, risks: [{ ...peak, then: { plan, asIs, more } }] })[1].text.split('By year 5, ')[1],
+    ok = held => ({ held, finished: true }),
+    late = { held: 90, finished: false };
+  assert.equal(say(ok(5), ok(76)), '5% of trucks are held then, and 76% if nothing changes.');
+  assert.match(say(ok(18), ok(85), { ...ok(10), hours: 16 }), /16 more staff hours a day bring the 18% down to 10%\.$/);
+  assert.doesNotMatch(say(ok(0), ok(85), { ...ok(0), hours: 16 }), /staff hours/, 'no help without an effect');
+  assert.match(say(ok(5), late), /If nothing changes, the site cannot finish those days\.$/);
+  assert.match(
+    say(late, late, { ...ok(9), hours: 30 }),
+    /neither can the site as it is\. It needs 30 more staff hours a day\.$/,
+  );
+  assert.match(riskWords(c).find(r => r.key === 'peak').name, /25% more trucks/);
+  const paper = then => riskWords({ ...c, risks: [{ ...peak, then }] })[1].short;
+  assert.equal(paper({ plan: ok(5), asIs: ok(76) }), '5% held then, 76% if nothing changes');
+  assert.equal(paper({ plan: ok(5), asIs: late }), '5% held then, not done in the day if nothing changes');
+});

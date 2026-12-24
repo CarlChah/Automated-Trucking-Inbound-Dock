@@ -1305,6 +1305,8 @@ const app = {
   company: () => (state.data?.sites?.length > 1 ? state.data : null),
   // every day there is, with its date: the client's, or the sample days
   calendar: () => (state.data ? workdays(state.data.days) : null) ?? days(4).map(d => ({ date: null, trucks: d.base })),
+  // the client's own working days, or null
+  ownDays: () => (state.data && !state.data.madeUp ? workdays(state.data.days) : null),
   // the same, with the quiet days, to plan one of them
   agenda: () => state.data?.days ?? days(4).map(d => ({ date: null, trucks: d.base })),
   daysOf: site => {

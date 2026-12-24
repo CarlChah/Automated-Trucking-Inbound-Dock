@@ -768,6 +768,13 @@ export const across = (days, n) =>
 // trucks a day, on average
 export const usual = days =>
   Math.max(1, Math.round(days.reduce((a, d) => a + d.trucks.length, 0) / Math.max(1, days.length)));
+// How much more the busiest day brings than a usual one, in %. null: too few days to tell.
+export const busiest = days => {
+  if (days.length < 10) return null;
+  const n = usual(days),
+    most = Math.max(...days.map(d => d.trucks.length));
+  return { most, more: Math.round((most / n - 1) * 100) };
+};
 export const typicalDay = all => {
   const days = workdays(all),
     mean = days.reduce((a, d) => a + d.pallets, 0) / days.length;

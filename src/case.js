@@ -201,7 +201,7 @@ export function staffedSite(cfg, days) {
   };
 }
 
-// at(volume) → days. sims: a Map that keeps what was simulated, for the next time. onPart(name, value): each part as soon as it is known.
+// at(volume, like) → days. sims: a Map that keeps what was simulated, for the next time. onPart(name, value): each part as soon as it is known.
 // short: only the plan itself. unknown: roles of today's site that nobody counted, which get as many people as they need. → { today, years, asIs, steps, once, people, booked, yours, risks }, or null when it was stopped.
 export async function makeCase(
   at,
@@ -224,7 +224,11 @@ export async function makeCase(
     kept = new Map();
   const trucks = i => Math.max(1, Math.round(from * (1 + f.growth / 100) ** i)),
     years = f.shares.map((s, i) => ({ i, share: s, volume: trucks(i + 1) })),
-    daysAt = v => kept.get(v) ?? kept.set(v, at(v)).get(v);
+    // like: the usual number of trucks, when this is a year with more of them. It is sampled on as many days.
+    daysAt = (v, like = v) => {
+      const id = `${v} ${like}`;
+      return kept.get(id) ?? kept.set(id, at(v, like)).get(id);
+    };
   let today,
     asIs = [],
     phase = [0, 0.02, 5],
@@ -238,11 +242,11 @@ export async function makeCase(
   const look = async (c, y, set = {}, few = false) => {
     const site = { ...c, share: y.share, volume: y.volume, ...set };
     if (!rosterOf(site)) site.roster = ''; // other crews: all of them work the whole shift again
-    const id = `${few ? 1 : ''}${JSON.stringify(site)}`;
+    const id = `${few ? 1 : ''}${y.like ?? ''}${JSON.stringify(site)}`;
     if (!rows.has(id)) {
       let k = sims.get(id);
       if (!k) {
-        const days = daysAt(y.volume);
+        const days = daysAt(y.volume, y.like);
         k = average(few ? days.slice(0, 1) : days, site);
         k.runs = k.runs.map(({ driver, av }) => ({ driver, av }));
         if (sims.size > 20000) sims.clear();
@@ -576,11 +580,13 @@ export async function makeCase(
             Math.max(RANGES[k][0], Math.round(cfg[k] * 0.75)),
           ]),
         ),
+        busy = years.map(y => ({ ...y, volume: Math.round(y.volume * (1 + f.busy / 100)), like: y.volume })),
         snow = { weather: 'snow' },
-        mix = (a, b) =>
+        // the year with some of its days as in b
+        mix = (a, b, part) =>
           a.map((r, i) => ({
             ...r,
-            run: Object.fromEntries(Object.keys(r.run).map(k => [k, 0.9 * r.run[k] + 0.1 * b[i].run[k]])),
+            run: Object.fromEntries(Object.keys(r.run).map(k => [k, (1 - part) * r.run[k] + part * b[i].run[k]])),
           }));
       const make = {
         late: async () => ({ rows: await again(ys, late), asIs: await same(today, late) }),
@@ -589,23 +595,44 @@ export async function makeCase(
         people: async () => ({ ...plain, kept: 0.5 }),
         flat: async () => ({ rows: await again(ys, flat), asIs: await same(today, flat) }),
         snow: async () => ({
-          rows: mix(ys, await Promise.resolve(sameRows(ys, snow))),
-          asIs: mix(asIs, await same(today, years, snow)),
+          rows: mix(ys, await sameRows(ys, years, snow), 0.1),
+          asIs: mix(asIs, await same(today, years, snow), 0.1),
         }),
+        // the people of a usual week, on both sides
+        peak: async () => {
+          const plan = await sameRows(ys, busy),
+            was = await sameRows(asIs, busy),
+            part = BUSY_WEEKS / 52,
+            last = plan.at(-1),
+            more = off(last.miss) ? await staffed(last.cfg, busy.at(-1)) : null, // the people to book for those weeks
+            seen = r => ({ held: r.k.all.heldPct ?? 0, finished: r.k.finished });
+          return {
+            rows: mix(ys, plan, part),
+            asIs: mix(asIs, was, part),
+            then: {
+              plan: seen(last),
+              asIs: seen(was.at(-1)),
+              more:
+                more && off(more.miss) < off(last.miss)
+                  ? { ...seen(more), hours: more.run.hours - last.run.hours }
+                  : null,
+            },
+          };
+        },
         booked: async () => ({ rows: await again(ys, years, { cap: booked[0].cfg.cap }), asIs: booked }),
         wait: async () => ({ rows: [asIs[0], ...(await again(ys.slice(0, -1), years.slice(1)))], asIs }),
       };
-      async function sameRows(list, set) {
+      async function sameRows(list, ys, set) {
         const out = [];
-        for (const [i, r] of list.entries()) out.push(await look(r.cfg, years[i], set));
+        for (const [i, r] of list.entries()) out.push(await look(r.cfg, ys[i], set));
         return out;
       }
       const out = [];
-      const skip = { booked: !booked, wait: !steps.list.length };
+      const skip = { booked: !booked, wait: !steps.list.length, peak: !f.busy };
       for (const key of Object.keys(RISKS).filter(k => !skip[k])) {
         const w = await make[key](),
           money = account(w.rows, w.asIs, f, w);
-        out.push({ key, ...money, met: w.rows.filter(r => !off(r.miss)).length });
+        out.push({ key, ...money, met: w.rows.filter(r => !off(r.miss)).length, ...(w.then ? { then: w.then } : {}) });
         onPart('risks', out);
       }
       return out;
@@ -616,6 +643,7 @@ export async function makeCase(
   }
 }
 
+export const BUSY_WEEKS = 8; // a year
 export const RISKS = {
   late: { name: 'Driverless trucks come two years later', text: 'You still buy everything on the same dates.' },
   dear: { name: 'Everything you buy costs half more', text: 'Purchases and their service.' },
@@ -625,6 +653,7 @@ export const RISKS = {
     text: 'People stay for longer, or are needed after all.',
   },
   flat: { name: 'Your volume does not grow', text: 'The same number of trucks for five years.' },
+  peak: { name: 'The busiest weeks', text: '' }, // in words where it is shown, with what happens then
   snow: {
     name: 'One day in ten is a snow day',
     text: 'Six hours of snow. Careful trucks slow down more than drivers.',
