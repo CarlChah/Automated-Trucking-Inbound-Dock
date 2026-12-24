@@ -46,7 +46,7 @@ The same 40 trucks a day through four sites, averaged over ten simulated days wi
 - **Share a report.** One file with a picture of your site, the answers and the numbers. It opens in any browser and prints on three pages.
 - **Pick your numbers.** The dashboard shows six at a time, with ready-made sets for the whole site, doors, last mile, yard and money.
 
-New here? **Show me around** explains the page in seven stops. The picture lowers its own detail when a computer cannot keep up, and raises it again when it can.
+New here? **Show me around** explains the page in seven stops. The 3D view shows full detail wherever the computer keeps up. Where it cannot, it times one picture, gives up just enough detail to run smoothly, and brings it back when there is room. The gem button above the view fixes the detail at full or light.
 
 **The same trucks at the same minute: a conventional site on the left, a lights-out hub on the right**
 

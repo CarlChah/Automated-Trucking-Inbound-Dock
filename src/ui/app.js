@@ -1240,15 +1240,35 @@ const draw = dt => {
   versus.draw(state.t, o);
 };
 
-const pace = new Pace();
+// How much detail the 3D view shows: [name, level, what to say]. Without a level it follows the speed of this computer.
+const DETAIL = [
+  ['auto', null, 'Automatic detail: full, unless this computer is too slow for it.'],
+  ['full', 0, 'Full detail, always.'],
+  ['light', 4, 'Light detail: the smoothest picture, a little less sharp.'],
+];
+let detail = Math.max(
+  0,
+  DETAIL.findIndex(([name]) => name === store.get('detail')),
+);
+const pace = new Pace(() => {
+  // one whole picture, from start to finish
+  scene.finish();
+  const from = performance.now();
+  draw(0);
+  scene.finish();
+  return performance.now() - from;
+});
+pace.hold(DETAIL[detail][1]);
 // The page opens on the gate and rises to the whole site, once the first pictures are drawn.
 let opening = 0;
 function open() {
   if (--opening || state.mode !== 'setup' || walk || film || scene.riding) return;
   scene.view('overview', false, 5200);
 }
+let pictures = 0; // since the page opened
 function loop(now) {
   requestAnimationFrame(loop);
+  if (!pace.due()) return;
   const took = now - last,
     dt = Math.min(0.1, took / 1000 || 0.016);
   last = now;
@@ -1295,9 +1315,9 @@ function loop(now) {
       const text = u.home ? `Yard tractor ${u.id.slice(1)}` : `${u.van ? 'Van ' : ''}${u.id} · ${stateOf(u)}`;
       if (tag.textContent !== text) tag.textContent = text;
     }
+    // The first pictures are slow on every computer, because they set everything up.
+    if (++pictures === 3 ? pace.begin() : pictures > 20 && pace.frame(took)) resize();
     if (opening) open();
-    // the first seconds are spent on loading
-    if (now > 5000 && pace.frame(took)) resize();
   }
   drawRide();
   if (tour) {
@@ -1313,11 +1333,12 @@ function resize() {
   const r = $('stage').getBoundingClientRect();
   if (scene && r.width && r.height) {
     const [w, h] = [Math.round(r.width), Math.round(r.height)],
-      { scale, glow, shadows } = pace.now,
-      quality = density(w, h, devicePixelRatio) * scale;
-    scene.effort(glow && !versus.on, shadows);
+      { scale, glow, shadows, samples } = pace.now,
+      quality = density(w, h, devicePixelRatio) * scale,
+      effort = [glow, versus.on ? Math.max(2, shadows) : shadows, samples]; // two sites at once: shadows in turn
+    scene.effort(...effort);
     scene.resize(w, h, quality);
-    versus.resize(w, h, quality);
+    versus.resize(w, h, quality, ...effort);
     aside();
     draw(0);
   }
@@ -1411,12 +1432,25 @@ $('views').append(
         },
         { ico: 'route', title: 'Planned routes', pressed: true, cls: 'ghost' },
       );
+    const d = button(
+      '',
+      () => {
+        const [name, level, text] = DETAIL[(detail = (detail + 1) % DETAIL.length)];
+        pace.hold(level);
+        resize();
+        store.set('detail', name);
+        toast(
+          `${text}${detail || !pace.rate ? '' : ` It shows about ${Math.round(pace.rate)} pictures a second now.`}`,
+        );
+      },
+      { ico: 'detail', title: 'Picture detail: automatic, full or light', cls: 'ghost' },
+    );
     const f = button('', present, {
       ico: 'full',
       title: 'Watch the film, full screen',
       cls: 'ghost',
     });
-    return [heatOn, bothOn, r, l, f];
+    return [heatOn, bothOn, r, l, d, f];
   })(),
 );
 const canvas = $('scene');
