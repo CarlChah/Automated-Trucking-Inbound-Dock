@@ -303,8 +303,11 @@ export function createScene(canvas) {
     sky.material.uniforms.top.value.lerpColors(a.top, b.top, u).lerp(grey, dull);
     const low = sky.material.uniforms.low.value.lerpColors(a.low, b.low, u).lerp(grey, dull);
     scene.fog.color.copy(low);
-    scene.fog.near = mix(mix(520, 330, Math.max(bad.rain, bad.snow)), 110, bad.fog);
-    scene.fog.far = mix(mix(1500, 1050, Math.max(bad.rain, bad.snow)), 620, bad.fog);
+    // Fog is as thick as it can be while whatever the camera looks at can still be made out, from close by and from far away.
+    const off = clamp(camera.position.distanceTo(controls.target), 60, 620),
+      damp = Math.max(bad.rain, bad.snow);
+    scene.fog.near = mix(mix(520, 330, damp), off * 0.4, bad.fog);
+    scene.fog.far = mix(mix(1500, 1050, damp), off * 1.8 + 110, bad.fog);
     const up = clamp((h - 5.2) / 15.2, 0, 1),
       day = h > 5.2 && h < 20.4,
       el = day ? 0.22 + Math.sin(up * Math.PI) * 0.85 : 0.95,

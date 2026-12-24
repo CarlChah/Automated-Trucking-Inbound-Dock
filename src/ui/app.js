@@ -1465,7 +1465,7 @@ function restore(old) {
   state.data = old.data ?? null;
   expect();
   setup.draw();
-  if (old.mode && old.mode !== 'setup') mode(old.mode);
+  if (old.mode && old.mode !== state.mode) mode(old.mode);
   else reload();
   if (old.mode === 'live') jump(old.t);
 }

@@ -58,7 +58,12 @@ export function planTour(make, from) {
   for (let t = u.tl.arrive - 1; t <= end; t += 0.1) {
     sim.advance(t);
     seen[tr.st] ??= { t };
-    if (tr.st !== 'leaving' || sim.posAt(tr, t).x > SITE.gateOut - 290) seen[tr.st].to = t;
+    // Leaving ends when it is far down the road, and parking when it stands still, because its trailer is disconnected after that.
+    const ends =
+      tr.st === 'leaving'
+        ? sim.posAt(tr, t).x <= SITE.gateOut - 290
+        : ['toDrop', 'hooking'].includes(tr.st) && !tr.move;
+    if (!ends) seen[tr.st].to = t;
     const d = tr.dropped;
     if (d) {
       const k = `box ${d.st}`;
