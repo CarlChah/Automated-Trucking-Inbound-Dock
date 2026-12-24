@@ -15,6 +15,7 @@ import {
 } from '../answers.js';
 import { askFree, hourly, rebooked } from '../free.js';
 import { factsPage } from './facts.js';
+import { lanesPage } from './lanes.js';
 import { dayPage } from './oneday.js';
 import { report } from './report.js';
 import { average, compareSetups } from '../score.js';
@@ -22,7 +23,7 @@ import { SETUPS, cleanConfig, crewsAt, rosterOf } from '../config.js';
 import { clock } from '../time.js';
 import { csv } from './csv.js';
 import { bookings, crewDay, hover, lines, strip } from './charts.js';
-import { button, count, h, icon, minutes, put, money, percent, saveFile } from './dom.js';
+import { button, count, h, icon, minutes, put, money, percent, saveFile, showTab } from './dom.js';
 
 const ROWS = [
   ['Truck time on site', k => k.all.turn, minutes, 'low'],
@@ -66,8 +67,9 @@ export class Improve {
         ['all', 'All answers'],
         ['facts', 'Your trucks today'],
         ['day', 'Plan one day'],
+        ['lanes', 'Which loads first?'],
         ...Object.entries(QUESTIONS).map(([k, q]) => [k, q.short]),
-        ['compare', 'Compare set-ups'],
+        ['compare', 'Compare'],
         ['range', 'Day by day'],
       ].map(([k, n]) =>
         h(
@@ -77,6 +79,7 @@ export class Improve {
         ),
       ),
     );
+    showTab(this.tabs);
     put(this.body);
     this[tab]();
   }
@@ -91,6 +94,10 @@ export class Improve {
 
   day() {
     dayPage(this);
+  }
+
+  lanes() {
+    lanesPage(this);
   }
 
   /* ---------- questions with one answer ---------- */

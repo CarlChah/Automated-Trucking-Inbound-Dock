@@ -35,6 +35,12 @@ export const put = (el, ...kids) => {
   return el;
 };
 
+// Brings the chosen tab into view when the row is wider than the screen.
+export const showTab = row => {
+  const tab = row.querySelector('[aria-selected="true"]');
+  if (tab) row.scrollLeft += tab.getBoundingClientRect().left - row.getBoundingClientRect().left - 40;
+};
+
 export const $ = id => document.getElementById(id);
 
 export const minutes = m =>
