@@ -244,6 +244,43 @@ export function bookings(box, before, after, { cap, from, hours }) {
   );
 }
 
+// Crews at work in each hour, before (a line) and after (bars). The hours line up with the bookings above it.
+export function crewDay(box, before, after) {
+  const { W } = frame(box),
+    H = 84,
+    L = 30,
+    B = 18,
+    T = 8,
+    top = Math.max(2, ...before, ...after) * 1.12,
+    bw = (W - L) / 24,
+    y = v => T + (1 - v / top) * (H - B - T);
+  return s(
+    'svg.chart.crewday',
+    { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img', 'aria-label': 'Crews at work in each hour' },
+    [0, Math.max(...after)].map(v => [
+      s('line.grid', { x1: L, x2: W, y1: y(v), y2: y(v) }),
+      s('text.axis', { x: L - 6, y: y(v) + 3.5, 'text-anchor': 'end' }, v),
+    ]),
+    after.map((n, i) =>
+      hover(
+        s(
+          'g',
+          s('rect', { x: L + i * bw, y: T, width: bw, height: H - B - T, fill: 'transparent' }),
+          n
+            ? s('rect.here', { x: L + i * bw + 1, y: y(n), width: Math.max(1, bw - 2), height: y(0) - y(n), rx: 2 })
+            : null,
+        ),
+        [
+          `${clock(i * 60)} to ${clock(i * 60 + 60)}`,
+          n === before[i] ? `${n} crews at work` : `${before[i]} crews at work, then ${n}`,
+        ],
+      ),
+    ),
+    s('path.was', { d: before.map((n, i) => `${i ? 'L' : 'M'}${L + i * bw},${y(n)}H${L + (i + 1) * bw}`).join('') }),
+    hourMarks(m => L + (m / 60) * bw, H - 3, 1440, W < 420 ? 360 : 180),
+  );
+}
+
 // Trucks on site at each half hour: bars for an average day, a line for the most on any day.
 export function onSite(box, { usual, most }) {
   const { W, H } = frame(box, 150),

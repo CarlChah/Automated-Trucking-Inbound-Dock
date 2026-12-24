@@ -17,10 +17,10 @@ import { askFree, hourly, rebooked } from '../free.js';
 import { factsPage } from './facts.js';
 import { report } from './report.js';
 import { average, compareSetups } from '../score.js';
-import { SETUPS, cleanConfig } from '../config.js';
+import { SETUPS, cleanConfig, crewsAt, rosterOf } from '../config.js';
 import { clock } from '../time.js';
 import { csv } from './csv.js';
-import { bookings, hover, lines, strip } from './charts.js';
+import { bookings, crewDay, hover, lines, strip } from './charts.js';
 import { button, count, h, icon, minutes, put, money, percent, saveFile } from './dom.js';
 
 const ROWS = [
@@ -343,6 +343,9 @@ export class Improve {
         { now, both } = r,
         cfg = app.config(),
         box = h('div.fill'),
+        crews = h('div.crewbox'),
+        [was, is] = [now, both].map(x => crewsAt(x.cfg)),
+        team = was.some((n, i) => n !== is[i]), // other people at other hours
         { steps } = r,
         some = steps.length > 0,
         moved = both.moved > 0,
@@ -362,17 +365,23 @@ export class Improve {
             'Cost a day',
           ].includes(n),
         ).filter(([, f]) => f(now.k) != null);
-      rest().then(
-        () =>
-          box.isConnected &&
-          box.append(
-            bookings(box, hourly(days, now.cfg), hourly(days, both.cfg), {
-              cap: moved ? both.cfg.cap : 0,
-              from: both.cfg.shiftStart,
-              hours: both.cfg.shiftHours,
-            }),
-          ),
-      );
+      rest().then(() => {
+        if (!box.isConnected) return;
+        box.append(
+          bookings(box, hourly(days, now.cfg), hourly(days, both.cfg), {
+            cap: moved ? both.cfg.cap : 0,
+            from: both.cfg.shiftStart,
+            hours: both.cfg.shiftHours,
+          }),
+        );
+        if (team)
+          put(
+            crews,
+            h('h3', 'Crews at work in each hour'),
+            h('div.legend', h('span.k.was', 'Now'), h('span.k.here', 'With the changes')),
+            crewDay(crews, was, is),
+          );
+      });
       return [
         h(
           'div.split-answer',
@@ -437,7 +446,7 @@ export class Improve {
                   button(
                     'Use these changes',
                     () => {
-                      app.apply(Object.fromEntries(r.steps.map(s => [s.key, both.cfg[s.key]])), true);
+                      app.apply(r.set, true);
                       app.say('Your site now has these changes.', 'good');
                       this.show();
                     },
@@ -447,8 +456,9 @@ export class Improve {
               : null,
             h(
               'p.note',
-              `Averages of six days. ${moved ? 'A truck that has to move gets the nearest hour with room while people are there. Ask the carriers before you count on it. ' : ''}${cfg.level ? 'Bookings are spread evenly already. ' : ''}${some && steps.some(s => s.key !== 'cap') ? 'Hiring and shift changes take time too, but no money up front.' : ''}`,
+              `Averages of six days. ${moved ? 'A truck that has to move gets the nearest hour with room while people are there. Ask the carriers before you count on it. ' : ''}${cfg.level ? 'Bookings are spread evenly already. ' : ''}${some && steps.some(s => s.key !== 'cap') ? 'Hiring and shift changes take time too, but no money up front.' : ''}${rosterOf(both.cfg) ? ' A crew works eight hours in a row. Forklift drivers and sorters stay on the whole shift.' : ''}`,
             ),
+            crews,
           ),
         ),
       ];
