@@ -25,7 +25,7 @@ import {
 } from './brief.js';
 import { hover, payback } from './charts.js';
 import { button, h, icon, put, saveFile } from './dom.js';
-import { handoffTerms, supplierRequest } from './papers.js';
+import { handoffTerms, supplierRequest, yardPaper } from './papers.js';
 import { Sites } from './sites.js';
 import { Trial } from './trial.js';
 
@@ -659,6 +659,11 @@ export class Case {
         cfg: c.cfg,
         date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
       };
+    if (kind === 'walk') {
+      saveFile('walk-your-yard.html', yardPaper(c, told), 'text/html');
+      this.app.say('Saved. Print it and take it outside.', 'good');
+      return;
+    }
     if (kind === 'supplier') saveFile('request-for-a-price.html', supplierRequest(c, told), 'text/html');
     else
       saveFile(
@@ -676,6 +681,7 @@ export class Case {
         figures: ['Every figure', 'tune', () => this.show('figures')],
         free: ['Free fixes', 'clock', () => this.free(c)],
         fleet: ['Fleet size', 'truck', () => app.answer('route')],
+        walk: ['Yard list', 'download', () => this.paper('walk')],
         supplier: ['Supplier request', 'download', () => this.paper('supplier')],
         terms: ['Handoff terms', 'download', () => this.paper('terms')],
         trial: ['Did it work?', 'target', () => this.show('trial')],

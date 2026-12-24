@@ -81,9 +81,10 @@ export function verdict(c) {
     first = asIs[0].run.total,
     then = asIs.at(-1).run.total,
     idle = `Keeping the site as it is costs ${big(asIs.reduce((a, r) => a + r.run.total, 0))} to run over five years, ${then > first * 1.02 ? `rising from ${big(first, true)} to ${big(then, true)} a year` : 'about the same every year'}${heldIn(asIs.at(-1)) ? `, and ${heldIn(asIs.at(-1))}% of trucks are held past free time by year 5` : ''}.`,
+    missed = weakest(last.k, c.targets),
     full = good(last)
       ? ''
-      : ` In year 5, with ${years.at(-1).volume} trucks a day, even the plan misses a target: ${weakest(last.k, c.targets)?.text ?? 'the site is full'}.`,
+      : ` In year 5, with ${years.at(-1).volume} trucks a day, even the plan misses a target: ${missed?.text ?? 'the site is full'}${missed?.key === 'held' ? ` (${heldIn(last)}%)` : ''}.`,
     price =
       f.who === 'terminal' && m.put
         ? ` Handling a truck costs ${each(perTruck(account(asIs, asIs, f), c))} if nothing changes, and ${each(perTruck(m, c))} with the plan.`
@@ -194,6 +195,12 @@ export function nextSteps(c, { sample }) {
       title: 'Start with what is free: other booking times',
       text: `Fewer trucks in the busy hours, and the number of people that suits that, save ${big(gain)} over five years without buying anything. Handoff lists the trucks to call.${c.risks.find(r => r.key === 'booked')?.net > 0 ? ' The plan still pays after that.' : ' After that, the plan has to be looked at again.'}`,
       act: 'free',
+    });
+  if (words.length || c.years.some(y => y.share > 0))
+    out.push({
+      title: 'Walk your yard with a list',
+      text: 'Some things no simulation can see: room in front of the doors, the signal behind the last stall, a canopy that hangs low. Handoff makes one page to print and tick off, with the year the plan needs each thing.',
+      act: 'walk',
     });
   if (top)
     out.push(

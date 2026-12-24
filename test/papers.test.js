@@ -5,7 +5,7 @@ import { DEFAULTS, SETUPS } from '../src/config.js';
 import { defaults } from '../src/figures.js';
 import { sampleDay } from '../src/schedule.js';
 import { big, limitWords, nextSteps, thinnest } from '../src/ui/brief.js';
-import { handoffTerms, shopping, stayOf, supplierRequest } from '../src/ui/papers.js';
+import { handoffTerms, shopping, stayOf, supplierRequest, yardPaper, yardWalk } from '../src/ui/papers.js';
 
 const days = v => [{ base: sampleDay(5, v, 'morning'), seed: 5 }],
   cfg = { ...DEFAULTS, ...SETUPS.today.set, volume: 22 },
@@ -66,4 +66,37 @@ test('the handoff terms follow the plan', () => {
 test('the next steps open the papers', () => {
   const acts = nextSteps(c, { sample: true }).map(s => s.act);
   assert.ok(acts.includes('supplier'));
+});
+
+test('the list for the yard asks only for what the plan needs, in the year it needs it', () => {
+  const lines = x => yardWalk(x).flatMap(g => g.list),
+    all = lines(c),
+    end = c.steps.rows.at(-1).cfg,
+    html = yardPaper(c, told);
+  assert.ok(all.length > 8 && all.every(x => x.by >= 1 && x.by <= c.years.length));
+  assert.ok(all.some(x => x.text.startsWith(`${end.doors} doors and ${end.stalls} stalls`)));
+  assert.match(html, new RegExp(`${all.length} things no simulation can see`));
+  assert.equal(html.match(/class="tick"/g).length, 2 * all.length);
+  assert.doesNotMatch(html, /undefined|NaN|null/);
+  // no driverless truck and no self-driving yard: nothing about trucks that see and call for themselves
+  const none = {
+    ...c,
+    years: c.years.map(y => ({ ...y, share: 0 })),
+    steps: { ...c.steps, rows: c.steps.rows.map(r => ({ ...r, cfg: { ...r.cfg, autoYard: false } })) },
+  };
+  assert.ok(lines(none).length < 5);
+  assert.ok(!lines(none).some(x => /call holds|fence|wait in front/.test(x.text)));
+  // and nothing to buy at all still gives a list
+  const people = {
+    ...c,
+    steps: {
+      ...c.steps,
+      rows: c.steps.rows.map(r => ({
+        ...r,
+        cfg: { ...r.cfg, robots: 0, caseRobots: 0, carts: 0, sortRobots: 0, autoYard: false },
+      })),
+    },
+  };
+  assert.ok(!lines(people).some(x => /charge|floor behind/.test(x.text)));
+  assert.doesNotMatch(yardPaper(people, told), /undefined|NaN|null|Infinity/);
 });
