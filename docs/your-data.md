@@ -43,6 +43,27 @@ Then it looks for the few trucks that are in everybody's way. On the first sampl
 
 **Day sheet** prints every truck with its time, door and unloading, and has room to write down when each one came and left. That list is the file that "Your trucks today" reads.
 
+### Every evening, by itself
+
+The same answer comes without the page, for a scheduled job. It needs [Node.js](https://nodejs.org) 20 or newer and nothing else, and the file does not leave the computer.
+
+```
+$ node cli.js tonight bookings.csv
+
+2026-11-17: 8 of 40 trucks will probably stay too long. Two calls make it 5
+Too long is more than 2 hours. The day then costs $73 less. Three trucks take that long to
+unload at any hour.
+
+  Call Eastgate Cartage about IN-13
+    Come at 13:00, not at 09:00.
+  Call Eastgate Cartage about IN-14
+    Come at 07:15, not at 09:15.
+  Or bring in one more crew from 08:00 to 16:00
+    Trucks that stay too long: 4. With the wages, the day costs $220 more.
+```
+
+Give it your own site with `--site` and the link from **Share** in the tool. `--json` gives the calls and the door of every truck to another program. `today`, `routes` and `case` answer three more questions the same way, and `node cli.js --help` lists everything.
+
 ## Which loads go first?
 
 Nobody makes a whole site driverless in one day. It starts with a few routes, and this page says which ones.
