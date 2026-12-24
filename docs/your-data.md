@@ -35,7 +35,7 @@ The other pages are about how a site is run. This one is about tomorrow. Handoff
 
 ![Every truck of one day as a block in the hour it is booked, before and after four calls](day.jpg)
 
-Then it looks for the few trucks that are in everybody's way. On the first sample day at the conventional site, four calls take the trucks that stay too long from 16 to 7 out of 40. The truck to call is not always one that waits: sometimes it is the one that holds up the others. A carrier says no? **It cannot move** looks for another truck. Trucks that take too long to unload at any hour are listed too, with what to ask for instead.
+Then it looks for the few trucks that are in everybody's way. On the first sample day at the conventional site, four calls take the trucks that stay too long from 16 to 7 out of 40. The truck to call is not always one that waits: sometimes it is the one that holds up the others. A carrier says no? **It cannot move** looks for another truck. A driverless truck needs no call: it gets its new slot over the fleet link. Next to the calls it says what one more crew would do, from when to when, and what the day then costs. Trucks that take too long to unload at any hour are listed too, with what to ask for instead.
 
 **Day sheet** prints every truck with its time, door and unloading, and has room to write down when each one came and left. That list is the file that "Your trucks today" reads.
 

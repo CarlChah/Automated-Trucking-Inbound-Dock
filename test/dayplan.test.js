@@ -36,6 +36,10 @@ test('a few calls take the load off a full morning, and the numbers come from ot
     last = c.held;
   }
   assert.equal(last, r.after.held);
+  // one more crew is the other way out, and it has to be paid
+  assert.ok(r.extra && r.extra.held < 0.8 * r.now.held && r.extra.start >= 6 && r.extra.start <= 14);
+  const more = tryDay(evening(base, cfg), cleanConfig({ ...cfg, crews: 5 }), { from: 500 });
+  assert.ok(more.held < tryDay(evening(base, cfg), cfg, { from: 500 }).held);
   // the same day gives the same calls
   const again = await askDay(base, cfg);
   assert.deepEqual([...again.after.moves], [...r.after.moves]);
