@@ -1,4 +1,4 @@
-// Two papers that start the work: what to ask suppliers for, and what to agree with the trucking company. Both are drafts to edit.
+// Three papers that start the work: what to look at in the yard, what to ask suppliers for, and what to agree with the trucking company.
 import { MACHINES, bought } from '../case.js';
 import { CHECKS, DEFAULTS, SECURITY } from '../config.js';
 import { buildDay } from '../score.js';
@@ -14,6 +14,155 @@ const table = (head, rows) =>
     .map(r => `<tr>${r.map((x, i) => (i ? `<td>${x}</td>` : `<th><b>${x}</b></th>`)).join('')}</tr>`)
     .join('')}</tbody></table></div>`;
 const list = rows => `<ol>${rows.map(x => `<li>${x}</li>`).join('')}</ol>`;
+
+/* ---------- to take outside ---------- */
+const FROM = {
+  yard: ['Designing for yard automation', 'https://www.sdcexec.com/21497473'],
+  block: [
+    'What blocks yard automation',
+    'https://www.freightwaves.com/news/yard-automation-is-here-whats-blocking-adoption',
+  ],
+  land: [
+    'Terminals for driverless trucks',
+    'https://www.freightwaves.com/news/landing-and-launching-terminals-for-autonomous-trucks-getting-closer',
+  ],
+  court: ['Loading dock design', 'https://ritehite.com/en/am/news/2012/blog/loading-dock-design-pt2'],
+  access: ['Dock access', 'https://www.bluegiant.com/architects/planning-and-design/dock-access/'],
+  floor: ['Preparing for mobile robots', 'https://www.robotics247.com/article/prepare_facility_mobile_robots/Omron'],
+};
+
+// What no simulation can see, and the year of the plan that needs it. → [{ how, list: [{ text, by, from }] }]
+export function yardWalk(c) {
+  const rows = c.steps.rows,
+    end = rows.at(-1).cfg,
+    first = test => {
+      const i = rows.findIndex((r, k) => test({ ...DEFAULTS, ...r.cfg }, c.years[k]));
+      return i < 0 ? null : i + 1;
+    },
+    truck = first((_, y) => y.share > 0),
+    dropped = first((x, y) => y.share > 0 && x.avMode === 'drop'),
+    yard = first(x => x.autoYard),
+    drives = [truck, yard].filter(Boolean).sort()[0] ?? null, // anything outside without a driver
+    inside = first(x => x.robots + x.caseRobots + x.carts + x.sortRobots > 0),
+    machines = end.robots + end.caseRobots + end.carts + end.sortRobots + (end.autoYard ? end.yardTractors : 0),
+    line = Math.ceil(Math.max(...rows.map(r => r.k.care.queue))),
+    n = (v, one) => `${v} ${one}${v === 1 ? '' : 's'}`;
+  return [
+    {
+      how: 'With a tape measure',
+      list: [
+        {
+          text: 'From the doors to the next fence, curb or parked trailer it is 165 feet or more. That is for trucks of 75 feet and doors 12 feet apart.',
+          by: truck,
+          from: 'court',
+        },
+        {
+          text: 'The gate is 16 feet wide for one lane, or 30 for two. Lanes are 14 feet wide one way, or 26 both ways.',
+          by: drives,
+          from: 'access',
+        },
+        { text: 'Dock doors are 10 feet wide and 10 feet high, or more.', by: yard, from: 'yard' },
+        {
+          text: `${line > 1 ? `${line} trucks have` : 'A truck has'} room to wait in front of the gate, off the public road. ${line > 1 ? 'That is the longest line in the plan.' : 'The plan never has a longer line.'}`,
+          by: truck,
+        },
+        {
+          text: `There ${end.pads === 1 ? 'is a flat spot' : `are ${end.pads} flat spots`} where somebody can walk around a whole truck to inspect it before it leaves.`,
+          by: truck,
+          from: 'land',
+        },
+      ],
+    },
+    {
+      how: 'With your phone',
+      list: [
+        {
+          text: 'A call holds from the gate to the last stall and along all doors, or there is Wi-Fi. Walk it with the call on.',
+          by: drives,
+          from: 'yard',
+        },
+      ],
+    },
+    {
+      how: 'With your eyes',
+      list: [
+        { text: 'Every lane is paved and close to level.', by: drives, from: 'yard' },
+        { text: 'Nothing hangs low over a lane: no bridge, canopy, wire or lamp.', by: drives, from: 'yard' },
+        {
+          text: 'People on foot have their own path behind a barrier, 6 feet wide, and cross the lanes in few places.',
+          by: drives,
+          from: 'access',
+        },
+        {
+          text: `${n(end.doors, 'door')} and ${n(end.stalls, 'stall')} have a number that can be read from a truck, and are on one map with every pole.`,
+          by: drives,
+          from: 'block',
+        },
+        {
+          text: 'Look at ten trailers. The air and power connections are in the same place, and you know how many have swing doors and how many roll up.',
+          by: [dropped, yard].filter(Boolean).sort()[0] ?? null,
+          from: 'block',
+        },
+        {
+          text: 'The floor behind the doors has no cracks, steps or loose plates on the way the pallets take.',
+          by: inside,
+          from: 'floor',
+        },
+      ],
+    },
+    {
+      how: 'At the desk',
+      list: [
+        {
+          text: 'You can say where every trailer is without sending somebody to look.',
+          by: [dropped, yard].filter(Boolean).sort()[0] ?? null,
+          from: 'block',
+        },
+        { text: 'No public road runs between the gate and the doors.', by: yard, from: 'yard' },
+        {
+          text: `There is power to charge ${n(machines, 'machine')}. Ask the electrician what is free, and what more would take.`,
+          by: machines ? first(x => x.robots + x.caseRobots + x.carts + x.sortRobots > 0 || x.autoYard) : null,
+          from: 'yard',
+        },
+        { text: 'Somebody answers the phone day and night when a truck is stuck or refused.', by: truck },
+        { text: 'Your landlord and your insurer know what is coming.', by: drives ?? inside },
+      ],
+    },
+  ]
+    .map(g => ({ ...g, list: g.list.filter(x => x.by) }))
+    .filter(g => g.list.length);
+}
+
+export function yardPaper(c, { date }) {
+  const groups = yardWalk(c),
+    all = groups.flatMap(g => g.list),
+    soon = Math.min(...all.map(x => x.by)),
+    used = [...new Set(all.map(x => x.from).filter(Boolean))],
+    box = '<td class="tick"><i></i></td>',
+    link = k => `<a href="${safe(FROM[k][1])}">${safe(FROM[k][0])}</a>`;
+  let i = 0;
+  return paper(
+    'Walk your yard',
+    `<style>.tick{width:42px;padding-right:0}.tick i{display:inline-block;width:15px;height:15px;border:1.5px solid #14181d;border-radius:3px;vertical-align:-2px}.walk td:first-child{width:22px;color:#5b6570}.walk .by{white-space:nowrap;width:62px}.walk sup{color:#5b6570;line-height:0}.walk h2{margin:0}.walk tr.group td{padding-top:1em;border-bottom-color:#14181d;color:inherit}@media print{body{font-size:11px}.walk th,.walk td{padding-top:.28em;padding-bottom:.28em}.walk table{break-inside:auto}.walk tr{break-inside:avoid}}</style>
+<p class="sub">Draft of ${safe(date)}</p>
+<h1>Walk your yard before you sign anything</h1>
+<p class="lead">${all.length} things no simulation can see. Take a tape measure and your phone, and tick them off. Every No is a job with a name and a date. Start with those for year ${soon}.</p>
+<div class="box walk"><table><thead><tr><th></th><th></th><th>Needed</th><th>Yes</th><th>No</th></tr></thead><tbody>${groups
+      .map(
+        g =>
+          `<tr class="group"><td colspan="5"><h2>${safe(g.how)}</h2></td></tr>${g.list
+            .map(
+              x =>
+                `<tr><td>${++i}</td><td>${safe(x.text)}${x.from ? `<sup> ${used.indexOf(x.from) + 1}</sup>` : ''}</td><td class="by">Year ${x.by}</td>${box}${box}</tr>`,
+            )
+            .join('')}`,
+      )
+      .join('')}</tbody></table></div>
+<p class="note">Walked by, and when: ______________________________</p>
+<p class="note">Where it is from: ${used.map((k, j) => `${j + 1} ${link(k)}`).join(', ')}. Lines without a number are our own, and so is the year, which follows the plan. Your supplier and your fleet will have their own limits: ask for them.</p>
+<p class="note">Made with Handoff.</p>`,
+  );
+}
 
 /* ---------- to a supplier ---------- */
 const WORK = {
