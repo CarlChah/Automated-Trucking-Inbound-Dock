@@ -2,6 +2,7 @@
 // and the gate time that give the same times on site, then checks them on days that were not used to find them.
 import { staffedSite } from './case.js';
 import { RANGES } from './config.js';
+import { across } from './data.js';
 import { buildDay } from './score.js';
 import { rng, sampleDay } from './schedule.js';
 import { DockSim } from './sim.js';
@@ -109,15 +110,13 @@ async function search(days, cfg, { onStep = () => {}, pause = async () => {} } =
     all = (good.length ? good : days).map((d, i) => ({ base: d.trucks, seed: 2026 + i }));
   if (!canMatch(days)) return null;
   // days that are spread over the file, in turn used to find the site and to check it
-  const spread = (list, n) =>
-      list.length <= n ? list : Array.from({ length: n }, (_, i) => list[Math.floor(((i + 0.5) * list.length) / n)]),
-    learn = spread(
+  const learn = across(
       all.filter((_, i) => i % 2 === 0),
       3,
     ),
     check =
       all.length > 1
-        ? spread(
+        ? across(
             all.filter((_, i) => i % 2),
             5,
           )

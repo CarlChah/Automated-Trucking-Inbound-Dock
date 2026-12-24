@@ -3266,7 +3266,7 @@ code {
 }
 .maps {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(195px, calc(50% - 6px)), 1fr));
   gap: 12px;
 }
 .maps select {
@@ -3331,6 +3331,15 @@ code {
   width: 100%;
   background: #46546a;
   border-radius: 4px 4px 0 0;
+}
+.days.many {
+  gap: 0;
+}
+.days.many button {
+  min-width: 0;
+}
+.days.many i {
+  border-radius: 0;
 }
 .days button:hover i {
   background: var(--ink2);

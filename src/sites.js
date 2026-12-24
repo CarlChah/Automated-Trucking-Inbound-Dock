@@ -1,6 +1,7 @@
 // Which site first? Works out the business case of every site in a file, and where a limited amount of money does the most.
 import { account, makeCase, staffedSite } from './case.js';
 import { RANGES } from './config.js';
+import { workdays } from './data.js';
 import { ROW_HEAD, UNSEEN, canMatch, matchSite, rowsOf } from './match.js';
 import { rng, sampleDay } from './schedule.js';
 
@@ -17,7 +18,9 @@ export const roomFor = trucks => ({
 export async function siteCase(site, at, from, cfg, figures, { onStep = () => true, ...rest } = {}) {
   const own = { ...cfg, ...roomFor(from), ...site.room },
     known = canMatch(site.days),
-    match = known ? await matchSite(site.days, own, { ...rest, onStep: p => onStep({ part: p * 0.15 }) }) : null;
+    match = known
+      ? await matchSite(workdays(site.days), own, { ...rest, onStep: p => onStep({ part: p * 0.15 }) })
+      : null;
   if (known && !match) return null;
   const today = match ? match.site : staffedSite(own, at(1, from)),
     c = await makeCase(

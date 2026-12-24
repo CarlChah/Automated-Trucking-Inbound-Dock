@@ -1,5 +1,6 @@
 // "Did it work?": the days since a change at the site next to the days before it, what it is worth, and what to do now.
 // Before there is a trial: what to expect from the first purchases of the plan, and how long it takes to see it.
+import { workdays } from '../data.js';
 import { MIN_DAYS, TRIAL, compareTrial, daily, planTrial, trialDays, worth } from '../trial.js';
 import { big, paper, safe, span, stepWords } from './brief.js';
 import { trial } from './charts.js';
@@ -106,7 +107,7 @@ export class Trial {
       this.reset(days);
       if (days && this.app.madeUp()) this.took = { staff: [...TRIAL.staff], cost: TRIAL.cost };
     }
-    return days ? daily(days, this.app.config().free) : [];
+    return days ? daily(workdays(days), this.app.config().free) : [];
   }
 
   get enough() {

@@ -23,7 +23,7 @@ test('a file with several sites is split, and one without stays as it was', asyn
   const table = await read(
       'Site,Appointment,Pallets,Date\nB,08:00,20,2026-11-16\nA,09:00,20,2026-11-16\nB,10:00,x,2026-11-16\nB,11:00,20,2026-11-17\n,12:00,20,2026-11-17\n',
     ),
-    map = guessColumns(table.headers);
+    map = guessColumns(table.headers, table.rows);
   assert.equal(map.site, 0);
   assert.deepEqual(
     sitesIn(table, map).map(s => [s.name, s.rows]),
@@ -44,14 +44,18 @@ test('a file with several sites is split, and one without stays as it was', asyn
   assert.deepEqual([c.site, c.sites.length], ['B', 3]);
 
   const one = await read('Site,Appointment,Pallets\nA,08:00,20\nA,09:00,20\n');
-  assert.deepEqual(sitesIn(one, guessColumns(one.headers)), []);
-  assert.equal(companyIn(one, guessColumns(one.headers)), null);
+  assert.deepEqual(sitesIn(one, guessColumns(one.headers, one.rows)), []);
+  assert.equal(companyIn(one, guessColumns(one.headers, one.rows)), null);
   const minutes = await read('Minutes on site,Appointment,Pallets\n40,08:00,20\n55,09:00,20\n');
-  assert.equal(guessColumns(minutes.headers).site, undefined, 'minutes on site are not the name of a site');
+  assert.equal(
+    guessColumns(minutes.headers, minutes.rows).site,
+    undefined,
+    'minutes on site are not the name of a site',
+  );
   const many = await read(
     `Site,Appointment,Pallets\n${Array.from({ length: 30 }, (_, i) => `S${i},08:00,20`).join('\n')}\n`,
   );
-  assert.equal(companyIn(many, guessColumns(many.headers)).sites.length, MAX_SITES);
+  assert.equal(companyIn(many, guessColumns(many.headers, many.rows)).sites.length, MAX_SITES);
 });
 
 test('money goes where it brings the most', () => {
@@ -104,7 +108,7 @@ test('names from a file stay text, on paper and in a spreadsheet', () => {
 
 test('one site of the made-up company, from its rows to its plan', async () => {
   const table = sampleCompany(DEFAULTS),
-    found = companyIn(table, guessColumns(table.headers));
+    found = companyIn(table, guessColumns(table.headers, table.rows));
   assert.equal(found.sites.length, 5);
   assert.ok(found.sites.every(s => !s.problems.length && s.days.length === 3));
   const site = found.sites.find(s => s.name === 'Airport depot'),

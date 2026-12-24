@@ -143,7 +143,7 @@ test('only days with a date and real times count', () => {
 
 test('the made-up trial worked, and half of what it shows was fewer trucks', () => {
   const table = sampleTrial(DEFAULTS),
-    list = daily(buildDays(table, guessColumns(table.headers)).days, DEFAULTS.free),
+    list = daily(buildDays(table, guessColumns(table.headers, table.rows)).days, DEFAULTS.free),
     r = compareTrial(list, TRIAL.from, 'held'),
     w = worth(r, TRIAL, DEFAULTS, defaults());
   assert.equal(list.length, 35);

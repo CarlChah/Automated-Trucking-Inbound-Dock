@@ -7,11 +7,13 @@ import {
   busiestDay,
   companyIn,
   guessColumns,
+  need,
   readTable,
   sitesIn,
   templateCsv,
   templateXlsx,
   typicalDay,
+  workdays,
 } from '../data.js';
 import { canMatch, sampleWeek } from '../match.js';
 import { sampleCompany } from '../sites.js';
@@ -65,7 +67,7 @@ export function dataDialog({ data, sample, cfg, use, clear }) {
     try {
       if (file.size > 20e6) throw new Error('The file is larger than 20 MB. Send fewer days.');
       table = await readTable(file.name, await file.arrayBuffer());
-      map = guessColumns(table.headers);
+      map = guessColumns(table.headers, table.rows);
       name = file.name;
       site = null;
     } catch (e) {
@@ -99,7 +101,7 @@ export function dataDialog({ data, sample, cfg, use, clear }) {
       h('h3', 'What the file needs'),
       h(
         'p.note',
-        'One row per truck, one header row. CSV or Excel, up to 90 days and 150 trucks a day. The file stays in this browser.',
+        'One row per truck, one header row. CSV or Excel, up to a year and 150 trucks a day. The file stays in this browser.',
       ),
       h(
         'table',
@@ -116,7 +118,7 @@ export function dataDialog({ data, sample, cfg, use, clear }) {
             h(
               'tr',
               h('td', h('b', f.label)),
-              h('td', h(`span.tag${f.required ? '.must' : ''}`, f.required ? 'Required' : 'Optional')),
+              h('td', h(`span.tag${f.required ? '.must' : ''}`, need(f))),
               h('td', f.what),
               h('td', h('code', f.example)),
             ),
@@ -146,7 +148,7 @@ export function dataDialog({ data, sample, cfg, use, clear }) {
         FIELDS.map(f =>
           h(
             'label',
-            h('span', f.label, f.required && h('i', ' required')),
+            h('span', f.label, f.required && map.arrived == null && h('i', ' required')),
             h(
               'select',
               {
@@ -197,6 +199,7 @@ export function dataDialog({ data, sample, cfg, use, clear }) {
       const t = typicalDay(r.days),
         b = busiestDay(r.days),
         many = r.days.length > 1,
+        quiet = r.days.length - workdays(r.days).length,
         top = Math.max(...r.days.map(d => d.pallets));
       if (pick !== 'typical' && pick !== 'busiest' && !r.days[pick]) pick = 'typical';
       const chosen = pick === 'typical' ? t : pick === 'busiest' ? b : r.days[pick],
@@ -220,7 +223,7 @@ export function dataDialog({ data, sample, cfg, use, clear }) {
           : h('p', `${chosen.trucks.length} trucks with ${count(chosen.pallets)} pallets.`),
         many &&
           h(
-            'div.days',
+            `div.days${r.days.length > 80 ? '.many' : ''}`,
             r.days.map((d, i) =>
               h(
                 'button',
@@ -237,6 +240,11 @@ export function dataDialog({ data, sample, cfg, use, clear }) {
                 h('i', { style: { height: `${Math.max(6, (d.pallets / top) * 100)}%` } }),
               ),
             ),
+          ),
+        quiet > 0 &&
+          h(
+            'p.note',
+            `${quiet} ${quiet === 1 ? 'day has' : 'days have'} less than half of the usual trucks, such as a weekend. Handoff plans without ${quiet === 1 ? 'it' : 'them'}.`,
           ),
         h(
           'div.row.end',
@@ -335,7 +343,7 @@ export function dataDialog({ data, sample, cfg, use, clear }) {
                   type: 'button',
                   onclick: () => {
                     table = sampleWeek(cfg());
-                    map = guessColumns(table.headers);
+                    map = guessColumns(table.headers, table.rows);
                     name = table.name;
                     pick = 'typical';
                     draw();
@@ -350,7 +358,7 @@ export function dataDialog({ data, sample, cfg, use, clear }) {
                   type: 'button',
                   onclick: () => {
                     table = sampleCompany(cfg());
-                    map = guessColumns(table.headers);
+                    map = guessColumns(table.headers, table.rows);
                     name = table.name;
                     site = null;
                     draw();
