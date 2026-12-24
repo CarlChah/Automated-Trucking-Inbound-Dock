@@ -34,6 +34,7 @@ With the default inputs, for a conventional site with 40 trucks a day that goes 
 - **It says what could go wrong.** Trucks come two years late, everything costs half more, robots work a quarter slower: the plan still pays. If only half of the staff saving comes true, it ends $51,000 short.
 - **It says how wrong it can be.** For each machine it shows the slowest it may work and the most it may cost before the plan is better off without it. That is the number to get into a contract.
 - **It also says no.** When nothing earns back its price, the answer is "Do not buy anything yet", with the purchase that comes closest and the price at which it would be worth it.
+- **Your own file comes first.** Load a gate log and see when trucks wait, what that costs, and which carriers are held more often than others at the same hours. Nothing is simulated for that. [More below](#your-trucks-today).
 - **You can check it before you believe it.** Upload when your trucks came and left, and Handoff shows whether its trucks take as long as yours did. [More below](#does-the-model-behave-like-your-site).
 - **It says which site goes first.** With the trucks of several sites in one file, it makes a plan for each and shows where a limited amount of money does the most. [More below](#which-site-first).
 - **It checks if the trial worked.** After the first purchase, load the days before and since. Handoff says if it helped, or if it was chance or just fewer trucks. [More below](#did-it-work).
@@ -163,6 +164,14 @@ Click **Your data** and drop in an Excel or CSV file with one row per truck. The
 
 A file can cover up to a year. Days with less than half of the usual trucks, such as weekends, are left out when Handoff plans, and the days it simulates come from the whole file. A template with these columns is in the tool.
 
+### Your trucks today
+
+A file with real arrivals and departures has answers in it before anything is simulated. The first page after the upload shows how many trucks stay past free time and what that costs, at which hours of which days, how many trucks are on site at once, and what to do with it.
+
+![The made-up month: a map of the week with the hours when trucks wait, the trucks on site through the day, and one carrier that is held more often than others at the same hours](docs/today.jpg)
+
+A carrier that always comes at ten waits longer because of ten o'clock. So each carrier is put next to the other trucks that came at the same hours, and only a difference that is almost certainly not chance is named. The page prints on one sheet, and the carriers go to a spreadsheet. **Get answers**, then **Your trucks today** has a made-up month to try it with.
+
 ### Does the model behave like your site?
 
 A plan is only as good as the model behind it. When the file says when each truck really came and left, Handoff looks for the crews, their speed and the time at the gate that give the same times on site. It uses every other day for that, and then compares itself with your trucks on days it has not used.
@@ -214,6 +223,7 @@ The engine is a discrete-event simulation. It runs the day before, the day itsel
 | [`src/business.js`](src/business.js) | The three made-up businesses |
 | [`src/sites.js`](src/sites.js) | Several sites: a plan for each, and the best way to spend a limited amount of money |
 | [`src/trial.js`](src/trial.js) | Did a change work? Days before and since, without what more or fewer trucks did, and how long a trial has to run |
+| [`src/facts.js`](src/facts.js) | What a file says by itself: when trucks wait, how many are on site, and carriers next to others at the same hours |
 | [`src/match.js`](src/match.js) | Finds the site behind the times in a file, and checks the model on days it has not used |
 | [`src/data.js`](src/data.js), [`src/xlsx.js`](src/xlsx.js) | Reads Excel and CSV files, matches columns and checks rows |
 | [`src/view/`](src/view) | The 3D site, drawn with [three.js](https://threejs.org). The laser scan is measured from the scene itself, not drawn by hand |
@@ -262,6 +272,7 @@ Every one of them can be changed in the tool.
 - Detention is charged the same way for driverless trucks as for trucks with a driver.
 - Sorting is modelled as a flow of pallets, not parcel by parcel.
 - A carrier may not agree to another booking time, and a store may need its freight in the morning. Handoff does not know either.
+- "Your trucks today" shows what happened, not why. A carrier that is held longer may have harder loads.
 - The check against your own times cannot tell five slow crews from four fast ones. Ask the people at the site about the numbers it found. It has only been tried on made-up files, not on a real site's.
 - In the ranking of sites, doors and stalls are estimated from the number of trucks until you enter them, and each year is simulated on one day.
 - A trial is compared with the days before it, not with a second site. Whatever else changed at the same time is part of the result.
