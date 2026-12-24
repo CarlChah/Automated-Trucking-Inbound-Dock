@@ -45,7 +45,7 @@ const day = d =>
     : 'Your day';
 
 /* ---------- your data ---------- */
-export function dataDialog({ data, sample, cfg, use, clear }) {
+export function dataDialog({ data, sample, cfg, fit, use, clear }) {
   let table = data?.table ?? null,
     map = data?.map ?? {},
     name = data?.name ?? '',
@@ -203,6 +203,7 @@ export function dataDialog({ data, sample, cfg, use, clear }) {
         top = Math.max(...r.days.map(d => d.pallets));
       if (pick !== 'typical' && pick !== 'busiest' && !r.days[pick]) pick = 'typical';
       const chosen = pick === 'typical' ? t : pick === 'busiest' ? b : r.days[pick],
+        fits = fit(r.days),
         card = (key, title, d) =>
           h(
             'button.tile',
@@ -246,6 +247,7 @@ export function dataDialog({ data, sample, cfg, use, clear }) {
             'p.note',
             `${quiet} ${quiet === 1 ? 'day has' : 'days have'} less than half of the usual trucks, such as a weekend. Handoff plans without ${quiet === 1 ? 'it' : 'them'}.`,
           ),
+        fits && h('p.note', fits.text),
         h(
           'div.row.end',
           canMatch(r.days) && h('p.note', 'This file has real times. You see next what it says about your trucks.'),

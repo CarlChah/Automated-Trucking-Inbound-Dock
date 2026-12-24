@@ -9,7 +9,7 @@ import { average, buildDay } from '../score.js';
 import { canMatch, matchSite, withTimes } from '../match.js';
 import { buildDays, companyIn, guessColumns, across, typicalDay, workdays } from '../data.js';
 import { sampleMonth } from '../facts.js';
-import { sampleCompany } from '../sites.js';
+import { fitTo, sampleCompany } from '../sites.js';
 import { sampleTrial } from '../trial.js';
 import { DockSim } from '../sim.js';
 import { clock } from '../time.js';
@@ -488,6 +488,11 @@ function around() {
   });
 }
 
+// The site as it was before it was sized for a file, as long as nobody has changed it since.
+function ownSite() {
+  const { before, basis } = state.data ?? {};
+  return before && JSON.stringify(basis) === JSON.stringify(state.cfg) ? before : state.cfg;
+}
 function openData() {
   dataDialog({
     data: state.data,
@@ -496,9 +501,13 @@ function openData() {
       { date: '2026-11-17', trucks: withTimes(buildDay(sampleDay(2, 26), state.cfg, 2), state.cfg) },
     ],
     cfg: () => state.cfg,
+    fit: list => fitTo(ownSite(), typicalDay(list).trucks.length),
     use: d => {
       tell(null);
-      state.data = { ...d, basis: { ...state.cfg } };
+      const before = ownSite(),
+        fits = !d.compare && fitTo(before, typicalDay(d.days).trucks.length);
+      state.cfg = fits ? cleanConfig({ ...before, ...fits.set }) : { ...before };
+      state.data = { ...d, basis: { ...state.cfg }, ...(fits ? { before } : {}) };
       if (d.compare) {
         toast(`Your data is loaded: ${d.sites.length} sites.`, 'good');
         worth.tab = 'sites';
@@ -518,6 +527,7 @@ function openData() {
       else app.answer('facts');
     },
     clear: () => {
+      state.cfg = { ...ownSite() };
       state.data = null;
       reload();
     },
