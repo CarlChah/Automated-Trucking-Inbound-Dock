@@ -4,10 +4,6 @@ import * as THREE from 'three';
 import { Traffic } from '../traffic.js';
 import { makeHeat } from './heat.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { SITE, queueSpot, roadLeft } from '../site.js';
 import { groundShade, skyLight } from './ambient.js';
 import { LAYER, Lidar } from './lidar.js';
@@ -37,6 +33,7 @@ import {
   personGeometry,
   sensorGlow,
 } from './models.js';
+import { Picture } from './picture.js';
 import { settled, snow as lying } from './snow.js';
 import { X, Z } from './terrain.js';
 
@@ -81,8 +78,15 @@ const SKY = [
   a,
 }));
 
+// The lamps indoors are off all day and reach no further than the building. Without this, three.js works out their light everywhere.
+THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace(
+  'RE_Direct( directLight', // the first of them belongs to lamps like these
+  'if ( directLight.visible ) RE_Direct( directLight',
+);
+
 export function createScene(canvas) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, powerPreference: 'high-performance' });
+  renderer.info.autoReset = false; // counted for a whole frame, not for its last step
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -121,16 +125,9 @@ export function createScene(canvas) {
   });
 
   // Lamps and light lines glow. A slow graphics card draws the plain picture instead.
-  const composer = new EffectComposer(
-      renderer,
-      new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }),
-    ),
-    bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.35, 0.42, 1);
-  composer.addPass(new RenderPass(scene, camera));
-  composer.addPass(bloom);
-  composer.addPass(new OutputPass());
-  let fancy = true,
-    every = 1;
+  const picture = new Picture(renderer, scene, camera);
+  const one = new Uint8Array(4);
+  let every = 1;
   renderer.shadowMap.autoUpdate = false;
   let site = null,
     cfg = null,
@@ -325,11 +322,11 @@ export function createScene(canvas) {
     lampRear.emissiveIntensity = mix(0.3, 2.4, glow);
     sensorGlow.emissiveIntensity = mix(1.1, 2.6, night);
     guide.emissiveIntensity = mix(0.55, 2.4, glow);
-    beam.opacity = glow * (fancy ? 0.32 : 0.55);
+    beam.opacity = glow * 0.32;
     nightLights.lampHead.emissiveIntensity = glow * 4;
-    nightLights.pool.opacity = night * (fancy ? 0.17 : 0.42);
-    nightLights.wash.opacity = night * (fancy ? 0.55 : 0.7);
-    nightLights.inside.opacity = night * (fancy ? 0.08 : 0.16);
+    nightLights.pool.opacity = night * 0.17;
+    nightLights.wash.opacity = night * 0.55;
+    nightLights.inside.opacity = night * 0.08;
     for (const l of indoor) l.intensity = night * 420;
     const wet = bad.rain;
     for (const m of [ground.asphalt, ground.road, ground.apron]) {
@@ -345,8 +342,8 @@ export function createScene(canvas) {
     w.cover.value = mix(0.46, 0.95, Math.max(bad.rain, bad.snow, bad.fog));
     mirrorSky(scene, t, dull);
     land.move(performance.now() / 1000);
-    bloom.threshold = mix(1.5, 1, glow);
-    bloom.strength = lidar.on ? 0.55 : mix(0.12, 0.36, glow);
+    picture.threshold = mix(1.5, 1, glow);
+    picture.strength = lidar.on ? 0.55 : mix(0.12, 0.36, glow);
   }
 
   /* ---------- vehicles ---------- */
@@ -1296,8 +1293,7 @@ export function createScene(canvas) {
     resize(w, h, dpr = Math.min(devicePixelRatio, 1.75)) {
       renderer.setPixelRatio(dpr);
       renderer.setSize(w, h, false);
-      composer.setPixelRatio(dpr);
-      composer.setSize(w, h);
+      picture.resize(w, h, dpr);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
     },
@@ -1342,6 +1338,7 @@ export function createScene(canvas) {
     render(sim, t, { dt = 0.016, speed = 30, selected = null, hover = null, sky: kind, like = null } = {}) {
       frame++;
       now = t;
+      renderer.info.reset();
       vehicles(sim, t, dt);
       floor(sim, t, speed);
       lastMile(sim, t, speed);
@@ -1381,17 +1378,20 @@ export function createScene(canvas) {
         renderer.setScissor(cut[0] * r.x, 0, (cut[1] - cut[0]) * r.x, r.y);
       }
       renderer.shadowMap.needsUpdate = frame % every === 0 || !dt;
-      renderer.setClearColor(fancy ? '#010102' : '#04070c', 1);
-      if (fancy) composer.render(dt);
-      else renderer.render(scene, camera);
+      renderer.setClearColor('#010102', 1);
+      picture.render(cut);
     },
     // glow: lamps that glow. shadows: draw them again every so many frames
-    effort(glow, shadows = 1) {
-      fancy = glow;
+    // samples: looks at each pixel for smooth edges
+    effort(glow, shadows = 1, samples = 4) {
+      picture.glow = glow;
+      picture.smooth(samples);
       every = shadows;
     },
-    get fancy() {
-      return fancy;
+    // waits until the graphics card has drawn everything it was given, so a picture can be timed
+    finish() {
+      const gl = renderer.getContext();
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one);
     },
     info: () => ({ ...renderer.info.render, ...renderer.info.memory }),
   };

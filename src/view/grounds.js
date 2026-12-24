@@ -199,8 +199,13 @@ export function buildGrounds(cfg) {
     return m;
   };
 
-  const flat = (x0, y0, x1, y1, mat, h = 0) =>
-    add(new THREE.PlaneGeometry(x1 - x0, y1 - y0).rotateX(-Math.PI / 2), mat, X((x0 + x1) / 2), h, Z((y0 + y1) / 2));
+  const flat = (x0, y0, x1, y1, mat, h = 0) => {
+    const at = [X((x0 + x1) / 2), h, Z((y0 + y1) / 2)],
+      m = add(new THREE.PlaneGeometry(x1 - x0, y1 - y0).rotateX(-Math.PI / 2), mat, ...at);
+    // The ground comes after everything that stands on it, the lowest layer last, so what is covered is never worked out.
+    if (!mat.transparent) m.renderOrder = 1 - h;
+    return m;
+  };
   const paintLines = (list, mat, h = 0.06) => {
     // [x0, y0, x1, y1, width]
     const k = new Kit();
