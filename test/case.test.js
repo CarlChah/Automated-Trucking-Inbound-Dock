@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MOVES, account, bought, invest, makeCase, staffedSite } from '../src/case.js';
 import { DEFAULTS, SETUPS } from '../src/config.js';
-import { FIGURES, PRICES, RAMPS, cleanFigures, defaults } from '../src/figures.js';
+import { FIGURES, PRICES, RAMPS, cleanFigures, defaults, packFigures, unpackFigures } from '../src/figures.js';
 import { sampleDay } from '../src/schedule.js';
 import { brief, curve, headroom, nextSteps, optionTable, riskWords, sheet, verdict } from '../src/ui/brief.js';
 
@@ -113,6 +113,17 @@ test('saved figures that make no sense are replaced', () => {
   assert.equal(f.price.door, PRICES.door.value);
   assert.equal(f.extra, FIGURES.extra.value);
   assert.ok(!('nonsense' in f));
+});
+
+test('a link carries only what was changed, and any text gives valid figures', () => {
+  assert.equal(packFigures(defaults()), '{}');
+  const f = { ...defaults(), shares: [0, 5, 10, 20, 30], ours: true, growth: 7, start: 'mine' };
+  f.price.robot = 123000;
+  const text = packFigures(f);
+  assert.ok(text.length < 110, text);
+  assert.deepEqual(unpackFigures(text), f);
+  for (const odd of ['', 'x', '7', '[]', 'null', '{"price":5}', '{"shares":{"0":1}}'])
+    assert.deepEqual(unpackFigures(odd), defaults(), odd);
 });
 
 let made;

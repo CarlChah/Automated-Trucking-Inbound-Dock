@@ -410,10 +410,11 @@ export async function makeCase(
       start = mine ? { ...cfg } : staffedSite(cfg, daysAt(first.volume)),
       now = await look(start, first),
       lean = await staffed(start, first);
-    // Start from a site with no more people than it needs, so that robots do not get the credit for hours nobody missed.
+    // Start from a site with the people it needs, no more and no less, so that robots do not get the credit for what a change of shift would do.
     today = lean.cfg;
     rows.clear();
-    const free = mine && now.k.finished && lean.run.total < now.run.total * 0.98 ? { before: now, after: lean } : null,
+    const other = lean.run.total < now.run.total * 0.98 || off(now.miss) > off(lean.miss) + 0.05,
+      free = mine && now.k.finished && other ? { before: now, after: lean } : null,
       asIs = [];
     for (const y of years) {
       const r = await look(today, y);

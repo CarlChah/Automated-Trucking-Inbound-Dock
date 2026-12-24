@@ -198,3 +198,19 @@ export function cleanFigures(raw) {
   for (const [k, p] of Object.entries(PRICES)) f.price[k] = num(raw.price?.[k], [0, 1e7], p.value);
   return f;
 }
+
+// Only what was changed, as text for a link. unpack turns it back into valid figures, whatever it is given.
+export function packFigures(f) {
+  const base = defaults(),
+    other = (a, b) =>
+      Object.fromEntries(Object.entries(a).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(b[k]))),
+    { price, ...rest } = other(f, base);
+  return JSON.stringify({ ...rest, ...(price ? { price: other(price, base.price) } : {}) });
+}
+export function unpackFigures(text) {
+  try {
+    return cleanFigures(JSON.parse(text));
+  } catch {
+    return defaults();
+  }
+}
