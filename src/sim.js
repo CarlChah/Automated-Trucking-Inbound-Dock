@@ -796,6 +796,7 @@ export class DockSim {
   }
 
   assignDoors() {
+    if (!this.waiting.length || this.doors.every(d => d.unit || this.isDown(d))) return;
     const queue = this.waiting.filter(u => u.st === 'waiting').sort((a, b) => this.priority(a) - this.priority(b));
     for (const u of queue) {
       const open = this.doors.filter(d => !d.unit && !this.isDown(d) && this.fits(d, u));
@@ -885,6 +886,7 @@ export class DockSim {
   }
 
   startLoading() {
+    if (!this.cfg.outbound) return;
     for (const u of this.doors
       .map(d => d.unit)
       .filter(u => u?.st === 'toLoad')
@@ -913,14 +915,17 @@ export class DockSim {
   }
 
   startUnloading() {
+    if (this.doors.every(d => d.unit?.st !== 'docked')) return;
+    const free = this.unloaders.filter(w => this.ready(w));
+    if (!free.length) return;
     const queue = this.doors
         .map(d => d.unit)
         .filter(u => u && u.st === 'docked')
         .sort((a, b) => this.priority(a) - this.priority(b)),
       s = this.staging;
     for (const u of queue) {
-      const w = this.unloaders
-        .filter(w => this.ready(w) && this.canUnload(w, u))
+      const w = free
+        .filter(w => !w.unit && this.canUnload(w, u))
         .sort((a, b) => this.workTime(a, u) - this.workTime(b, u))[0];
       if (!w) continue;
       const over = s.stock + s.coming + u.pallets - this.cfg.staging;
