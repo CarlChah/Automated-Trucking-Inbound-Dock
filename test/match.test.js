@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULTS, SETUPS } from '../src/config.js';
+import { sampleMonth } from '../src/facts.js';
 import { buildDays, guessColumns, templateCsv, readTable } from '../src/data.js';
 import { canMatch, matchSite, sampleWeek, withTimes } from '../src/match.js';
 import { sampleDay } from '../src/schedule.js';
@@ -40,6 +41,16 @@ test('it finds the site behind a week of trucks, and says how close it is', asyn
   for (const side of ['real', 'model'])
     assert.ok(Math.abs(m.chart[side].reduce((a, b) => a + b, 0) - 100) < 1e-6, 'every truck is in the chart');
   assert.match(matchWords(m).text, /not used to set it up/);
+});
+
+test('with a month of trucks, the share of held ones fits too, on days it has not seen', async () => {
+  const { days } = read(sampleMonth(DEFAULTS)),
+    m = await matchSite(days, { ...DEFAULTS, doors: 7 });
+  assert.equal(m.days, 6);
+  assert.ok(Math.abs(m.real.held - m.model.held) <= 8, `${m.real.held}% and ${m.model.held}%`);
+  // it was made with 5 crews at 26 pallets an hour
+  const pace = m.found.crews * m.found.rate;
+  assert.ok(pace > 130 * 0.8 && pace < 130 * 1.25, `${m.found.crews} crews at ${m.found.rate}`);
 });
 
 test('times that no such site can have are called out', async () => {

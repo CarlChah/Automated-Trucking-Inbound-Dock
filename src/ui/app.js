@@ -8,6 +8,7 @@ import { resizeDay, sampleDay } from '../schedule.js';
 import { average, buildDay } from '../score.js';
 import { canMatch, matchSite, withTimes } from '../match.js';
 import { buildDays, companyIn, guessColumns, across, typicalDay, workdays } from '../data.js';
+import { sampleMonth } from '../facts.js';
 import { sampleCompany } from '../sites.js';
 import { sampleTrial } from '../trial.js';
 import { DockSim } from '../sim.js';
@@ -512,7 +513,9 @@ function openData() {
       );
       if (worth.tab === 'sites') worth.tab = 'plan';
       reload();
-      if (canMatch(d.days) && !(state.mode === 'case' && worth.tab === 'trial')) openMatch();
+      if (!canMatch(d.days) || (state.mode === 'case' && worth.tab === 'trial')) return;
+      if (state.mode === 'case') openMatch();
+      else app.answer('facts');
     },
     clear: () => {
       state.data = null;
@@ -528,6 +531,17 @@ function openSite({ name, cfg, match }, list) {
   apply(cfg, true);
   worth.show('plan');
   toast(`This is ${name}. "Which site first?" takes you back to all of them.`, 'good');
+}
+
+// A made-up file, as if it was uploaded.
+function useSample(table) {
+  const map = guessColumns(table.headers, table.rows),
+    days = buildDays(table, map).days;
+  tell(null);
+  state.data = {
+    ...{ table, map, name: table.name, madeUp: true },
+    ...{ days, day: typicalDay(days), pick: 'typical', basis: { ...state.cfg } },
+  };
 }
 
 // The site as it is today, found from the times in the client's file.
@@ -549,7 +563,10 @@ function openMatch() {
       worth.set({ start: 'mine' }, false);
       apply(site, true);
       if (next) mode(next);
-      else toast('This is your site today. Change it, or watch it run.', 'good');
+      else {
+        if (state.mode === 'improve') improve.show();
+        toast('This is your site today. Change it, or watch it run.', 'good');
+      }
     },
   });
 }
@@ -1293,17 +1310,15 @@ const app = {
   // the days in the file with the times trucks came and left, or null
   dated: () => (state.data && canMatch(state.data.days) ? state.data.days : null),
   openTrial: () => {
-    const table = sampleTrial(state.cfg),
-      map = guessColumns(table.headers, table.rows),
-      list = buildDays(table, map).days;
-    state.data = {
-      ...{ table, map, name: table.name, madeUp: true },
-      ...{ days: list, day: typicalDay(list), pick: 'typical', basis: { ...state.cfg } },
-    };
-    tell(null);
+    useSample(sampleTrial(state.cfg));
     worth.tab = 'trial';
     reload();
   },
+  openFacts: () => {
+    useSample(sampleMonth(state.cfg));
+    reload();
+  },
+  openMatch,
   openLink: linkDialog,
   checksInUse: () => SECURITY[state.cfg.security].checks,
   message: u => verify(u).then(r => messageDialog(u, r)),

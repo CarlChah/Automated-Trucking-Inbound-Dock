@@ -244,6 +244,56 @@ export function bookings(box, before, after, { cap, from, hours }) {
   );
 }
 
+// Trucks on site at each half hour: bars for an average day, a line for the most on any day.
+export function onSite(box, { usual, most }) {
+  const { W, H } = frame(box, 150),
+    L = 30,
+    B = 18,
+    T = 8,
+    top = Math.max(2, ...most) * 1.08,
+    every = tidy(top / 4),
+    step = Math.max(1, Math.round(every)),
+    bw = (W - L) / 48,
+    y = v => T + (1 - v / top) * (H - B - T),
+    g = [];
+  for (let v = 0; v <= top; v += step)
+    g.push(
+      s('line.grid', { x1: L, x2: W, y1: y(v), y2: y(v) }),
+      s('text.axis', { x: L - 6, y: y(v) + 3.5, 'text-anchor': 'end' }, v),
+    );
+  usual.forEach((v, i) =>
+    g.push(
+      hover(
+        s(
+          'g',
+          s('rect', { x: L + i * bw, y: T, width: bw, height: H - B - T, fill: 'transparent' }),
+          s('rect.usual', { x: L + i * bw + 1, y: y(v), width: Math.max(1, bw - 2), height: y(0) - y(v), rx: 2 }),
+        ),
+        [
+          `${clock(i * 30)} to ${clock(i * 30 + 30)}`,
+          `${v.toFixed(1)} trucks on site on an average day`,
+          `${most[i]} at the most`,
+        ],
+      ),
+    ),
+  );
+  g.push(
+    s('path.most', { d: most.map((v, i) => `${i ? 'L' : 'M'}${L + i * bw} ${y(v)}H${L + (i + 1) * bw}`).join('') }),
+    ...hourMarks(m => L + (m / 60) * 2 * bw, H - 3, 1440, W < 420 ? 360 : 180),
+  );
+  return s(
+    'svg.chart.onsite',
+    {
+      viewBox: `0 0 ${W} ${H}`,
+      width: W,
+      height: H,
+      role: 'img',
+      'aria-label': 'Trucks on site through the day, on average and at the most',
+    },
+    g,
+  );
+}
+
 // Lines over a shared x axis. series: [{ name, color, values }]
 export function lines(box, xs, series, { xLabel = v => v, yLabel = v => v, target, targetName, mark } = {}) {
   const { W, H } = frame(box, 160),
