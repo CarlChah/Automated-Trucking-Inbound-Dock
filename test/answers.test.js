@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CLOSE, LEVERS, TARGETS, growth, miss } from '../src/advisor.js';
-import { QUESTIONS, askBad, askGrowth, askJam, askReady } from '../src/answers.js';
+import { QUESTIONS, askBad, askGrowth, askJam, askReady, askRoute, routeTimes } from '../src/answers.js';
 import { DEFAULTS, SETUPS } from '../src/config.js';
 import { resizeDay, sampleDay } from '../src/schedule.js';
 import { average } from '../src/score.js';
@@ -70,4 +70,19 @@ test("a day of someone else's data can be made busier or quieter", () => {
     assert.equal(new Set(d.map(t => t.id)).size, n, 'no two trucks share a name');
     assert.deepEqual(resizeDay(base, n, 3), d, 'same seed, same day');
   }
+});
+
+test('a fleet with drivers is counted from a site that can take its trucks', async () => {
+  const days = [{ base: sampleDay(5, 90, DEFAULTS.pattern), seed: 5 }],
+    { driver } = await routeTimes(days, site('dark'));
+  assert.ok(driver < 240, `a visit of ${Math.round(driver)} minutes`);
+  assert.match(askRoute({ av: 100, driver: 100 }, site('dark'), 40).text, /one person can only work/);
+  assert.match(askRoute({ av: 900, driver: 90 }, site('dark'), 40).text, /a visit takes 15 h 00 here, and 90 min at/);
+});
+
+test('at a site that is stuck, nobody can say what careful driving does', async () => {
+  const days = v => [{ base: sampleDay(5, v, DEFAULTS.pattern), seed: 5 }],
+    r = await askJam(days, site('today'), { values: [90], from: 90 });
+  assert.equal(r.good, false);
+  assert.match(r.title, /too full to tell/);
 });

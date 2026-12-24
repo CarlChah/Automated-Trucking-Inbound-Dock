@@ -4,7 +4,8 @@ import { DEFAULTS, SETUPS, cleanConfig } from '../src/config.js';
 import { MAX_SITES, buildDays, companyIn, guessColumns, readTable, sitesIn, typicalDay } from '../src/data.js';
 import { defaults } from '../src/figures.js';
 import { resizeDay } from '../src/schedule.js';
-import { MOST, fitTo, ranked, roomFor, sampleCompany, siteCase, sizeFor, spend } from '../src/sites.js';
+import { ranked, sampleCompany, siteCase, spend } from '../src/sites.js';
+import { MOST, fitTo, roomFor, setupFor, sizeFor } from '../src/size.js';
 import { curveOf, sitesBrief, sitesSheet, sitesVerdict, standing } from '../src/ui/ranking.js';
 
 const read = text => readTable('a.csv', new TextEncoder().encode(text));
@@ -151,4 +152,13 @@ test('a sized site has machines only where the old one had them', () => {
   assert.equal(set.crews, undefined);
   assert.equal(set.robots, 4);
   assert.equal(set.autoDoors, 6);
+});
+
+test('a ready-made site next to a busy one gets the people and machines for its trucks', () => {
+  assert.equal(setupFor('today', 40), SETUPS.today.set);
+  assert.equal(setupFor('dark', 50), SETUPS.dark.set);
+  const busy = setupFor('today', 80);
+  assert.equal(busy.crews, SETUPS.today.set.crews * 2);
+  assert.equal(busy.doors, undefined, 'the doors are those of the client');
+  assert.equal(setupFor('dark', 80).crews, 0);
 });

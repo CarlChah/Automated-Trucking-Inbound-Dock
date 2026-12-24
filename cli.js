@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { TARGETS } from './src/advisor.js';
 import { account, makeCase, staffedSite } from './src/case.js';
 import { DEFAULTS, SETUPS, cleanConfig } from './src/config.js';
-import { across, buildDays, guessColumns, readTable, sitesIn, typicalDay, workdays } from './src/data.js';
+import { across, buildDays, guessColumns, readTable, sitesIn, typicalDay, usual, workdays } from './src/data.js';
 import { askDay, sheet } from './src/dayplan.js';
 import { facts } from './src/facts.js';
 import { defaults, unpackFigures } from './src/figures.js';
@@ -14,7 +14,7 @@ import { handOver, judge, lanesOf, together } from './src/lanes.js';
 import { UNSEEN, canMatch, matchSite } from './src/match.js';
 import { resizeDay } from './src/schedule.js';
 import { average } from './src/score.js';
-import { fitTo } from './src/sites.js';
+import { fitTo } from './src/size.js';
 import { clock } from './src/time.js';
 import { stepWords, verdict } from './src/ui/brief.js';
 import { factsSteps, factsWords } from './src/ui/facts.js';
@@ -66,7 +66,7 @@ async function siteFrom(text, days) {
     };
   }
   const plain = cleanConfig({ ...DEFAULTS, ...SETUPS.today.set }),
-    sized = { ...plain, ...fitTo(plain, typicalDay(days).trucks.length)?.set },
+    sized = { ...plain, ...fitTo(plain, usual(workdays(days)))?.set },
     found = await matchSite(workdays(days), sized);
   if (found) return { name: 'A site that fits the times in your file', mine: true, found: true, cfg: found.site, figures: defaults() }; // prettier-ignore
   const cfg = staffedSite(
@@ -171,7 +171,7 @@ const ASK = {
 
   async case(days, { mine, found, cfg, figures }) {
     const day = typicalDay(days),
-      from = Math.round(workdays(days).reduce((a, d) => a + d.trucks.length, 0) / workdays(days).length),
+      from = usual(workdays(days)),
       c = await makeCase(
         v => [{ base: resizeDay(day.trucks, v, SEED), seed: SEED }],
         cfg,

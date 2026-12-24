@@ -20,6 +20,7 @@ import { dayPage } from './oneday.js';
 import { report } from './report.js';
 import { average, compareSetups } from '../score.js';
 import { SETUPS, cleanConfig, crewsAt, rosterOf } from '../config.js';
+import { perDay, setupFor } from '../size.js';
 import { clock } from '../time.js';
 import { csv } from './csv.js';
 import { bookings, crewDay, hover, lines, strip } from './charts.js';
@@ -250,7 +251,7 @@ export class Improve {
       cfg = app.config(),
       days = app.days(10),
       yours = average(days, cfg),
-      plain = average(days, { ...cfg, ...SETUPS.today.set }),
+      plain = average(days, { ...cfg, ...setupFor('today', perDay(days)) }),
       known = { ...this.known, route: this.known.route && askRoute(this.known.route, cfg, app.volumes().from) };
     saveFile(
       'handoff-report.html',
@@ -1052,7 +1053,7 @@ export class Improve {
                   : button(
                       'Use',
                       () => {
-                        this.app.apply(SETUPS[x.key].set, true);
+                        this.app.apply(setupFor(x.key, perDay(days)), true);
                         this.show('compare');
                       },
                       { cls: 'small' },
@@ -1124,7 +1125,14 @@ export class Improve {
                 ),
               { ico: 'down' },
             ),
-            h('span.note', 'Average of ten days with the same trucks. Best value in each row is marked.'),
+            h(
+              'span.note',
+              `Average of ten days with the same trucks. Best value in each row is marked.${
+                setupFor('today', perDay(days)) === SETUPS.today.set
+                  ? ''
+                  : ` The ready-made sites have the people and machines for ${Math.round(perDay(days))} trucks a day.`
+              }`,
+            ),
           ),
         );
       });

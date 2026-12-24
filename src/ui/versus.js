@@ -2,6 +2,7 @@
 import { SETUPS } from '../config.js';
 import { buildDay } from '../score.js';
 import { DockSim } from '../sim.js';
+import { setupFor } from '../size.js';
 import { createScene } from '../view/scene.js';
 import { h, minutes, money, percent, put } from './dom.js';
 
@@ -88,7 +89,7 @@ export class Versus {
   reset() {
     if (!this.on) return;
     const { base, cfg, seed, livery } = this.app.day(),
-      c = (this.cfg = { ...cfg, ...SETUPS[this.key].set });
+      c = (this.cfg = { ...cfg, ...setupFor(this.key, base.length) });
     this.plan = buildDay(base, c, seed);
     this.sim = new DockSim(this.plan, c);
     this.scene.build(c);

@@ -139,8 +139,8 @@ const COSTS = [
 export const LIVERY = ['#17a673', '#2f7df6', '#e4572e', '#8b5cf6', '#f2b705', '#eef0f2'];
 
 export class Setup {
-  constructor({ cfg, change, hasData, openData, match, livery, goal, worth, story }) {
-    Object.assign(this, { cfg, change, hasData, openData, match, livery, goal, worth, story });
+  constructor({ cfg, change, hasData, openData, match, livery, goal, worth, made, story }) {
+    Object.assign(this, { cfg, change, hasData, openData, match, livery, goal, worth, made, story });
     this.step = 'ask';
     this.parts = new Map();
   }
@@ -418,10 +418,8 @@ export class Setup {
   }
 
   start() {
-    const c = this.cfg(),
-      match = this.match(),
+    const match = this.match(),
       own = this.hasData(), // then there is a real business, and no need for a made-up one
-      same = set => Object.entries(set).every(([k, v]) => c[k] === v),
       art = {
         today: ['person', 'truck'],
         lane: ['driverless', 'route'],
@@ -459,11 +457,12 @@ export class Setup {
           `button.start.site-${k}`,
           {
             type: 'button',
-            'aria-pressed': String(!this.story.value && same(x.set)),
+            'aria-pressed': String(!this.story.value && this.made.is(k)),
             onclick: () => {
-              const freight = this.story.value ? DEFAULTS : {}; // the trucks of a made-up business leave with it
+              const freight = this.story.value ? DEFAULTS : {}, // the trucks of a made-up business leave with it
+                set = this.made.of(k);
               this.story.set(null);
-              this.change({ ...freight, ...x.set }, 'overview');
+              this.change({ ...freight, ...set }, 'overview');
               this.draw();
             },
           },

@@ -3,6 +3,7 @@ import { CLOSE, TARGETS, findBest, growth, handsOff, miss, weakest } from './adv
 import { DEFAULTS, SETUPS } from './config.js';
 import { trucksNeeded, tripsADay } from './fleet.js';
 import { average } from './score.js';
+import { perDay, roomFor, setupFor } from './size.js';
 
 const mins = m =>
   m < 100
@@ -144,7 +145,7 @@ export async function askSend(days, cfg, { targets = TARGETS, onStep = () => tru
     from = Math.floor(cfg.outbound / 10) * 10,
     plain = [];
   for (const [i, v] of some.entries()) {
-    plain.push({ v, k: average(days, { ...cfg, ...SETUPS.today.set, outbound: v }) });
+    plain.push({ v, k: average(days, { ...cfg, ...setupFor('today', perDay(days)), outbound: v }) });
     await pause();
     if (onStep({ done: i, of }) === false) return null;
   }
@@ -229,11 +230,11 @@ export async function askJam(at, cfg, { values, from, onStep = () => true, pause
       ['the gate', yours.wait ?? 0],
     ].sort((a, b) => b[1] - a[1])[0];
   const base = { at: at0, curves, values, share: used.share, assumed: used !== cfg, adds, jam };
-  if (!yours.finished)
+  if (!yours.finished || person.all.heldPct > 50)
     return {
       ...base,
       title: 'The site is too full to tell',
-      text: 'Freight is left over at the end of the day, however the trucks drive. "Trucks a day" shows what fixes that.',
+      text: `${yours.finished ? `A visit takes ${mins(person.all.turn)}` : 'Freight is left over at the end of the day'}, however the trucks drive. "Trucks a day" shows what fixes that.`,
       good: false,
     };
   return {
@@ -266,7 +267,12 @@ export async function routeTimes(days, cfg, { onStep = () => true, pause = async
   const av = average(days, { ...cfg, share: 100, link: true }).all.turn;
   await pause();
   if (onStep({ done: 0, of: 2 }) === false) return null;
-  const own = average(days, { ...DEFAULTS, ...SETUPS.today.set, volume: cfg.volume }).all.turn;
+  const n = perDay(days),
+    today = setupFor('today', n),
+    room = today === SETUPS.today.set ? {} : roomFor(n), // no smaller than the trucks need
+    most = k => Math.max(room[k] ?? 0, DEFAULTS[k], cfg[k]),
+    site = { ...DEFAULTS, ...today, doors: most('doors'), stalls: most('stalls'), vanBays: most('vanBays') },
+    own = average(days, { ...site, volume: cfg.volume }).all.turn;
   await pause();
   if (onStep({ done: 1, of: 2 }) === false) return null;
   return { av, driver: own };
@@ -296,7 +302,7 @@ export function askRoute(times, cfg, loads) {
       av < driver
         ? `${av} driverless ${av === 1 ? 'truck does' : 'trucks do'} the work of ${driver}`
         : `It takes ${trucks(av)} either way`,
-    text: `Each one makes ${tripsADay(trip('av')).toFixed(1)} round trips a day on this route. With a driver it is ${tripsADay(trip('driver')).toFixed(1)}, because one person can only work so many hours a day. An extra hour at each end costs ${hour.toFixed(1)} more driverless trucks.`,
+    text: `Each one makes ${tripsADay(trip('av')).toFixed(1)} round trips a day on this route. With a driver it is ${tripsADay(trip('driver')).toFixed(1)}, ${times.av > times.driver + 60 && av >= driver ? `because a visit takes ${mins(times.av)} here, and ${mins(times.driver)} at a conventional site` : 'because one person can only work so many hours a day'}. An extra hour at each end costs ${hour.toFixed(1)} more driverless trucks.`,
     good: av < driver,
   };
 }

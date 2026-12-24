@@ -2,6 +2,7 @@
 import { SETUPS } from './config.js';
 import { applyMix, drawDay } from './schedule.js';
 import { DockSim } from './sim.js';
+import { perDay, setupFor } from './size.js';
 
 export const buildDay = (base, cfg, seed) => drawDay(applyMix(base, cfg), cfg, seed);
 export const runDay = (base, cfg, seed, events) =>
@@ -61,7 +62,11 @@ export function average(days, cfg, events) {
 }
 
 export const compareSetups = (days, cfg) => [
-  ...Object.entries(SETUPS).map(([key, s]) => ({ key, name: s.name, k: average(days, { ...cfg, ...s.set }) })),
+  ...Object.entries(SETUPS).map(([key, s]) => ({
+    key,
+    name: s.name,
+    k: average(days, { ...cfg, ...setupFor(key, perDay(days)) }),
+  })),
   { key: 'yours', name: 'Your set-up', k: average(days, cfg) },
 ];
 

@@ -118,6 +118,7 @@ The engine is a discrete-event simulation. It runs the day before, the day itsel
 | [`src/case.js`](src/case.js), [`src/figures.js`](src/figures.js) | The business case: five simulated years, what to buy in which one, payback, risks, and the prices with their sources |
 | [`src/lanes.js`](src/lanes.js), [`src/dayplan.js`](src/dayplan.js) | Which routes go driverless first, and who to call the evening before a full day |
 | [`src/business.js`](src/business.js) | The three made-up businesses |
+| [`src/size.js`](src/size.js) | How many doors, stalls, people and machines a number of trucks needs |
 | [`src/sites.js`](src/sites.js) | Several sites: a plan for each, and the best way to spend a limited amount of money |
 | [`src/trial.js`](src/trial.js) | Did a change work? Days before and since, without what more or fewer trucks did, and how long a trial has to run |
 | [`src/facts.js`](src/facts.js) | What a file says by itself: when trucks wait, how many are on site, and carriers next to others at the same hours |
