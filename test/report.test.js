@@ -26,7 +26,7 @@ test('the report holds the answers, the changes and the numbers', () => {
     'It can take 50',
     '<li>Add 1 door</li>',
     '48 min',
-    'placeholders, not quotes',
+    'planning figures, not quotes',
   ])
     assert.ok(html.includes(part), part);
   assert.ok(!html.includes('<img'), 'no picture, no image');

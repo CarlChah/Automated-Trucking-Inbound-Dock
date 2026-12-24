@@ -1290,7 +1290,7 @@ export class DockSim {
       ((robots.length * c.robotDay +
         c.carts * c.cartDay +
         c.sortRobots * c.sortDay +
-        (c.autoYard ? this.tractors.length * (c.yardDay + (c.arm ? c.armDay : 0)) : 0) +
+        this.tractors.length * (c.autoYard ? c.yardDay + (c.arm ? c.armDay : 0) : c.tractorDay) +
         (c.autoGate ? c.gateDay : 0)) *
         end) /
       DAY;

@@ -90,15 +90,17 @@ export const DEFAULTS = {
   detRate: 75, // $ per hour
   wage: 26.02, // $ per hour, before benefits
   benefits: 46, // % of wage
-  robotDay: 300, // $ per unloading robot per day
-  cartDay: 120, // $ per self-driving cart per day
-  yardDay: 350, // $ per autonomous yard tractor per day
-  armDay: 40, // $ per robot arm on such a tractor per day; the arms on the trucks belong to the fleet
-  gateDay: 100, // $ per day for the automated gate
-  doorDay: 55, // $ per dock door per day: building, upkeep, equipment
-  stallDay: 8, // $ per yard stall per day
-  sortDay: 250, // $ per sorting robot per day
-  bayDay: 20, // $ per van bay per day
+  // The costs a day are the prices in figures.js spread over the life of each thing, with interest and service.
+  robotDay: 250, // $ per unloading robot per day, between a pallet robot and a case robot
+  cartDay: 90, // $ per self-driving cart per day
+  tractorDay: 155, // $ per yard tractor with a driver per day, without the driver
+  yardDay: 425, // $ per autonomous yard tractor per day
+  armDay: 50, // $ per robot arm on such a tractor per day; the arms on the trucks belong to the fleet
+  gateDay: 160, // $ per day for the automated gate
+  doorDay: 45, // $ per dock door per day
+  stallDay: 10, // $ per yard stall per day
+  sortDay: 215, // $ per sorting robot per day
+  bayDay: 8, // $ per van bay per day
 };
 
 // key: [min, max, step]
@@ -160,15 +162,16 @@ export const RANGES = {
   detRate: [25, 150, 5],
   wage: [15, 45, 0.25],
   benefits: [0, 80, 1],
-  robotDay: [0, 1000, 25],
+  robotDay: [0, 1000, 10],
   cartDay: [0, 500, 10],
+  tractorDay: [0, 500, 5],
   yardDay: [0, 1000, 25],
   armDay: [0, 300, 10],
-  gateDay: [0, 500, 25],
+  gateDay: [0, 500, 10],
   doorDay: [0, 300, 5],
   stallDay: [0, 60, 1],
-  sortDay: [0, 1000, 25],
-  bayDay: [0, 150, 5],
+  sortDay: [0, 1000, 5],
+  bayDay: [0, 150, 1],
   lastMile: [0, 100, 5],
   vanBays: [2, 16, 1],
   sorters: [0, 14, 1],

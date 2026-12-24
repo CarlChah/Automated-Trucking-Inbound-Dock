@@ -178,6 +178,15 @@ export const PRICES = {
 };
 export const BUILT = ['door', 'stall', 'bay']; // built once: no yearly service on these
 
+// What one of them costs on a working day: its price spread over its life with interest, and its service.
+// The costs a day in config.js are these, rounded, so a day and a business case are counted with the same prices.
+export function perDay(key, f = defaults()) {
+  const life = BUILT.includes(key) ? 20 : f.life,
+    r = f.rate / 100,
+    a = r ? r / (1 - (1 + r) ** -life) : 1 / life;
+  return (f.price[key] * (a * (1 + f.extra / 100) + (BUILT.includes(key) ? 0 : f.upkeep / 100))) / f.days;
+}
+
 export const defaults = () => ({
   shares: [...RAMPS.steady.shares],
   ours: false, // the trucks are ours: their time on site is a cost, not the fee for holding them
