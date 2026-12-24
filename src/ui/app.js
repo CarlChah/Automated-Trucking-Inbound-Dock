@@ -1,7 +1,8 @@
 // Ties the page together: settings, the running day, the 3D view and the panels around it.
 import { problems, nextMoves } from '../advisor.js';
 import { DAY, DEFAULTS, EVENTS, FLEETS, FREIGHT, SECURITY, SETUPS, WEATHER, cleanConfig } from '../config.js';
-import { packFigures, unpackFigures } from '../figures.js';
+import { BUSINESSES } from '../business.js';
+import { defaults, packFigures, unpackFigures } from '../figures.js';
 import { DemoFleet } from '../link/fleet.js';
 import { resizeDay, sampleDay } from '../schedule.js';
 import { average, buildDay } from '../score.js';
@@ -44,6 +45,7 @@ const state = {
   livery: '#17a673',
   seed: SEED,
   goal: null,
+  story: null, // one of the made-up businesses
 };
 
 let sim,
@@ -170,7 +172,7 @@ function change(set, focus) {
 function aim(goal) {
   state.goal = goal;
   store.set('goal', goal);
-  if (goal && !state.data && mixName() !== 'Your own set-up') {
+  if (goal && !state.data && !state.story && mixName() !== 'Your own set-up') {
     Object.assign(
       state.cfg,
       cleanConfig({
@@ -209,9 +211,34 @@ function apply(set, quiet) {
   if (!quiet) toast('Changed. The day continues with the new set-up.', 'good');
 }
 
+// One of the made-up businesses, with its site, its question and its figures. null: back to a site without a story.
+function tell(key) {
+  const old = BUSINESSES[state.story],
+    b = BUSINESSES[key],
+    plain = defaults();
+  state.story = b ? key : null;
+  store.set('story', state.story);
+  if (b) {
+    worth.set({ ...b.figures }, false);
+    if (['sites', 'figures'].includes(worth.tab)) worth.tab = 'plan';
+    state.goal = QUESTIONS[b.ask] ? b.ask : null;
+    store.set('goal', state.goal);
+    state.cfg = cleanConfig(b.cfg);
+    store.set('cfg', state.cfg);
+    rebuild(PREVIEW);
+    scene?.view('overview');
+    expect();
+    refresh(true);
+  } else if (old) worth.set(Object.fromEntries(Object.keys(old.figures).map(k => [k, plain[k]])), false);
+}
+
+const untouched = () => Object.entries(BUSINESSES[state.story].cfg).every(([k, v]) => state.cfg[k] === v);
+
 const mixName = () => {
   const c = state.cfg,
-    own = Object.values(SETUPS).find(x => Object.entries(x.set).every(([k, v]) => c[k] === v));
+    b = BUSINESSES[state.story];
+  if (b) return untouched() ? b.name : `${b.name}, changed`;
+  const own = Object.values(SETUPS).find(x => Object.entries(x.set).every(([k, v]) => c[k] === v));
   return own?.name ?? 'Your own set-up';
 };
 
@@ -232,13 +259,17 @@ function expect() {
       Math.abs(d) > eps ? h(`i.${d < 0 ? 'down' : 'up'}`, `${d < 0 ? '▾' : '▴'} ${show(Math.abs(d))}`) : null,
     );
   };
+  const b = BUSINESSES[state.story],
+    ask = QUESTIONS[state.goal]?.name ?? b?.question;
   put(
     $('expect'),
-    state.goal ? h('p.goal', QUESTIONS[state.goal].name) : null,
+    ask ? h('p.goal', ask) : null,
     h('h2', mixName()),
     h(
       'p',
-      `${base().length} ${base().length === 1 ? 'truck' : 'trucks'} a day${state.data ? ' from your data' : `, ${FREIGHT[Object.keys(FREIGHT).find(f => FREIGHT[f].set.reefer === state.cfg.reefer && FREIGHT[f].set.floor === state.cfg.floor)]?.name.toLowerCase() ?? 'your own mix'}`}`,
+      b && untouched()
+        ? `Made up. ${b.problem}`
+        : `${base().length} ${base().length === 1 ? 'truck' : 'trucks'} a day${state.data ? ' from your data' : `, ${FREIGHT[Object.keys(FREIGHT).find(f => FREIGHT[f].set.reefer === state.cfg.reefer && FREIGHT[f].set.floor === state.cfg.floor)]?.name.toLowerCase() ?? 'your own mix'}`}`,
     ),
     h(
       'div.nums',
@@ -253,7 +284,7 @@ function expect() {
     h(
       'div.go',
       button('Start the day', () => mode('live'), { cls: 'primary big', ico: 'play' }),
-      state.goal ? button('Get the answer', () => mode('improve'), { ico: 'target' }) : null,
+      ask ? button('Get the answer', () => mode(state.goal ? 'improve' : 'case'), { ico: 'target' }) : null,
       button(
         'Follow one load',
         () => {
@@ -464,6 +495,7 @@ function openData() {
     ],
     cfg: () => state.cfg,
     use: d => {
+      tell(null);
       state.data = { ...d, basis: { ...state.cfg } };
       if (d.compare) {
         toast(`Your data is loaded: ${d.sites.length} sites.`, 'good');
@@ -556,6 +588,7 @@ function share() {
     open: text => {
       const found = Object.fromEntries(new URLSearchParams(text.trim().replace(/^.*#/, '')));
       if (!Object.keys(found).some(k => k in DEFAULTS || k === 'case')) return false;
+      tell(null);
       state.cfg = cleanConfig(found);
       store.set('cfg', state.cfg);
       history.replaceState(null, '', location.pathname + location.search);
@@ -1231,6 +1264,7 @@ const app = {
   picture,
   matched,
   madeUp: () => !!state.data?.madeUp,
+  story: () => BUSINESSES[state.story] ?? null,
   openData,
   // several sites in one file, or null
   company: () => (state.data?.sites?.length > 1 ? state.data : null),
@@ -1245,6 +1279,7 @@ const app = {
     const table = sampleCompany(state.cfg),
       map = guessColumns(table.headers);
     state.data = { ...companyIn(table, map), table, map, name: table.name, madeUp: true, basis: { ...state.cfg } };
+    tell(null);
     worth.show('sites');
   },
   openLink: linkDialog,
@@ -1273,6 +1308,12 @@ const setup = new Setup({
     },
   },
   worth: () => mode('case'),
+  story: {
+    get value() {
+      return state.story;
+    },
+    set: tell,
+  },
   goal: {
     get value() {
       return state.goal;
@@ -1453,6 +1494,8 @@ if (saved) state.cfg = cleanConfig(saved);
 if (typeof saved?.case === 'string') worth.load(unpackFigures(saved.case));
 if (/^#[0-9a-f]{6}$/i.test(store.get('livery'))) state.livery = store.get('livery');
 state.goal = Object.hasOwn(QUESTIONS, String(store.get('goal'))) ? store.get('goal') : null;
+state.story =
+  location.hash.length < 2 && Object.hasOwn(BUSINESSES, String(store.get('story'))) ? store.get('story') : null;
 try {
   scene = createScene($('scene'));
   scene.colors({ av: state.livery });

@@ -13,6 +13,7 @@ import {
 } from '../config.js';
 import { QUESTIONS, STYLES } from '../answers.js';
 import { handsOff } from '../advisor.js';
+import { BUSINESSES } from '../business.js';
 import { LAYOUTS } from '../site.js';
 import { h, icon, put, s } from './dom.js';
 
@@ -132,8 +133,8 @@ const COSTS = [
 export const LIVERY = ['#17a673', '#2f7df6', '#e4572e', '#8b5cf6', '#f2b705', '#eef0f2'];
 
 export class Setup {
-  constructor({ cfg, change, hasData, openData, match, livery, goal, worth }) {
-    Object.assign(this, { cfg, change, hasData, openData, match, livery, goal, worth });
+  constructor({ cfg, change, hasData, openData, match, livery, goal, worth, story }) {
+    Object.assign(this, { cfg, change, hasData, openData, match, livery, goal, worth, story });
     this.step = 'ask';
     this.parts = new Map();
   }
@@ -330,23 +331,50 @@ export class Setup {
   start() {
     const c = this.cfg(),
       match = this.match(),
+      own = this.hasData(), // then there is a real business, and no need for a made-up one
       same = set => Object.entries(set).every(([k, v]) => c[k] === v),
       art = {
         today: ['person', 'truck'],
         lane: ['driverless', 'route'],
-        hub: ['driverless', 'robot', 'person'],
-        dark: ['driverless', 'robot', 'van'],
+        hub: ['driverless', 'robot'],
+        dark: ['robot', 'van'],
+        grocer: ['snow', 'person'],
+        carrier: ['truck', 'route'],
+        terminal: ['truck', 'van'],
       };
     return h(
-      'div.starts',
-      Object.entries(SETUPS).map(([k, x]) =>
+      own ? 'div.starts' : 'div.starts.from',
+      own ? null : h('p', h('b', 'A business with a problem'), 'Made up, to try it with'),
+      Object.entries(own ? {} : BUSINESSES).map(([k, x]) =>
         h(
-          `button.start.${k}`,
+          `button.start.business.${k}`,
           {
             type: 'button',
-            'aria-pressed': String(same(x.set)),
+            'aria-pressed': String(this.story.value === k),
             onclick: () => {
-              this.change(x.set, 'overview');
+              this.story.set(k);
+              this.draw();
+            },
+          },
+          h(
+            'span.art',
+            art[k].map(n => icon(n, 26)),
+          ),
+          h('b', x.name),
+          h('small', x.text),
+        ),
+      ),
+      own ? null : h('p', h('b', 'Or just a site'), 'Ready-made, or your own'),
+      Object.entries(SETUPS).map(([k, x]) =>
+        h(
+          `button.start.site-${k}`,
+          {
+            type: 'button',
+            'aria-pressed': String(!this.story.value && same(x.set)),
+            onclick: () => {
+              const freight = this.story.value ? DEFAULTS : {}; // the trucks of a made-up business leave with it
+              this.story.set(null);
+              this.change({ ...freight, ...x.set }, 'overview');
               this.draw();
             },
           },
@@ -367,7 +395,7 @@ export class Setup {
           'small',
           this.hasData()
             ? `Loaded: ${this.hasData()}. Open it to change the day.`
-            : 'Upload your receiving file. The page lists what it needs and checks every row.',
+            : 'Upload your receiving file. The page says what it needs.',
         ),
       ),
       match &&
@@ -376,10 +404,7 @@ export class Setup {
           { type: 'button', 'aria-pressed': String(match.on), onclick: match.open },
           h('span.art', icon('target', 26), icon('check', 26)),
           h('b', 'Your site today'),
-          h(
-            'small',
-            'Finds the crews, speeds and gate time that fit the times in your file, and shows how close it gets.',
-          ),
+          h('small', 'Finds the crews and speeds that fit the times in your file.'),
         ),
     );
   }

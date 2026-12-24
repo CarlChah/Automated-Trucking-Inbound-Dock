@@ -1340,6 +1340,57 @@ body:is([data-mode='improve'], [data-mode='case']) {
   border-style: dashed;
   background: transparent;
 }
+/* a row of made-up businesses above a row of sites */
+.starts.from {
+  grid-template-columns: 128px repeat(15, minmax(0, 1fr));
+  grid-template-rows: minmax(97px, 1fr) minmax(88px, 0.9fr);
+  gap: 10px;
+}
+.from > p {
+  align-self: center;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+.from > p b {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--ink);
+  font: 600 17px/1.1 var(--display);
+}
+.from .start {
+  grid-column: span 3;
+  padding: 9px 13px;
+  justify-content: center;
+  gap: 3px;
+}
+.from .start.business {
+  grid-column: span 5;
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: 3px 13px;
+  align-content: center;
+  padding: 11px 15px;
+}
+.from .business .art {
+  grid-row: span 2;
+  align-self: start;
+  flex-direction: column;
+}
+.from .start:not(.business) .art {
+  display: none;
+}
+.from .start b {
+  margin-top: 0;
+  font-size: 19px;
+  line-height: 1.12;
+}
+.from .start small {
+  line-height: 1.34;
+}
+.from .start:not(.business) small {
+  font-size: 12.3px;
+}
 .groups:not(.step-start) {
   display: flex;
   gap: 26px;
@@ -4342,5 +4393,67 @@ pre.wrap {
   .nosites {
     flex-direction: column;
     gap: 10px;
+  }
+}
+
+/* the step "Start from", where there is less room */
+@media (max-height: 760px) {
+  .starts.from {
+    grid-template-rows: minmax(76px, 1fr) minmax(72px, 0.9fr);
+    gap: 8px;
+  }
+  .from .start.business {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 8px 13px;
+  }
+}
+@media (max-width: 1100px) {
+  .starts.from {
+    grid-template-columns: repeat(15, minmax(0, 1fr));
+    grid-template-rows: none;
+    height: auto;
+    overflow: visible;
+  }
+  .from > p {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 10px;
+    align-items: baseline;
+    grid-column: 1 / -1;
+  }
+  .from > p b {
+    margin: 0;
+  }
+}
+@media (max-width: 760px) {
+  .starts.from {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .from .start,
+  .from .start.business {
+    grid-column: auto;
+  }
+  .from > p:nth-of-type(2) {
+    margin-top: 10px;
+  }
+  .from .business .art {
+    flex-direction: row;
+  }
+  .from .business .art > :last-child {
+    display: none;
+  }
+}
+@media (max-height: 820px) and (min-width: 761px) {
+  .go {
+    grid-template-columns: 1fr 1fr;
+  }
+  .go .big {
+    grid-column: 1 / -1;
+  }
+  .go .btn:not(.big) {
+    gap: 5px;
+    padding: 6px 4px;
+    font-size: 12.5px;
   }
 }
