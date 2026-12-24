@@ -45,24 +45,26 @@ Then it looks for the few trucks that are in everybody's way. On the first sampl
 
 ### Every evening, by itself
 
-The same answer comes without the page, for a scheduled job. It needs [Node.js](https://nodejs.org) 20 or newer and nothing else, and the file does not leave the computer.
+The same answer comes without the page, for a scheduled job. It needs [Node.js](https://nodejs.org) 20 or newer and nothing else, and the files do not leave the computer. Try it with the two made-up files in [examples](../examples):
 
 ```
-$ node cli.js tonight bookings.csv
+$ node cli.js tonight examples/tomorrow.csv --like examples/gate-log.csv
 
-2026-11-17: 8 of 40 trucks will probably stay too long. Two calls make it 5
-Too long is more than 2 hours. The day then costs $73 less. Three trucks take that long to
+2026-11-02: 10 of 34 trucks will probably stay too long. Two calls make it 4
+Too long is more than 2 hours. The day then costs $400 less. Two trucks take that long to
 unload at any hour.
 
-  Call Eastgate Cartage about IN-13
-    Come at 13:00, not at 09:00.
-  Call Eastgate Cartage about IN-14
-    Come at 07:15, not at 09:15.
-  Or bring in one more crew from 08:00 to 16:00
-    Trucks that stay too long: 4. With the wages, the day costs $220 more.
+  Call Boreal Logistics about 02-08
+    Come at 20:15, not at 08:15.
+  Call Summit Haulage about 02-12
+    Come at 19:15, not at 09:15.
+  Or bring in one more crew from 06:00 to 14:00
+    Trucks that stay too long: 8. With the wages, the day costs $228 more.
+
+A site that fits the times in gate-log.csv: 6 doors, 5 crews, open 06:00 to 22:00.
 ```
 
-Give it your own site with `--site` and the link from **Share** in the tool. `--json` gives the calls and the door of every truck to another program. `today`, `routes` and `case` answer three more questions the same way, and `node cli.js --help` lists everything.
+`--like` learns the crews and the time at the gate from last month's gate log, so the plan is for your site and not for a sample. `--site` takes the link from **Share** in the tool, or a few settings such as `"doors=9"`. `--json` gives the calls and the door of every truck to another program. `today`, `routes` and `case` answer three more questions the same way, and `node cli.js --help` lists everything.
 
 ## Which loads go first?
 

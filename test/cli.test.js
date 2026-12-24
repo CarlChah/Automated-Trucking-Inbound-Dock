@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
 import { HELP, answer } from '../cli.js';
 import { DEFAULTS } from '../src/config.js';
 import { sampleMonth } from '../src/facts.js';
@@ -35,6 +36,23 @@ test('typed without anything, or wrong, it says what to type', async () => {
     },
   });
   await wrong(['today', 'a.csv'], /really came and left/, bookings(20));
+});
+
+test('the example files work, and the evening plan learns the site from the gate log', async () => {
+  const at = name => fileURLToPath(new URL(`../examples/${name}`, import.meta.url)),
+    said = await answer(['today', at('gate-log.csv')]);
+  assert.match(said, /36 of every 100 trucks stay longer than 2 hours/);
+  const plan = await answer(['tonight', at('tomorrow.csv'), '--like', at('gate-log.csv')]);
+  assert.match(plan, /10 of 34 trucks will probably stay too long. Two calls make it 4/);
+  assert.match(plan, /A site that fits the times in gate-log.csv: 6 doors, 5 crews/);
+  assert.match(
+    await answer(['tonight', at('tomorrow.csv'), '--like', at('gate-log.csv'), '--site', 'doors=9']),
+    /in gate-log.csv: 9 doors/,
+  );
+  await assert.rejects(
+    answer(['tonight', at('tomorrow.csv'), '--like', at('tomorrow.csv')]),
+    /--like needs a file with the times/,
+  );
 });
 
 test('what the file says comes without a site', async () => {
