@@ -1,4 +1,5 @@
 // The client's own receiving data: what a file has to contain, how its columns are matched, and the checks on every row.
+import { ROUTES } from './schedule.js';
 import { clock } from './time.js';
 import { readXlsx, writeXlsx } from './xlsx.js';
 
@@ -243,6 +244,38 @@ export const FIELDS = [
     what: 'yes or no. Leave it out and the share you choose is applied.',
     names: ['driverless', 'autonomous', 'automated'],
     exact: ['av'],
+  },
+  {
+    key: 'from',
+    label: 'From',
+    example: 'Central factory',
+    what: 'Where the load comes from: a place, a supplier or a route. Shows which routes could go driverless first.',
+    names: [
+      'origin',
+      'origin city',
+      'origin name',
+      'ship from',
+      'shipped from',
+      'shipper',
+      'shipper name',
+      'pickup location',
+      'pickup city',
+      'lane',
+      'route',
+      'provenance',
+      'origine',
+      'origen',
+      'herkunft',
+    ],
+    exact: ['from', 'source'],
+  },
+  {
+    key: 'miles',
+    label: 'Miles',
+    example: '640',
+    what: 'How far that is, one way. In kilometers if the header says km.',
+    names: ['miles', 'mileage', 'distance', 'kilometers', 'kilometres', 'distancia', 'entfernung'],
+    exact: ['km', 'mi'],
   },
   {
     key: 'status',
@@ -504,6 +537,7 @@ export function sitesIn({ rows }, map) {
 }
 
 const USUAL = 22, // pallets on a truck when the file does not say
+  FARTHEST = 5000, // miles
   LONGEST = 1200; // minutes a truck can be on site. Longer is a trailer that was left, or a mistake
 const daysApart = (a, b) => (a && b ? Math.round((Date.parse(b) - Date.parse(a)) / 864e5) : null);
 // Two rows with the same ID that are not the same visit.
@@ -533,7 +567,8 @@ export function buildDays({ headers, rows, line }, map, site = null) {
       .flatMap(({ r }) => dated.map(k => get(r, k)))
       .map(v => /^(\d{1,2})[-/.](\d{1,2})[-/.]\d/.exec(String(v ?? '').trim()))
       .filter(Boolean),
-    dayFirst = parts.some(m => +m[1] > 12);
+    dayFirst = parts.some(m => +m[1] > 12),
+    perMile = /\bkm\b|kilomet/i.test(headers[map.miles] ?? '') ? 0.6214 : 1;
   if (parts.length && !dayFirst && !parts.some(m => +m[2] > 12))
     notes.push('Dates were read as month/day/year. If yours are day/month, write them as 2026-11-16.');
   const byDay = new Map();
@@ -601,13 +636,16 @@ export function buildDays({ headers, rows, line }, map, site = null) {
           : null,
       fixedMode = READ.mode(md);
     const ty = String(get(r, 'type') ?? '').trim(),
-      fixedType = READ.type(ty);
+      fixedType = READ.type(ty),
+      far = blank(get(r, 'miles')) ? null : parseFloat(String(get(r, 'miles')).replace(/,/g, '')) * perMile,
+      miles = far > 0 && far <= FARTHEST ? Math.round(far) : null;
     if (
       (!blank(get(r, 'arrived')) && arrived == null) ||
       (!blank(get(r, 'left')) && left == null) ||
       (dl && fixedDriverless == null) ||
       (md && !fixedMode) ||
-      (ty && !fixedType)
+      (ty && !fixedType) ||
+      (far != null && !miles)
     )
       badExtra++;
     const key = name ?? `Truck ${day.size + 1}`;
@@ -622,6 +660,8 @@ export function buildDays({ headers, rows, line }, map, site = null) {
       fixedDriverless,
       fixedMode,
       fixedType,
+      ...(blank(get(r, 'from')) ? {} : { from: String(get(r, 'from')).trim() }),
+      ...(miles ? { miles } : {}),
       rankType: (day.size * 0.754878) % 1,
       rankAv: (day.size * 0.618034) % 1,
       rankDrop: (day.size * 0.414214) % 1,
@@ -747,6 +787,8 @@ const sampleRows = days =>
       { dry: 'dry', reefer: 'refrigerated', floor: 'floor-loaded' }[t.type],
       t.mode,
       t.driverless ? 'yes' : 'no',
+      ROUTES[t.carrier]?.from ?? '',
+      ROUTES[t.carrier]?.miles ?? '',
       'North hub',
     ]),
   );
@@ -761,12 +803,19 @@ const HEAD = [
   'Trailer type',
   'Live or drop',
   'Driverless',
+  'From',
+  'Miles',
   'Site',
 ];
 export const need = f => (f.required ? 'Required' : f.wanted ? 'Useful' : 'Optional');
 export const templateXlsx = days =>
   writeXlsx([
-    { name: 'Receiving', headers: HEAD, widths: [18, 24, 13, 14, 15, 12, 10, 14, 14, 12, 14], rows: sampleRows(days) },
+    {
+      name: 'Receiving',
+      headers: HEAD,
+      widths: [18, 24, 13, 14, 15, 12, 10, 14, 14, 12, 18, 10, 14],
+      rows: sampleRows(days),
+    },
     {
       name: 'What to enter',
       headers: ['Column', 'Needed?', 'What to enter', 'Example'],

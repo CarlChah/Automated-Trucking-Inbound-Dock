@@ -24,7 +24,7 @@ import {
   verdict,
 } from './brief.js';
 import { hover, payback } from './charts.js';
-import { button, h, icon, put, saveFile } from './dom.js';
+import { button, h, icon, put, saveFile, showTab } from './dom.js';
 import { handoffTerms, supplierRequest, yardPaper } from './papers.js';
 import { Sites } from './sites.js';
 import { Trial } from './trial.js';
@@ -87,6 +87,7 @@ export class Case {
         ),
       ),
     );
+    showTab(this.tabs);
     this.drawSide();
     this.work();
     this.draw();
@@ -681,6 +682,7 @@ export class Case {
         figures: ['Every figure', 'tune', () => this.show('figures')],
         free: ['Free fixes', 'clock', () => this.free(c)],
         fleet: ['Fleet size', 'truck', () => app.answer('route')],
+        lanes: ['Which loads first?', 'route', () => app.answer('lanes')],
         walk: ['Yard list', 'download', () => this.paper('walk')],
         supplier: ['Supplier request', 'download', () => this.paper('supplier')],
         terms: ['Handoff terms', 'download', () => this.paper('terms')],

@@ -243,6 +243,12 @@ export function nextSteps(c, { sample }) {
       text: 'Who connects the air and power lines when nobody is in the cab, how a truck says when it will arrive, and what happens when it fails a check at the gate. Handoff drafts these terms from the plan.',
       act: 'terms',
     });
+  if (c.years.some(y => y.share > 0))
+    out.push({
+      title: 'Choose the routes that go first',
+      text: `Long routes with many loads gain the most, because a driver has to stop and rest. Handoff puts yours in order${f.ours ? '.' : ', and drafts a sheet to ask carriers for prices.'}`,
+      act: 'lanes',
+    });
   if (f.ours)
     out.push({
       title: 'Count the trucks you no longer need',

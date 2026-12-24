@@ -37,7 +37,9 @@ The same 40 trucks a day through four sites, averaged over ten simulated days wi
 | Warehouse wage | $26.02/h + 46% | [BLS warehousing wage](https://www.bls.gov/iag/tgs/iag493.htm) and [benefits](https://www.bls.gov/news.release/ecec.t02.htm) |
 | Crew, forklift, cart and sorting rates, van size and loading time, detention rate | See the tool | Planning assumptions |
 | Yard speed of self-driving trucks, extra room, stops for people, people crossing | 75% of a driver, 10 ft, 25 s, 2 to 16 an hour | Planning assumptions. No published figures were found |
-| Hours for a driver | 11 h driving within 14 h | [US hours-of-service rules](https://www.fmcsa.dot.gov/regulations/hours-service/summary-hours-service-regulations). The weekly limit is left out |
+| Hours for a driver | 11 h driving within 14 h | [US hours-of-service rules](https://www.fmcsa.dot.gov/regulations/hours-service/summary-hours-service-regulations). The weekly limit is left out. On the way to the site: 10 h off after 11 h of driving, and 30 min after 8 h |
+| Routes that can start | 150 miles or more, 3 loads a week or more | Planning assumptions. Driverless trucks run routes of [219 miles](https://www.automate.org/ai/industry-insights/ikea-is-about-to-take-the-driver-out-of-a-219-mile-freight-run/boa) to [about 1,000](https://www.freightwaves.com/news/the-autonomous-trucks-are-coming-for-the-lane-not-necessarily-for-your-business), and each route is checked before the first one drives it alone |
+| Driver pay in a mile | $1.028 | [ATRI, for 2025](https://www.trucknews.com/transportation/cost-to-operate-a-truck-hit-record-2-34-per-mile-in-2025-atri-says/1003218450/), wages and benefits |
 | Route length, average speed, part of the day a truck can work | 240 miles, 55 mph, 90% | Planning assumptions |
 | Remote help, arrival spread, faults, no-shows, share of trucks with a problem at the gate | See the tool | Planning assumptions |
 | Robots, carts, tractors, gate, doors, stalls and van bays, cost a day | See the tool | The prices below, spread over 8 years for equipment and 20 for buildings, with 8% interest, 12% service a year and 300 working days |
@@ -53,7 +55,7 @@ Every one of them can be changed in the tool.
 ## Limits
 
 - The sample trucks are generated, not taken from a real site. The three businesses are made up too.
-- The simulation stops at the van's exit. Delivery routes are not planned. The highway only counts in the question about fleet size, and its fuel and driver costs are left out. So is what a smaller fleet saves.
+- The simulation stops at the van's exit. Delivery routes are not planned. The highway only counts in the questions about fleet size and about which loads go first, and its fuel and driver costs are left out. So is what a smaller fleet saves.
 - A robot arm or a person connects every trailer at the first try, in 3 to 4 minutes. A person also needs 2 minutes to walk there.
 - Freight going out stands ready behind the doors. Bringing it there from storage is not simulated.
 - Detention is charged the same way for driverless trucks as for trucks with a driver.
@@ -61,6 +63,7 @@ Every one of them can be changed in the tool.
 - A carrier may not agree to another booking time, and a store may need its freight in the morning. Handoff does not know either.
 - People may not agree to other hours either, and a late shift may cost more. Handoff pays the same wage at any hour. Only unloading crews get their own hours. Forklift drivers and sorters stay on the whole shift. The five-year plan only looks at how many crews come early and how many late.
 - "Plan one day" counts how often a truck stays too long in 24 simulated versions of the day. The calls are found on other versions than the ones that are shown. It is as good as the site in Set up, so match that to your own times first. It has not been compared with a real site's day.
+- "Which loads first?" knows the miles, not the road. Driverless trucks run in some states and mostly in good weather, so ask the carrier which of your routes it can drive. The driver pay counts the loaded miles only, and it is not a saving.
 - "Your trucks today" shows what happened, not why. A carrier that is held longer may have harder loads.
 - The check against your own times cannot tell five slow crews from four fast ones. Ask the people at the site about the numbers it found. It has only been tried on made-up files, not on a real site's.
 - In the ranking of sites, doors and stalls are estimated from the number of trucks until you enter them, and each year is simulated on one day.

@@ -4,7 +4,7 @@ import { staffedSite } from './case.js';
 import { RANGES } from './config.js';
 import { across } from './data.js';
 import { buildDay } from './score.js';
-import { rng, sampleDay } from './schedule.js';
+import { ROUTES, rng, sampleDay } from './schedule.js';
 import { DockSim } from './sim.js';
 import { clock } from './time.js';
 
@@ -253,6 +253,8 @@ export const rowsOf = (days, site, R) =>
           String(u.pallets),
           { dry: 'dry', reefer: 'refrigerated', floor: 'floor-loaded' }[u.type],
           u.mode,
+          ROUTES[u.carrier]?.from ?? '',
+          String(ROUTES[u.carrier]?.miles ?? ''),
         ];
       }),
   );
@@ -266,6 +268,8 @@ export const ROW_HEAD = [
   'Pallets',
   'Trailer type',
   'Live or drop',
+  'From',
+  'Miles',
 ];
 
 // One week at a site with four crews, a slow gate and a busy morning.

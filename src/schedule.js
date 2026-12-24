@@ -24,6 +24,17 @@ const CARRIERS = [
   'Laurentide Express',
   'Atlas Route',
 ];
+// Where each of them comes from in the made-up days, and how far that is.
+export const ROUTES = {
+  'Northline Freight': { from: 'Harbor terminal', miles: 480 },
+  'Riverbend Transport': { from: 'Packaging plant', miles: 90 },
+  'Maple Truckload': { from: 'Central factory', miles: 640 },
+  'Boreal Logistics': { from: 'Cold store', miles: 320 },
+  'Eastgate Cartage': { from: 'Local suppliers', miles: 35 },
+  'Summit Haulage': { from: 'Paper mill', miles: 780 },
+  'Laurentide Express': { from: 'Parts plant', miles: 210 },
+  'Atlas Route': { from: 'Western factory', miles: 1040 },
+};
 
 // The rank fields decide which trucks convert first, so raising a share only ever adds trucks to the group.
 export function sampleDay(seed, volume, pattern = 'morning') {
