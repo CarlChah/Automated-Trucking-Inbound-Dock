@@ -9,16 +9,16 @@ import { button, h, icon, money, put, saveFile } from './dom.js';
 
 const whole = v => String(Math.round(v)),
   WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'],
-  past = free => (free % 60 ? `${whole(free)} minutes` : `${free / 60} ${free === 60 ? 'hour' : 'hours'}`),
-  dateOf = (d, i, long) =>
-    d.date
-      ? new Date(`${d.date}T12:00:00`).toLocaleDateString('en-US', {
-          weekday: long ? 'long' : 'short',
-          month: long ? 'long' : 'short',
-          day: 'numeric',
-          ...(long ? { year: 'numeric' } : {}),
-        })
-      : `Sample day ${i + 1}`;
+  past = free => (free % 60 ? `${whole(free)} minutes` : `${free / 60} ${free === 60 ? 'hour' : 'hours'}`);
+export const dateOf = (d, i, long) =>
+  d.date
+    ? new Date(`${d.date}T12:00:00`).toLocaleDateString('en-US', {
+        weekday: long ? 'long' : 'short',
+        month: long ? 'long' : 'short',
+        day: 'numeric',
+        ...(long ? { year: 'numeric' } : {}),
+      })
+    : `Sample day ${i + 1}`;
 const and = list => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`);
 
 // The day that is planned first: the next one in the file, or its busiest.

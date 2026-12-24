@@ -1,6 +1,6 @@
 // Handoff without the page: the answers for one file, for a scheduled job or another program.
 //   node cli.js tonight bookings.csv --site "doors=8&crews=5"
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { TARGETS } from './src/advisor.js';
@@ -10,16 +10,16 @@ import { across, buildDays, guessColumns, readTable, sitesIn, typicalDay, usual,
 import { askDay, sheet } from './src/dayplan.js';
 import { facts } from './src/facts.js';
 import { defaults, unpackFigures } from './src/figures.js';
-import { handOver, judge, lanesOf, together } from './src/lanes.js';
+import { handOver, judge, lanesOf, siteTakes, together } from './src/lanes.js';
 import { UNSEEN, canMatch, matchSite } from './src/match.js';
 import { resizeDay } from './src/schedule.js';
 import { average } from './src/score.js';
 import { fitTo } from './src/size.js';
 import { clock } from './src/time.js';
-import { stepWords, verdict } from './src/ui/brief.js';
-import { factsSteps, factsWords } from './src/ui/facts.js';
-import { laneWords, reason } from './src/ui/lanes.js';
-import { dayWords, firstDay } from './src/ui/oneday.js';
+import { brief, stepWords, verdict } from './src/ui/brief.js';
+import { factsBrief, factsSteps, factsWords } from './src/ui/facts.js';
+import { laneWords, priceRequest, reason } from './src/ui/lanes.js';
+import { dateOf, daySheet, dayWords, firstDay } from './src/ui/oneday.js';
 
 const SEED = 2026;
 export const HELP = `Handoff: is your site ready for driverless trucks?
@@ -33,6 +33,7 @@ export const HELP = `Handoff: is your site ready for driverless trucks?
   --like <gate-log.csv>   learn the crews and the gate from a file with the times when trucks really came and left
   --only <name>           one site, when the file has a column with several
   --day <2026-11-17>      the day to plan. Without it: the next day in the file, or the busiest when all have passed
+  --print <page.html>     also write the page to print: the day sheet, the one page, the request for prices or the business case
   --json                  numbers for another program, and the site it used, ready for --site
 
 Two made-up files to try it with: node cli.js tonight examples/tomorrow.csv --like examples/gate-log.csv
@@ -43,7 +44,7 @@ class Wrong extends Error {} // something the person who typed the command can f
 
 function options(args) {
   const out = { words: [] },
-    named = { '--site': 'site', '--like': 'like', '--only': 'only', '--day': 'day' };
+    named = { '--site': 'site', '--like': 'like', '--only': 'only', '--day': 'day', '--print': 'print' };
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (a === '--json') out.json = true;
@@ -76,7 +77,7 @@ async function siteFrom(text, like, days) {
       ...{
         name: `${m.fit === 'poor' ? 'The closest it came to' : 'A site that fits'} the times in ${like?.file ?? 'your file'}`,
       },
-      ...{ mine: true, found: true, cfg: m.site, figures },
+      ...{ mine: true, found: m, cfg: m.site, figures },
     });
   if (like && !canMatch(like.days))
     throw new Wrong('--like needs a file with the times when trucks really came and left, for 30 trucks or more.');
@@ -99,23 +100,28 @@ const codeOf = cfg =>
 const siteWords = ({ name, cfg }) =>
   `${name}: ${cfg.doors} doors, ${cfg.crews} crews${cfg.robots ? `, ${cfg.robots} pallet robots` : ''}, open ${cfg.shiftHours === 24 ? 'day and night' : `${clock(cfg.shiftStart * 60)} to ${clock(((cfg.shiftStart + cfg.shiftHours) % 24) * 60)}`}.`;
 
-/* ---------- the four questions: → { data, text } ---------- */
+const longDate = d => d.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+
+/* ---------- the four questions: → { data, text, page } ---------- */
+// page: () → what --print writes, or null when there is nothing to print
 const ASK = {
-  today(days, { cfg }) {
+  today(days, { cfg }, { file, date }) {
     if (!canMatch(days))
       throw new Wrong('This needs the times when trucks really came and left, for 30 trucks or more.');
     const f = facts(workdays(days), { free: cfg.free, rate: cfg.detRate }),
-      steps = factsSteps(f, TARGETS.held, { matched: true });
+      steps = factsSteps(f, TARGETS.held, { matched: true }),
+      words = factsWords(f, TARGETS.held);
     return {
+      page: () => factsBrief(f, words, steps, { source: file, date }),
       data: {
         ...{ days: f.days, trucks: f.trucks, heldPercent: f.held, medianMinutes: f.median, hoursPastFree: f.hours },
         ...{ costPerDay: f.cost, busiest: f.when, carriers: f.carriers },
       },
-      text: [f, ...steps].length ? [factsWords(f, TARGETS.held), ...steps] : [],
+      text: [words, ...steps],
     };
   },
 
-  async tonight(days, { cfg }, { day, now }) {
+  async tonight(days, { cfg }, { day, now, file }) {
     const i = day ? days.findIndex(d => d.date === day) : firstDay(days, now);
     if (i < 0) throw new Wrong(`There is no ${day} in the file. It has ${days[0].date} to ${days.at(-1).date}.`);
     const d = days[i],
@@ -131,6 +137,15 @@ const ASK = {
         { target: TARGETS.held, free: cfg.free, slow },
       );
     return {
+      page: () =>
+        daySheet({
+          r,
+          byLink: c => !!(cfg.link && c.t.driverless),
+          plan,
+          cfg,
+          date: d.date ? dateOf(d, i, true) : file,
+          text: words,
+        }),
       data: {
         ...{
           date: d.date,
@@ -162,7 +177,7 @@ const ASK = {
     };
   },
 
-  async routes(days, { cfg }) {
+  async routes(days, { cfg }, { date }) {
     const some = across(workdays(days), 3).map((d, i) => ({ base: d.trucks, seed: SEED + i })),
       stay = set => average(some, { ...cfg, ...set }).all.turn,
       site = { av: stay({ share: 100, link: true }), driver: stay({ share: 0 }) },
@@ -170,6 +185,7 @@ const ASK = {
       sum = together(lanes),
       steps = await handOver(some, cfg, sum.go);
     return {
+      page: () => (sum.go.length ? priceRequest(sum, { cfg, anyHour: siteTakes(steps).step?.anyHour, date }) : null),
       data: lanes.map(l => ({
         ...{ from: l.name, miles: l.miles ?? null, loadsPerWeek: l.perWeek, start: sum.go.includes(l) },
         ...{ hoursSooner: l.sooner ?? null, why: reason(l) },
@@ -184,7 +200,7 @@ const ASK = {
     };
   },
 
-  async case(days, { mine, found, cfg, figures }) {
+  async case(days, { name, mine, found, cfg, figures }, { file, date }) {
     const day = typicalDay(days),
       from = usual(workdays(days)),
       c = await makeCase(
@@ -196,6 +212,7 @@ const ASK = {
       m = account(c.steps.rows, c.asIs, c.f),
       steps = c.steps.list.map(s => stepWords(s, c.f));
     return {
+      page: () => brief(c, { site: name, source: `from ${file}`, match: found, cfg, date }),
       data: {
         ...{ trucks: from, invest: m.put, paybackYears: m.back, betterOff: m.net },
         yearsAsIs: c.asIs.map(r => ({ cost: r.run.total, heldPercent: r.k.all.heldPct })),
@@ -243,7 +260,7 @@ async function daysIn(file, only, read) {
 }
 
 // args: what was typed after "node cli.js". → what to print
-export async function answer(args, { read = readFile, now } = {}) {
+export async function answer(args, { read = readFile, write = writeFile, now } = {}) {
   const o = options(args),
     [what, file] = o.words;
   if (o.help || !what) return HELP;
@@ -252,8 +269,17 @@ export async function answer(args, { read = readFile, now } = {}) {
   const { days, problems } = await daysIn(file, o.only, read),
     like = o.like && { file: basename(o.like), days: (await daysIn(o.like, null, read)).days },
     site = what === 'today' && !o.site ? { cfg: DEFAULTS } : await siteFrom(o.site, like, days), // the file speaks for itself
-    { data, text } = await ASK[what](days, site, { ...o, now }),
+    { data, text, page } = await ASK[what](days, site, { ...o, now, file: basename(file), date: longDate(new Date()) }),
     skipped = problems.length;
+  let printed = '';
+  if (o.print) {
+    const html = page();
+    if (html)
+      await write(o.print, html).catch(() => {
+        throw new Wrong(`${o.print} cannot be written.`);
+      });
+    printed = html ? `The page to print is in ${o.print}.` : 'There is nothing to print.';
+  }
   if (o.json) {
     const out = {
       question: what,
@@ -271,6 +297,7 @@ export async function answer(args, { read = readFile, now } = {}) {
     ...(rest.length ? ['', ...rest.flatMap(s => [wrap(s.title, '  '), wrap(s.text, '    ')])] : []),
     '',
     ...(what === 'today' ? [] : [wrap(siteWords(site), '')]),
+    ...(printed ? [wrap(printed, '')] : []),
     ...(skipped ? [wrap(`${skipped} ${skipped === 1 ? 'row has' : 'rows have'} a problem. The first: ${problems[0]}`, '')] : []), // prettier-ignore
   ].join('\n');
 }
