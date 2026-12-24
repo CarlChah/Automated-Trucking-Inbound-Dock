@@ -232,7 +232,7 @@ export function optionTable(c) {
 }
 
 /* ---------- on paper ---------- */
-const safe = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+export const safe = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const link = (name, url) => (/^https:\/\//.test(url ?? '') ? `<a href="${safe(url)}">${safe(name)}</a>` : safe(name));
 
 export function curve(rows, asIs, f) {
@@ -305,6 +305,7 @@ export function matchWords(m) {
     }[m.fit],
     good: m.fit !== 'poor',
     short: `${m.fit === 'poor' ? 'Does not fit' : m.fit === 'rough' ? 'Close to' : 'Fits'} your file: trucks spend ${lasts(m.real.mean)} on site there and ${lasts(m.model.mean)} in the model.`,
+    times: `${lasts(m.real.mean)} on site in the file, ${lasts(m.model.mean)} in the model`,
     text: `${where}. On site: ${lasts(m.real.mean)} in your file, ${lasts(m.model.mean)} in the model. Held past free time: ${Math.round(m.real.held)}% and ${Math.round(m.model.held)}%.${
       m.order < SAME && m.fit !== 'poor'
         ? ` It does not see which trucks take long${m.modes ? '' : '. A "Live or drop" column would help'}.`
@@ -323,7 +324,7 @@ const PEOPLE = {
 // What the site can do before anything is bought, or null when it has the people it needs.
 export function firstThing({ free }) {
   if (!free) return null;
-  const { before, after } = free,
+  const { before, after, found } = free,
     more = [],
     less = [];
   for (const [k, names] of Object.entries(PEOPLE)) {
@@ -335,10 +336,25 @@ export function firstThing({ free }) {
     cost = after.run.total - before.run.total;
   if (!more.length && !less.length) return null;
   return {
-    title: more.length ? `Add ${and(more)} first` : `Do the same work with ${and(less)} less`,
-    text: `${more.length && less.length ? `With ${and(less)} less, this` : 'This'} ${Math.abs(cost) < 5000 ? 'costs nothing' : `${cost > 0 ? 'costs' : 'saves'} ${big(Math.abs(cost))} a year`}${held[1] < held[0] - 1 ? ` and takes trucks held past free time from ${held[0]}% to ${held[1]}%` : ''}. The plan starts from there, so robots do not get the credit for it.`,
+    title: more.length
+      ? `Add ${and(more)} first`
+      : `${found ? 'See if' : 'Do the same work with'} ${and(less)} less${found ? ' can do the same work' : ''}`,
+    text: `${more.length && less.length ? `With ${and(less)} less, this` : 'This'} ${Math.abs(cost) < 5000 ? 'costs nothing' : `${cost > 0 ? 'costs' : 'saves'} ${big(Math.abs(cost))} a year`}${held[1] < held[0] - 1 ? ` and takes trucks held past free time from ${held[0]}% to ${held[1]}%` : ''}. The plan starts from there, so robots do not get the credit for it.${found ? ' These numbers were found from the times of your trucks, so check them at the site.' : ''}`,
   };
 }
+
+// One page to print or send, that stands on its own.
+export const paper = (title, body) => `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${safe(title)}</title>
+<style>
+body{margin:0;background:#fff;color:#14181d;font:14px/1.42 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}main{max-width:820px;margin:0 auto;padding:38px 28px 50px}h1{font-size:2.15em;line-height:1.1;margin:0 0 8px;letter-spacing:-.01em}h2{font-size:1.25em;margin:1.35em 0 .45em}p{margin:0}.sub{color:#5b6570;margin:0 0 6px}.lead{font-size:1.08em;margin:0 0 12px}
+svg{width:100%;height:auto;display:block}svg text{font:12px system-ui,sans-serif;fill:#3c4650}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:.35em .8em .35em 0;border-bottom:1px solid #dfe3e7;font-weight:400;vertical-align:top}td{font-variant-numeric:tabular-nums}thead th{font-weight:600}.plan{background:#eef8f3;padding-left:.6em}td.plan{font-weight:600}
+ol{margin:0;padding-left:20px}li{margin:0 0 .45em}small,.note{color:#5b6570;font-size:.87em}.note{margin-top:.6em}.years{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}.years>div{border-top:2px solid #14181d;padding-top:6px;break-inside:avoid}.years b,.years small{display:block;line-height:1.3}.years p{margin-top:7px;border-left:3px solid #0c8f5f;padding-left:7px}.years .later{border-color:#e0a100}.years .none{border:0;padding:0}a{color:#1f5fae}
+@media (max-width:640px){.years{grid-template-columns:1fr}.box{overflow-x:auto}}@media print{@page{margin:12mm}body{font-size:11.500px}main{padding:0;max-width:none}.box{overflow:visible}h2{break-after:avoid}table,ol{break-inside:avoid}.next{break-before:page}.last{break-before:page}}
+</style></head><body><main>
+${body}
+</main></body></html>`;
 
 // Why the plan does not buy everything in year 1.
 export function pacing(c) {
@@ -361,16 +377,9 @@ export function brief(c, { site, source, sample, match, cfg, date }) {
         words.some(w => w.list.some(x => x.key === k)) ||
         items(c.asIs[0], c.people.rows.at(-1), f).some(x => x.key === k),
     );
-  return `<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Business case${c.mine ? `: ${safe(site)}` : ''}</title>
-<style>
-body{margin:0;background:#fff;color:#14181d;font:14px/1.42 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}main{max-width:820px;margin:0 auto;padding:38px 28px 50px}h1{font-size:2.15em;line-height:1.1;margin:0 0 8px;letter-spacing:-.01em}h2{font-size:1.25em;margin:1.35em 0 .45em}p{margin:0}.sub{color:#5b6570;margin:0 0 6px}.lead{font-size:1.08em;margin:0 0 12px}
-svg{width:100%;height:auto;display:block}svg text{font:12px system-ui,sans-serif;fill:#3c4650}
-table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:.35em .8em .35em 0;border-bottom:1px solid #dfe3e7;font-weight:400;vertical-align:top}td{font-variant-numeric:tabular-nums}thead th{font-weight:600}.plan{background:#eef8f3;padding-left:.6em}td.plan{font-weight:600}
-ol{margin:0;padding-left:20px}li{margin:0 0 .45em}small,.note{color:#5b6570;font-size:.87em}.note{margin-top:.6em}.years{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}.years>div{border-top:2px solid #14181d;padding-top:6px;break-inside:avoid}.years b,.years small{display:block;line-height:1.3}.years p{margin-top:7px;border-left:3px solid #0c8f5f;padding-left:7px}.years .later{border-color:#e0a100}.years .none{border:0;padding:0}a{color:#1f5fae}
-@media (max-width:640px){.years{grid-template-columns:1fr}.box{overflow-x:auto}}@media print{@page{margin:12mm}body{font-size:11.500px}main{padding:0;max-width:none}.box{overflow:visible}h2{break-after:avoid}table,ol{break-inside:avoid}.next{break-before:page}.last{break-before:page}}
-</style></head><body><main>
-<p class="sub">Business case: getting this site ready for driverless trucks. ${c.mine ? safe(site) : 'It starts as a conventional site'}. ${safe(date)}</p>
+  return paper(
+    `Business case${c.mine ? `: ${site}` : ''}`,
+    `<p class="sub">Business case: getting this site ready for driverless trucks. ${c.mine ? safe(site) : 'It starts as a conventional site'}. ${safe(date)}</p>
 <h1>${safe(v.title)}</h1>
 <p class="lead">${safe(v.text)}</p>
 ${match ? `<p class="note">${safe(`${matchWords(match).title}. ${matchWords(match).text}`)}</p>` : ''}
@@ -378,53 +387,53 @@ ${match ? `<p class="note">${safe(`${matchWords(match).title}. ${matchWords(matc
 ${paperChart(c)}
 <h2>What to do in each year</h2>
 <div class="years">${c.years
-    .map(
-      (y, i) =>
-        `<div><b>Year ${i + 1}</b><small>${y.share}% driverless, ${y.volume} trucks a day</small>${
-          words
-            .filter(w => w.y === i)
-            .map(
-              w =>
-                `<p${w.from ? ' class="later"' : ''}><b>${safe(w.name)}</b><small>${safe(w.buys)}${w.cost ? `, ${big(w.cost, true)}` : ''}. ${safe(w.effect)}.${w.from ? ` ${safe(w.when)}.` : ''}</small></p>`,
-            )
-            .join('') || '<p class="none"><small>Nothing new</small></p>'
-        }</div>`,
-    )
-    .join('')}</div>
+      .map(
+        (y, i) =>
+          `<div><b>Year ${i + 1}</b><small>${y.share}% driverless, ${y.volume} trucks a day</small>${
+            words
+              .filter(w => w.y === i)
+              .map(
+                w =>
+                  `<p${w.from ? ' class="later"' : ''}><b>${safe(w.name)}</b><small>${safe(w.buys)}${w.cost ? `, ${big(w.cost, true)}` : ''}. ${safe(w.effect)}.${w.from ? ` ${safe(w.when)}.` : ''}</small></p>`,
+              )
+              .join('') || '<p class="none"><small>Nothing new</small></p>'
+          }</div>`,
+      )
+      .join('')}</div>
 <p class="note">Green steps pay, or are needed, with or without driverless trucks. Yellow ones wait for them.</p>
 <h2>The options</h2>
 <div class="box"><table><thead><tr><th></th>${list.map(o => `<th${o.key === 'steps' ? ' class="plan"' : ''}>${safe(o.name)}</th>`).join('')}</tr></thead><tbody>${rows
-    .map(
-      r =>
-        `<tr><th>${safe(r[0])}</th>${list.map(o => `<td${o.key === 'steps' ? ' class="plan"' : ''}>${safe(cell(o, r))}</td>`).join('')}</tr>`,
-    )
-    .join('')}</tbody></table></div>${c.steps.list.length ? `<p class="note">${safe(pacing(c))}</p>` : ''}
+      .map(
+        r =>
+          `<tr><th>${safe(r[0])}</th>${list.map(o => `<td${o.key === 'steps' ? ' class="plan"' : ''}>${safe(cell(o, r))}</td>`).join('')}</tr>`,
+      )
+      .join('')}</tbody></table></div>${c.steps.list.length ? `<p class="note">${safe(pacing(c))}</p>` : ''}
 <h2 class="next">What could go wrong with the plan</h2>
 <div class="box"><table><thead><tr><th></th><th>Better off after five years</th><th>Pays back in</th></tr></thead><tbody>${risks.map(r => `<tr><th>${safe(r.name)}</th><td>${big(r.net, true)}</td><td>${r.back == null ? 'Not in five years' : span(r.back)}</td></tr>`).join('')}</tbody></table></div>
 <h2>Next steps</h2>
 <ol>${nextSteps(c, { sample })
-    .map(s => `<li><b>${safe(s.title)}.</b> ${safe(s.text)}${s.url ? ` Source: ${link(s.from, s.url)}.` : ''}</li>`)
-    .join('')}</ol>
+      .map(s => `<li><b>${safe(s.title)}.</b> ${safe(s.text)}${s.url ? ` Source: ${link(s.from, s.url)}.` : ''}</li>`)
+      .join('')}</ol>
 <h2 class="last">What this is based on</h2>
 <p>${safe(c.years[0].volume)} trucks a day in year 1, ${safe(source)}. Each year is simulated with its own number of trucks and share of driverless ones. ${c.mine ? 'Today is the site as it was set up, with no more people than it needs.' : 'Today is a conventional site with the same trucks, freight and doors, and just enough people to meet the targets.'} Staff cost ${safe(`$${f.wage.toFixed(2)}`)} an hour with benefits. ${f.ours ? `A truck on site costs $${safe(f.truckHour)} an hour.` : `A truck costs $${safe(cfg.detRate)} an hour after ${safe(cfg.free)} minutes on site.`}</p>
 <div class="box"><table><thead><tr><th>Figure</th><th>Used here</th><th>Where it is from</th></tr></thead><tbody>${[
-    ...price.map(([k, p]) => [p.name, `$${plain(f.price[k])}`, p, f.price[k] === p.value]),
-    ...Object.entries(FIGURES)
-      .filter(([k]) => f.ours || !['truckHour', 'driverPart'].includes(k))
-      .map(([k, p]) => [
-        p.name,
-        p.unit === '$' ? `$${f[k]}` : `${f[k]}${p.unit === '%' ? '%' : ` ${p.unit}`}`,
-        p,
-        f[k] === p.value,
-      ]),
-  ]
-    .map(
-      ([name, value, p, same]) =>
-        `<tr><td>${safe(name)}</td><td>${safe(value)}</td><td><small>${same ? `${p.kind === 'source' ? '' : 'Planning assumption. '}${safe(p.text ?? '')}${p.url ? ` (${link(p.from, p.url)})` : ''}` : 'Your own figure'}</small></td></tr>`,
-    )
-    .join('')}</tbody></table></div>
-<p class="note" style="margin-top:14px">Made with Handoff. The days, the trucks and the link to them are simulated. Prices are planning figures, not quotes. What equipment is still worth after five years is left out, and so are taxes and subsidies.</p>
-</main></body></html>`;
+      ...price.map(([k, p]) => [p.name, `$${plain(f.price[k])}`, p, f.price[k] === p.value]),
+      ...Object.entries(FIGURES)
+        .filter(([k]) => f.ours || !['truckHour', 'driverPart'].includes(k))
+        .map(([k, p]) => [
+          p.name,
+          p.unit === '$' ? `$${f[k]}` : `${f[k]}${p.unit === '%' ? '%' : ` ${p.unit}`}`,
+          p,
+          f[k] === p.value,
+        ]),
+    ]
+      .map(
+        ([name, value, p, same]) =>
+          `<tr><td>${safe(name)}</td><td>${safe(value)}</td><td><small>${same ? `${p.kind === 'source' ? '' : 'Planning assumption. '}${safe(p.text ?? '')}${p.url ? ` (${link(p.from, p.url)})` : ''}` : 'Your own figure'}</small></td></tr>`,
+      )
+      .join('')}</tbody></table></div>
+<p class="note" style="margin-top:14px">Made with Handoff. The days, the trucks and the link to them are simulated. Prices are planning figures, not quotes. What equipment is still worth after five years is left out, and so are taxes and subsidies.</p>`,
+  );
 }
 
 // Every option and every year, for a spreadsheet.

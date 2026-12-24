@@ -191,7 +191,7 @@ export function staffedSite(cfg, days) {
 }
 
 // at(volume) → days. sims: a Map that keeps what was simulated, for the next time. onPart(name, value): each part as soon as it is known.
-// → { today, years, asIs, steps, once, people, yours, risks }, or null when it was stopped.
+// short: only the plan itself. unknown: roles of today's site that nobody counted, which get as many people as they need. → { today, years, asIs, steps, once, people, yours, risks }, or null when it was stopped.
 export async function makeCase(
   at,
   cfg,
@@ -203,6 +203,8 @@ export async function makeCase(
     onStep = () => true,
     onPart = () => {},
     pause = async () => {},
+    short = false,
+    unknown = [],
   } = {},
 ) {
   const f = { ...figures, wage: cfg.wage * (1 + cfg.benefits / 100) },
@@ -245,12 +247,12 @@ export async function makeCase(
   };
 
   // The number of people that suits this equipment best in this year.
-  const staffed = async (c, y, few, rounds = 6) => {
-    let here = await look(few ? c : (await staffed(c, y, true)).cfg, y, {}, few); // most of the way on one day, the rest on all of them
+  const staffed = async (c, y, few, rounds = 6, only = ROLES) => {
+    let here = await look(few ? c : (await staffed(c, y, true, 6, only)).cfg, y, {}, few); // most of the way on one day, the rest on all of them
     const no = new Set(); // a change that did not help is not tried again
     for (let n = 0, moved = true; moved && n < rounds; n++) {
       moved = false;
-      for (const r of roles(here.cfg))
+      for (const r of roles(here.cfg).filter(r => only.includes(r)))
         for (const d of [...(off(here.miss) ? [1] : []), ...(here.cfg[r] > 2 ? [-here.cfg[r], -2] : []), -1]) {
           const id = r + Math.sign(d) * Math.min(2, Math.abs(d)),
             next = !no.has(id) && turn(here.cfg, r, d),
@@ -408,21 +410,22 @@ export async function makeCase(
     const mine = f.start === 'mine' || (f.start === 'auto' && !automated(cfg)),
       first = { i: -1, share: 0, volume: trucks(0) },
       start = mine ? { ...cfg } : staffedSite(cfg, daysAt(first.volume)),
-      now = await look(start, first),
-      lean = await staffed(start, first);
+      now = mine && unknown.length ? await staffed(start, first, false, 6, unknown) : await look(start, first),
+      lean = await staffed(now.cfg, first);
     // Start from a site with the people it needs, no more and no less, so that robots do not get the credit for what a change of shift would do.
     today = lean.cfg;
     rows.clear();
     const other = lean.run.total < now.run.total * 0.98 || off(now.miss) > off(lean.miss) + 0.05,
-      free = mine && now.k.finished && other ? { before: now, after: lean } : null,
+      free = mine && now.k.finished && other ? { before: now, after: lean, found: unknown.length > 0 } : null,
       asIs = [];
     for (const y of years) {
       const r = await look(today, y);
       asIs.push(r.k.finished ? r : await staffed(today, y)); // a dock that cannot finish its day has to hire
     }
     onPart('asIs', { years, today, mine, free, rows: asIs });
-    part(0.03, 0.55, 260);
+    part(0.03, short ? 1 : 0.55, 260);
     const steps = await plan(Object.keys(MOVES), 'steps');
+    if (short) return { today, mine, free, years, asIs, steps, f };
     part(0.55, 0.62, 30);
     const once = steps.list.length
       ? await again(
