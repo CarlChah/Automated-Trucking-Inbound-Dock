@@ -1,4 +1,4 @@
-// The country around the site: fields, woods, hills, a freeway with traffic, neighbours and the sky. It never changes with the settings.
+// The country around the site: fields, woods, hills, a freeway with traffic, neighbors and the sky. It never changes with the settings.
 import * as THREE from 'three';
 import { SITE, VAN } from '../site.js';
 import { LAYER } from './lidar.js';
@@ -179,7 +179,7 @@ export function buildLand(scene) {
   }
   add(rail.geometry(), paint, true);
 
-  /* neighbours: plain sheds like the one in the middle */
+  /* neighbors: plain sheds like the one in the middle */
   const shed = new Kit(),
     lit = new Kit();
   for (const [x, y, w, d, h, trim, face] of [

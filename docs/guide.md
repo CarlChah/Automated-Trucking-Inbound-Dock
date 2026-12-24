@@ -6,7 +6,7 @@
 - **Set up the site** in short steps: trucks, how carefully they drive, security, doors and yard, last mile, robots and people, bad days, speeds and costs. Three made-up businesses and four ready-made sites get you started.
 - **Watch it run.** Every truck drives a real route: through the gate, across the yard, backing into a door. Vans load and leave on the other side of the building. Go to any minute of the day.
 - **See what a truck sees.** Click any vehicle and open its camera or its laser scanner. A panel says what it is doing, why, and which risks it is watching: people on foot, vehicles close by, the weather, the fleet link.
-- **See the traffic.** Colour on the ground shows where vehicles drove, where they stopped for people and where they waited for a clear path.
+- **See the traffic.** Color on the ground shows where vehicles drove, where they stopped for people and where they waited for a clear path.
 - **Compare two sites live.** Drag a line across the picture to see your site and another one side by side, with the same trucks on the same clock.
 - **Watch the film.** Two minutes, full screen, and it runs by itself: one load from the highway to its van, the rest of the day in 20 seconds, and the day's numbers.
 - **Follow one load.** A short tour plays one truck's day in about ten steps, from the highway to the van that delivers its parcels.
@@ -30,7 +30,7 @@ New here? **Show me around** explains the page in nine stops. The 3D view shows 
 |---|---|
 | ![A driverless truck on the highway, the first shot of the film](film.jpg) | ![A robot arm on a self-driving yard tractor plugs the air and power lines into a trailer](coupling.jpg) |
 | **The film** starts on the highway and follows one load | **Nobody in the cab**, so a robot arm connects the air and power lines |
-| ![Through the camera of a driverless truck that has stopped for a person in the yard](truck-camera.jpg) | ![Colour on the ground shows where trucks drove, stopped and waited](traffic.jpg) |
+| ![Through the camera of a driverless truck that has stopped for a person in the yard](truck-camera.jpg) | ![Color on the ground shows where trucks drove, stopped and waited](traffic.jpg) |
 | **What the truck sees**, with its reasons and the risks it watches | **Traffic so far today**, with a post wherever a truck stopped or waited |
 | ![The answer to "Can my site take driverless trucks?"](answer.jpg) | ![The site at dusk, with the numbers that matter below it](screenshot.jpg) |
 | **An answer**, with what to change first | **The dashboard**, six numbers you choose |

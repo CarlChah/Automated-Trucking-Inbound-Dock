@@ -67,7 +67,7 @@ export const matters = (key, cfg) =>
   (cfg.lastMile > 0 || !VANS.includes(key)) &&
   (key !== 'arm' || handsOff(cfg)) &&
   (!HANDS.includes(key) || (handsOff(cfg) && !cfg.arm));
-function neighbours(cfg, allowed, reach = [1]) {
+function neighbors(cfg, allowed, reach = [1]) {
   const out = [];
   for (const key of allowed) {
     if (!matters(key, cfg)) continue;
@@ -111,7 +111,7 @@ export function rate(days, cfg, targets) {
 // The best single changes from where the dock is now.
 export function nextMoves(days, cfg, targets = TARGETS, allowed = Object.keys(LEVERS), count = 3) {
   const now = rate(days, cfg, targets);
-  const list = neighbours(cfg, allowed).map(n => ({
+  const list = neighbors(cfg, allowed).map(n => ({
     ...n,
     ...rate(days, n.cfg, targets),
     text: describe(n.key, cfg[n.key], n.value),
@@ -190,7 +190,7 @@ export async function findBest(
         for (let go = true; go;) {
           // keep turning this one setting while it helps
           go = false;
-          for (const n of neighbours(here.cfg, [key])) {
+          for (const n of neighbors(here.cfg, [key])) {
             const glance = await test(n.cfg, one);
             look(n.cfg);
             if (onStep({ tried, start: i, starts: starts.length }) === false) return result(best, { stopped: true });
@@ -285,14 +285,14 @@ export async function growth(
           }
           return true;
         };
-      if (!(await look(neighbours(base, allowed, [2]).filter(more)))) return null; // a step of two shows which settings matter; those are also tried with less and with more
+      if (!(await look(neighbors(base, allowed, [2]).filter(more)))) return null; // a step of two shows which settings matter; those are also tried with less and with more
       const keys = first
         .sort(order)
         .slice(0, 4)
         .map(m => m.key);
       if (
         !(await look(
-          neighbours(base, keys, [1, 4]).filter(
+          neighbors(base, keys, [1, 4]).filter(
             m => more(m) && !first.some(f => f.key === m.key && f.value === m.value),
           ),
         ))

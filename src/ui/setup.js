@@ -587,13 +587,13 @@ export class Setup {
         'Your fleet',
         h(
           'div.field',
-          h('span', 'Colour'),
+          h('span', 'Color'),
           h(
             'div.swatches',
             LIVERY.map(x =>
               h('button', {
                 type: 'button',
-                'aria-label': `Colour ${x}`,
+                'aria-label': `Color ${x}`,
                 'aria-pressed': String(this.livery.value === x),
                 style: { background: x },
                 onclick: () => {

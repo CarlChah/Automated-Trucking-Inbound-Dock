@@ -58,7 +58,7 @@ export const VIEWS = {
   plan: { name: 'Plan', at: [180, 0, 98], from: [180, 480, 99] },
 };
 
-// Sky, sun and ground light through the day: [hour, sky top, horizon, sun colour, sun strength, sky-light strength]
+// Sky, sun and ground light through the day: [hour, sky top, horizon, sun color, sun strength, sky-light strength]
 const SKY = [
   [0, '#070b16', '#111a2c', '#8fa8d8', 0.55, 0.4],
   [5, '#0b1224', '#22304a', '#8fa8d8', 0.55, 0.42],
@@ -293,12 +293,12 @@ export function createScene(canvas) {
       u = (h - a.h) / (b.h - a.h),
       dull = Math.max(bad.rain * 0.55, bad.snow * 0.5, bad.fog * 0.65),
       night = 1 - smooth(5.6, 7, h) + smooth(18.8, 20.2, h),
-      grey = tint
+      gray = tint
         .set('#9aa3ad')
         .multiplyScalar(1 - night * 0.85)
         .clone();
-    sky.material.uniforms.top.value.lerpColors(a.top, b.top, u).lerp(grey, dull);
-    const low = sky.material.uniforms.low.value.lerpColors(a.low, b.low, u).lerp(grey, dull);
+    sky.material.uniforms.top.value.lerpColors(a.top, b.top, u).lerp(gray, dull);
+    const low = sky.material.uniforms.low.value.lerpColors(a.low, b.low, u).lerp(gray, dull);
     scene.fog.color.copy(low);
     // Fog is as thick as it can be while whatever the camera looks at can still be made out, from close by and from far away.
     const off = clamp(camera.position.distanceTo(controls.target), 60, 620),
