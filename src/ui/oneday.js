@@ -33,11 +33,16 @@ export function dayWords(r, { target, free, slow }) {
   const n = r.now.trucks.length,
     [now, then] = [r.now, r.after].map(x => Math.round(x.held)),
     good = (100 * r.now.held) / Math.max(1, n) <= target,
-    calls = r.calls.length;
+    calls = r.calls.length,
+    sent = r.sent ?? 0, // of which to driverless trucks, over the fleet link
+    way = [
+      ...(calls - sent ? [`${calls - sent === 1 ? 'one call' : `${WORDS[calls - sent].toLowerCase()} calls`}`] : []),
+      ...(sent ? [sent === 1 ? 'one message' : `${WORDS[sent].toLowerCase()} messages`] : []),
+    ].join(' and ');
   return {
     good: good || (calls > 0 && (100 * r.after.held) / Math.max(1, n) <= target),
     title: calls
-      ? `${now} of ${n} trucks will probably stay too long. ${WORDS[calls]} ${calls === 1 ? 'call makes' : 'calls make'} it ${then}`
+      ? `${now} of ${n} trucks will probably stay too long. ${way[0].toUpperCase()}${way.slice(1)} ${calls === 1 ? 'makes' : 'make'} it ${then}`
       : now
         ? `${now} of ${n} trucks will probably stay longer than ${past(free)}`
         : 'Probably nobody will stay too long',
@@ -46,7 +51,9 @@ export function dayWords(r, { target, free, slow }) {
         ? `Too long is more than ${past(free)}. The day then costs ${money(r.saves)} less.`
         : good
           ? 'No call would make the day better.'
-          : 'Moving single trucks does not help. The day is too full, or it lacks people or doors.',
+          : r.extra
+            ? 'Moving single trucks does not help, but more hands do.'
+            : 'Moving single trucks does not help. The day is too full, or it lacks people or doors.',
       slow.length
         ? `${slow.length === 1 ? 'One truck takes' : `${WORDS[slow.length] ?? slow.length} trucks take`} that long to unload at any hour.`
         : '',
@@ -100,12 +107,42 @@ export async function dayPage(page) {
     if (!r || page.run !== run) return;
     Object.assign(page.one, { id, found: r });
   }
+  const other = [];
+  if (r.extra)
+    other.push(
+      h(
+        'li',
+        h(
+          'div',
+          h('b', `Bring in one more crew from ${clock(r.extra.start * 60)} to ${clock(r.extra.start * 60 + 480)}`),
+          h(
+            'span',
+            `${r.calls.length ? 'Without any call, trucks' : 'Trucks'} that stay too long: ${whole(r.extra.held)}. With the wages, the day costs ${money(Math.abs(r.extra.costs))} ${r.extra.costs > 0 ? 'more' : 'less'}.`,
+          ),
+        ),
+      ),
+    );
+  const byLink = c => cfg.link && c.t.driverless;
   const plan = sheet(day.trucks, cfg, r.after.moves),
     slow = plan.rows.filter(x => !x.drops && x.end != null && x.end - x.start >= cfg.free),
-    v = dayWords(r, { target: page.targets.held, free: cfg.free, slow }),
+    v = dayWords({ ...r, sent: r.calls.filter(byLink).length }, { target: page.targets.held, free: cfg.free, slow }),
     before = h('div.dots'),
     after = h('div.dots'),
     tries = n => `${Math.round(n * r.tries)} of ${r.tries}`;
+  if (slow.length)
+    other.push(
+      h(
+        'li',
+        h(
+          'div',
+          h('b', `Ask ${slow.length === 1 ? 'one truck' : `${slow.length} trucks`} to leave the trailer`),
+          h(
+            'span',
+            `${and(slow.slice(0, 6).map(x => x.id))}${slow.length > 6 ? ` and ${slow.length - 6} more` : ''} ${slow.length === 1 ? 'takes' : 'take'} longer than ${past(cfg.free)} to unload. If the trailer cannot stay, agree on a longer time.`,
+          ),
+        ),
+      ),
+    );
   put(
     body,
     h(
@@ -127,7 +164,7 @@ export async function dayPage(page) {
       ),
     ),
     h(
-      'div.split-answer',
+      'div.split-answer.oneday',
       h(
         'section',
         h('h3', r.calls.length ? 'As booked' : 'Every truck, by the hour it is booked'),
@@ -147,7 +184,7 @@ export async function dayPage(page) {
       ),
       h(
         'section.todo',
-        h('h3', r.calls.length ? 'Who to call' : 'What to do'),
+        h('h3', r.calls.length ? (r.calls.every(byLink) ? 'Which trucks to move' : 'Who to call') : 'Calls'),
         r.calls.length
           ? h(
               'ol.plain.calls',
@@ -159,7 +196,7 @@ export async function dayPage(page) {
                     h('b', `${c.t.carrier || 'Truck'} ${c.t.id}: from ${clock(c.from)} to ${clock(c.to)}`),
                     h(
                       'span',
-                      `Trucks that stay too long: ${whole(c.held)} after this call. ${c.is < c.was - 0.2 ? `This one: ${tries(c.was)} tries, then ${tries(c.is)}.` : 'It makes room for the others.'}`,
+                      `${byLink(c) ? 'No driver: it gets the new slot over the fleet link. ' : ''}Trucks that stay too long: ${whole(c.held)} after this ${byLink(c) ? 'message' : 'call'}. ${c.is < c.was - 0.2 ? `This one: ${tries(c.was)} tries, then ${tries(c.is)}.` : 'It makes room for the others.'}`,
                     ),
                     button(
                       'It cannot move',
@@ -173,30 +210,14 @@ export async function dayPage(page) {
                 ),
               ),
             )
-          : slow.length
-            ? null
+          : other.length
+            ? h('p.note', 'Nobody has to be called.')
             : h(
                 'p.note',
                 v.good
                   ? 'Nothing. Let it run.'
                   : 'Try "What can I fix for free?". It changes the bookings and the crews of every day.',
               ),
-        slow.length
-          ? h(
-              'ol.plain',
-              h(
-                'li',
-                h(
-                  'div',
-                  h('b', `Ask ${slow.length === 1 ? 'one truck' : `${slow.length} trucks`} to leave the trailer`),
-                  h(
-                    'span',
-                    `${and(slow.slice(0, 6).map(x => x.id))}${slow.length > 6 ? ` and ${slow.length - 6} more` : ''} ${slow.length === 1 ? 'takes' : 'take'} longer than ${past(cfg.free)} to unload. If the trailer cannot stay, agree on a longer time.`,
-                  ),
-                ),
-              ),
-            )
-          : null,
         h(
           'div.row',
           r.calls.length
@@ -222,6 +243,9 @@ export async function dayPage(page) {
           `${app.source() ? '' : 'These are sample trucks. Load your bookings for tomorrow under "Your data". '}Planned for the site in Set up: ${app.name().toLowerCase()}, ${cfg.doors} doors, ${cfg.crews ? `${cfg.crews} ${cfg.crews === 1 ? 'crew' : 'crews'}` : 'robots only'}. A carrier may say no, and a store may need its freight early.`,
         ),
       ),
+      other.length
+        ? h('section.todo', h('h3', r.calls.length ? 'Other ways' : 'What helps'), h('ol.plain', other))
+        : null,
     ),
   );
   setTimeout(() => {
@@ -246,7 +270,7 @@ export async function dayPage(page) {
   function print() {
     saveFile(
       'day-sheet.html',
-      daySheet({ r, plan, cfg, date: dateOf(day, i, true), sample: !app.source(), text: v }),
+      daySheet({ r, byLink, plan, cfg, date: dateOf(day, i, true), sample: !app.source(), text: v }),
       'text/html',
     );
     app.say('Saved. Open it in a browser and print it for the dock.', 'good');
@@ -256,7 +280,7 @@ export async function dayPage(page) {
 const KINDS = { reefer: 'cold', floor: 'loose cases', dry: '' };
 
 // The list for the dock office, with room to write down when each truck really came and left.
-export function daySheet({ r, plan, cfg, date, sample, text }) {
+export function daySheet({ r, byLink = () => false, plan, cfg, date, sample, text }) {
   const chance = new Map(r.after.trucks.map(t => [t.id, t.chance])),
     pallets = plan.rows.reduce((a, x) => a + x.pallets, 0),
     crews = crewsAt(cfg),
@@ -272,7 +296,7 @@ export function daySheet({ r, plan, cfg, date, sample, text }) {
 <p class="lead">${safe(plan.rows.length)} trucks with ${safe(pallets)} pallets. ${safe(text.title)}.</p>
 ${
   r.calls.length
-    ? `<h2>Call first</h2><ul>${r.calls.map(c => `<li><b>${safe(c.t.carrier || 'Truck')} ${safe(c.t.id)}</b>: from ${clock(c.from)} to ${clock(c.to)}</li>`).join('')}</ul>`
+    ? `<h2>Call first</h2><ul>${r.calls.map(c => `<li><b>${safe(c.t.carrier || 'Truck')} ${safe(c.t.id)}</b>: from ${clock(c.from)} to ${clock(c.to)}${byLink(c) ? ', over the fleet link' : ''}</li>`).join('')}</ul>`
     : ''
 }
 <h2>Hour by hour</h2>

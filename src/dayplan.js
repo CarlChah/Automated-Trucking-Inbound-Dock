@@ -1,6 +1,6 @@
 // One day before it happens: which trucks will probably stay too long, and which few of them to call the evening before.
 import { applyMix, drawDay, openHours } from './schedule.js';
-import { DAY } from './config.js';
+import { DAY, RANGES, atOnce, rosterOf, startsAt, wholeShift } from './config.js';
 import { DockSim } from './sim.js';
 
 const TRIES = 24, // versions of the day behind every number that is shown
@@ -72,8 +72,8 @@ export async function askDay(
     large = trucks.length > 45, // every try takes longer: look at fewer of them
     of = trucks.length / 2 + most * (large ? 40 : 60);
   let done = 0;
-  const look = async (moves, o) => {
-    const r = tryDay(trucks, cfg, { moves, ...o });
+  const look = async (moves, { site = cfg, ...o } = {}) => {
+    const r = tryDay(trucks, site, { moves, ...o });
     await pause();
     if (onStep({ done: Math.min(done++, of - 1), of }) === false) throw stop;
     return r;
@@ -91,7 +91,7 @@ export async function askDay(
     const late = here.trucks.filter(t => t.chance > 0.1).map(t => t.appt),
       // a truck that comes after the last one that waits, or long before the first, is in nobody's way
       near = t => t.appt <= Math.max(...late) + 30 && t.appt >= Math.min(...late) - 240;
-    if (late.length) list = await rank(trucks.filter(t => !keep.has(t.id) && near(t)), path[0]); // prettier-ignore
+    if (late.length && here.held >= 1.5) list = await rank(trucks.filter(t => !keep.has(t.id) && near(t)), path[0]); // prettier-ignore
     while (list.length && path.length <= most) {
       const first = [];
       for (const t of list.slice(0, large ? 3 : 4))
@@ -119,7 +119,25 @@ export async function askDay(
     });
     const now = steps[0],
       after = steps[end];
+    // the other way out: one more crew for eight hours, at the best hour, and no calls
+    let extra = null;
+    if (cfg.crews && now.held > 0.5) {
+      const crews = rosterOf(cfg) ?? wholeShift(cfg);
+      for (let h = 0; h <= (cfg.shiftHours === 24 ? 23 : cfg.shiftHours - 8); h++) {
+        const start = (cfg.shiftStart + h) % 24,
+          starts = [...crews, start];
+        if (atOnce(starts) > RANGES.crews[1]) continue;
+        const site = { ...cfg, ...startsAt(cfg, starts) },
+          r = await look(path[0], { n: CLOSER, site });
+        if (!extra || r.worth < extra.worth) extra = { start, site, worth: r.worth };
+      }
+      if (extra) {
+        const r = await look(path[0], { from: 100, site: extra.site });
+        extra = r.held < 0.8 * now.held ? { start: extra.start, held: r.held, costs: r.cost - now.cost } : null;
+      }
+    }
     return {
+      extra,
       now,
       after,
       calls: [...after.moves].map(([id, to], i) => {
