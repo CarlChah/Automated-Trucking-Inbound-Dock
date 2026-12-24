@@ -175,6 +175,75 @@ export function hourLoad(box, arriving, able, now) {
   );
 }
 
+// Trucks booked in each hour, before and after some of them get another time.
+// from, hours: when the crews are there. cap: the most trucks in an hour, or 0.
+export function bookings(box, before, after, { cap, from, hours }) {
+  const { W, H } = frame(box, 170),
+    L = 30,
+    B = 18,
+    T = 18,
+    top = Math.max(2, cap, ...before, ...after) * 1.12,
+    every = top > 9 ? 4 : top > 4.5 ? 2 : 1,
+    bw = (W - L) / 24,
+    y = v => T + (1 - v / top) * (H - B - T),
+    bar = (kind, i, a, b) =>
+      b - a > 0.01
+        ? s(`rect.${kind}`, { x: L + i * bw + 2, y: y(b), width: Math.max(1, bw - 4), height: y(a) - y(b), rx: 2 })
+        : null,
+    show = v => (Math.abs(v - Math.round(v)) < 0.05 ? String(Math.round(v)) : v.toFixed(1)),
+    g = [];
+  if (hours < 24)
+    for (const [a, b] of from + hours > 24
+      ? [
+          [from, 24],
+          [0, from + hours - 24],
+        ]
+      : [[from, from + hours]])
+      g.push(s('rect.manned', { x: L + a * bw, y: T, width: (b - a) * bw, height: H - B - T }));
+  for (let v = 0; v <= top; v += every)
+    g.push(
+      s('line.grid', { x1: L, x2: W, y1: y(v), y2: y(v) }),
+      s('text.axis', { x: L - 6, y: y(v) + 3.5, 'text-anchor': 'end' }, v),
+    );
+  if (hours < 24) g.push(s('text.axis', { x: L + from * bw + 5, y: T - 6 }, 'People at work'));
+  before.forEach((was, i) => {
+    const is = after[i],
+      stay = Math.min(was, is);
+    g.push(
+      hover(
+        s(
+          'g',
+          s('rect', { x: L + i * bw, y: T, width: bw, height: H - B - T, fill: 'transparent' }),
+          bar('stay', i, 0, stay),
+          bar('away', i, stay, was),
+          bar('here', i, stay, is),
+        ),
+        [
+          `${clock(i * 60)} to ${clock(i * 60 + 60)}`,
+          Math.abs(was - is) > 0.01 ? `${show(was)} trucks booked, then ${show(is)}` : `${show(was)} trucks booked`,
+        ],
+      ),
+    );
+  });
+  if (cap)
+    g.push(
+      s('line.goal', { x1: L, x2: W, y1: y(cap), y2: y(cap) }),
+      s('text.axis', { x: W - 4, y: y(cap) - 5, 'text-anchor': 'end' }, `At most ${cap}`),
+    );
+  g.push(...hourMarks(m => L + (m / 60) * bw, H - 3, 1440, W < 420 ? 360 : 180));
+  return s(
+    'svg.chart.bookings',
+    {
+      viewBox: `0 0 ${W} ${H}`,
+      width: W,
+      height: H,
+      role: 'img',
+      'aria-label': 'Trucks booked in each hour, before and after',
+    },
+    g,
+  );
+}
+
 // Lines over a shared x axis. series: [{ name, color, values }]
 export function lines(box, xs, series, { xLabel = v => v, yLabel = v => v, target, targetName, mark } = {}) {
   const { W, H } = frame(box, 160),

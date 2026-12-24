@@ -32,7 +32,7 @@ ${table(['', 'This site', 'A conventional site'], numbers)}
     .filter(([k]) => matters(k, cfg))
     .map(
       ([k, l]) =>
-        `<li><span>${safe(l.name)}</span><b>${safe(k === 'level' ? (cfg[k] ? 'Spread evenly' : 'Chosen by carriers') : cfg[k] === true ? 'Yes' : cfg[k] === false ? 'No' : k === 'shiftHours' ? `${cfg[k]} h` : cfg[k])}</b></li>`,
+        `<li><span>${safe(l.name)}</span><b>${safe(k === 'level' ? (cfg[k] ? 'Spread evenly' : cfg.cap ? `At most ${cfg.cap} an hour` : 'Chosen by carriers') : cfg[k] === true ? 'Yes' : cfg[k] === false ? 'No' : k === 'shiftHours' ? `${cfg[k]} h` : cfg[k])}</b></li>`,
     )
     .join('')}</ul>
 <p class="note">Made with Handoff from simulated days. Costs for robots, robot arms, tractors, gates, doors and van bays are planning figures, not quotes, and how carefully trucks drive is an assumption. Use it to compare sites, not to forecast cost.</p>

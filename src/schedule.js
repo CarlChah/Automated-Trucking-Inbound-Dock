@@ -95,12 +95,8 @@ export function applyMix(base, cfg) {
       .slice(0, Math.round((untyped.length * cfg.floor) / 100)),
   );
   const slots = cfg.aroundClock ? clockSlots(base, av) : null,
-    even = cfg.level
-      ? levelSlots(
-          base.filter(t => !slots || !av.has(t)),
-          cfg,
-        )
-      : null;
+    booked = base.filter(t => !slots || !av.has(t)),
+    even = cfg.level ? levelSlots(booked, cfg) : cfg.cap ? cappedSlots(booked, cfg) : null;
   return base
     .map(t => {
       const driverless = av.has(t);
@@ -136,6 +132,29 @@ function levelSlots(list, cfg) {
   return new Map(
     order.map((t, i) => [t, (cfg.shiftStart * 60 + Math.round(((i + 0.5) * span) / order.length / 5) * 5) % DAY]),
   );
+}
+
+// No more than so many trucks an hour: those that are too many in an hour go to the nearest hour with room while the crews are there.
+// The rest keep their time. Without enough room for all, the last ones share the hours that have the fewest.
+export function cappedSlots(list, { cap, shiftStart, shiftHours }) {
+  const hours = Array.from({ length: 24 }, () => []),
+    out = new Map(),
+    last = shiftHours === 24 ? 24 : shiftHours - 1.5,
+    open = [...hours.keys()].filter(h => (h - shiftStart + 24) % 24 < last);
+  for (const t of [...list].sort((a, b) => a.appt - b.appt || a.id.localeCompare(b.id)))
+    hours[Math.floor(t.appt / 60) % 24].push(t);
+  const extra = [];
+  for (const h of hours.keys()) while (hours[h].length > cap) extra.push([h, hours[h].pop()]);
+  for (const [from, t] of extra.sort((a, b) => a[0] - b[0])) {
+    const far = h => Math.abs(h - from),
+      free = open.filter(h => hours[h].length < cap),
+      to = (free.length ? free : open).reduce((a, b) =>
+        (free.length ? far(b) - far(a) : hours[b].length - hours[a].length || far(b) - far(a)) < 0 ? b : a,
+      );
+    hours[to].push(t);
+    out.set(t, to * 60 + (t.appt % 60));
+  }
+  return out;
 }
 
 // Draw arrival offsets and the day's surprises. A truck whose real arrival is known keeps it. Each truck has its own stream, so changing one truck leaves the rest alone.

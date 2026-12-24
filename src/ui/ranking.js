@@ -1,6 +1,7 @@
 // Several sites in words: which one to get ready first, the page to print and the spreadsheet.
 import { MOVES, bought } from '../case.js';
 import { ranked, spend } from '../sites.js';
+import { csv } from './csv.js';
 import { big, listOf, matchWords, paper, safe, span } from './brief.js';
 
 const names = list =>
@@ -113,12 +114,9 @@ export function sitesBrief(list, budget, { source, date }) {
   );
 }
 
-const cell = v => (/[",\n]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : v);
-// A cell that starts like a formula would be run by a spreadsheet, so it gets a quote in front.
-const plain = v => (typeof v === 'string' && /^[=+\-@\t\r]/.test(v) ? `'${v}` : v);
 export function sitesSheet(list, budget) {
   const { rows } = standing(list, budget);
-  return [
+  return csv([
     [
       'Order',
       'Site',
@@ -147,9 +145,7 @@ export function sitesSheet(list, budget) {
       firstSteps(s),
       fits(s),
     ]),
-  ]
-    .map(r => r.map(v => cell(plain(v))).join(','))
-    .join('\n');
+  ]);
 }
 
 // Money put in against money left after five years, one site after the other.

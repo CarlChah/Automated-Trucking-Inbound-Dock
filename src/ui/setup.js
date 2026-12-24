@@ -57,6 +57,7 @@ const CONTROLS = {
   carts: ['Put-away carts', null, 'inside'],
   lastMile: ['Goes straight out on vans', pct, 'vans'],
   vanBays: ['Van bays', null, 'vans'],
+  cap: ['Most trucks booked an hour', v => (v ? String(v) : 'No limit'), 'gate'],
   sorters: ['Sorters, on shift', null, 'sort'],
   sortRobots: ['Sorting robots', null, 'sort'],
   sortRate: ['Sorter, pallets', each],
@@ -212,6 +213,7 @@ export class Setup {
     if (this.hasData() && ['volume'].includes(key)) return 'Comes from your data';
     if (key === 'autoDoors' && c.layout === 'shared') return 'Every door takes any truck in this layout';
     if ((key === 'stormStart' || key === 'stormHours') && c.weather === 'clear') return 'Pick bad weather first';
+    if (key === 'cap' && c.level) return 'Bookings are spread evenly already';
     return '';
   }
 
@@ -286,6 +288,7 @@ export class Setup {
   ask() {
     const art = {
       ready: ['driverless', 'gate'],
+      free: ['clock', 'person'],
       jam: ['yard', 'person'],
       grow: ['truck', 'truck'],
       route: ['route', 'truck'],
@@ -294,16 +297,13 @@ export class Setup {
       send: ['truck', 'upload'],
     };
     return h(
-      'div.starts.seven',
+      'div.starts.asks',
       h(
         'button.start.worth',
         { type: 'button', onclick: () => this.worth() },
         h('span.art', icon('target', 26), icon('route', 26)),
         h('b', 'Is it worth the money?'),
-        h(
-          'small',
-          'What to buy in which year, when it pays back, what could go wrong, and which of your sites goes first. Ready to print.',
-        ),
+        h('small', 'What to buy in which year, when it pays back, and what could go wrong. Ready to print.'),
       ),
       Object.entries(QUESTIONS).map(([k, q]) =>
         h(
@@ -578,6 +578,7 @@ export class Setup {
       this.group(
         'Gate and bookings',
         this.toggle('autoGate', 'Automated gate', 'Cameras and signed messages, no booth', 'gate'),
+        this.dial('cap'),
         this.toggle('level', 'Spread bookings evenly', 'The same number every hour'),
       ),
     ];
