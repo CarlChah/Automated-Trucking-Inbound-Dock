@@ -1,6 +1,6 @@
 # Handoff
 
-**[Try it](https://claude.ai/artifact/6C8qvSuCPYsnWWddurBeCa)** · or download this repository and open `index.html`
+**[Try it](https://gehirn.cc/dock)** · or download this repository and open `index.html`
 
 **Handoff tells a shipper, a carrier or a terminal operator how many driverless trucks their site can take, what to change first, and when it pays back, before they spend a dollar on gates, yards or robots.**
 
