@@ -18,16 +18,17 @@ The last step is called **Make the case**. You say how fast driverless trucks wi
 
 With the default inputs, for a conventional site with 40 trucks a day that goes from 5% to 70% driverless:
 
-| | Keep it as it is | People and doors | **Step by step** | All at once |
-|---|---:|---:|---:|---:|
-| Money to buy | $0 | $322k | **$3.3M** | $3.3M |
-| To run it for five years | $14M | $16M | **$7.0M** | $5.1M |
-| Better off after five years | | -$2.1M | **$3.8M** | $5.7M |
-| Pays back in | | Not in five years | **3.0 years** | 2.0 years |
-| Most money out at once | $0 | $2.1M | **$1.9M** | $3.3M |
-| Trucks held past free time, year 5 | 43% | 9% | **7%** | 7% |
+| | Keep it as it is | What is free | People and doors | **Step by step** | All at once |
+|---|---:|---:|---:|---:|---:|
+| Money to buy | $0 | $0 | $322k | **$3.3M** | $3.3M |
+| To run it for five years | $14M | $13M | $16M | **$7.0M** | $5.1M |
+| Better off after five years | | $803k | -$2.1M | **$3.8M** | $5.7M |
+| Pays back in | | | Not in five years | **3.0 years** | 2.0 years |
+| Most money out at once | $0 | $0 | $2.1M | **$1.9M** | $3.3M |
+| Trucks held past free time, year 5 | 43% | 23% | 9% | **7%** | 7% |
 
 - **Doing nothing has a price.** Running costs rise from $2.7M to $3.0M a year, and by year 5 almost half of the trucks wait past their free time.
+- **It starts with what is free.** Fewer trucks in the busy hours, and the number of people that suits that, save $803,000 before anything is bought. The plan is still worth $3.0M more than a site that has done this. [More below](#what-can-you-fix-for-free).
 - **Most of the plan does not depend on driverless trucks.** Seven of nine steps are worth it even if none ever come. The other two are marked, with the share of driverless trucks from which they pay.
 - **It says what could go wrong.** Trucks come two years late, everything costs half more, robots work a quarter slower: the plan still pays. If only half of the staff saving comes true, it ends $51,000 short.
 - **It says how wrong it can be.** For each machine it shows the slowest it may work and the most it may cost before the plan is better off without it. That is the number to get into a contract.
@@ -68,7 +69,7 @@ The same 40 trucks a day through four sites, averaged over ten simulated days wi
 
 ## What you can do
 
-- **Start with a question.** Can my site take driverless trucks? Do careful trucks cause a jam? How many trucks a day can it take? Can it send loads out too? How many trucks does the route need? Does it survive a bad day? What is the cheapest way to run it?
+- **Start with a question.** Can my site take driverless trucks? What can I fix for free? Do careful trucks cause a jam? How many trucks a day can it take? Can it send loads out too? How many trucks does the route need? Does it survive a bad day? What is the cheapest way to run it?
 - **Set up the site** in short steps: trucks, how carefully they drive, security, doors and yard, last mile, robots and people, bad days, speeds and costs. Four ready-made sites get you started.
 - **Watch it run.** Every truck drives a real route: through the gate, across the yard, backing into a door. Vans load and leave on the other side of the building. Go to any minute of the day.
 - **See what a truck sees.** Click any vehicle and open its camera or its laser scanner. A panel says what it is doing, why, and which risks it is watching: people on foot, vehicles close by, the weather, the fleet link.
@@ -79,7 +80,7 @@ The same 40 trucks a day through four sites, averaged over ten simulated days wi
 - **Decide who connects trailers** when a truck comes without a driver: its own robot arm, a person on shift, or a person day and night.
 - **Test it.** Break a door, stop a robot, start a snowstorm, cut the fleet link, or send a fake truck to the gate. Snow settles while the storm lasts, and driverless trucks wait it out.
 - **Make the case.** Five years of buying step by step, next to doing nothing, with payback, risks and next steps. Watch any year of the plan in 3D.
-- **Get the answer.** One page answers all seven questions for your site. Each has a clear result, the numbers behind it, and the changes to make in order. One click puts them on your site.
+- **Get the answer.** One page answers all eight questions for your site. Each has a clear result, the numbers behind it, and the changes to make in order. One click puts them on your site.
 - **Share a report.** One file with a picture of your site, the answers and the numbers. It opens in any browser and prints on three pages.
 - **Pick your numbers.** The dashboard shows six at a time, with ready-made sets for the whole site, doors, last mile, yard and money.
 
@@ -97,10 +98,18 @@ New here? **Show me around** explains the page in eight stops. The 3D view shows
 | **What the truck sees**, with its reasons and the risks it watches | **Traffic so far today**, with a post wherever a truck stopped or waited |
 | ![The answer to "Can my site take driverless trucks?"](docs/answer.jpg) | ![The site at dusk, with the numbers that matter below it](docs/screenshot.jpg) |
 | **An answer**, with what to change first | **The dashboard**, six numbers you choose |
-| ![Seven questions about one site, each with its answer](docs/all-answers.jpg) | ![The first page of a report, with a picture of the site](docs/report.jpg) |
+| ![Eight questions about one site, each with its answer](docs/all-answers.jpg) | ![The first page of a report, with a picture of the site](docs/report.jpg) |
 | **All answers** for your site on one page | **A report** you can send to others |
 | ![Driverless trucks lined up in a snowy yard at night, after waiting out a storm](docs/snow.jpg) | ![Two trailers at the doors, one with a robot unloading it, above a chart of every door](docs/doors.jpg) |
 | **After a snowstorm**, when all the trucks that waited arrive at once | **The doors**, and when each one was in use |
+
+## What can you fix for free?
+
+Before anybody buys a robot, somebody should ask what other booking times and shifts would do. Handoff tries limits on how many trucks are booked in an hour, when the shift starts, and how many people work. Nothing is bought.
+
+![Six of 40 trucks get another time, which cuts the trucks held past free time from 29% to 11%](docs/free.jpg)
+
+At the conventional site, moving 6 of 40 trucks out of the morning cuts the share of trucks held past free time by half, with the same people. One crew more and one sorter less take it to 11%, and the day costs $350 less. One click saves the list of trucks to call, with the old and the new time of each. It works the same with your own file.
 
 ## Connecting trucks
 
@@ -165,6 +174,7 @@ The engine is a discrete-event simulation. It runs the day before, the day itsel
 | [`src/answers.js`](src/answers.js) | The questions and their answers |
 | [`src/traffic.js`](src/traffic.js), [`src/fleet.js`](src/fleet.js) | The traffic map, and how many trucks a route needs |
 | [`src/advisor.js`](src/advisor.js) | Finds what limits a site, the next best change, and the cheapest set-up that meets the targets |
+| [`src/free.js`](src/free.js) | What a site can fix without buying anything: booking times, shifts and people |
 | [`src/case.js`](src/case.js), [`src/figures.js`](src/figures.js) | The business case: five simulated years, what to buy in which one, payback, risks, and the prices with their sources |
 | [`src/sites.js`](src/sites.js) | Several sites: a plan for each, and the best way to spend a limited amount of money |
 | [`src/match.js`](src/match.js) | Finds the site behind the times in a file, and checks the model on days it has not used |
@@ -214,6 +224,7 @@ Every one of them can be changed in the tool.
 - Freight going out stands ready behind the doors. Bringing it there from storage is not simulated.
 - Detention is charged the same way for driverless trucks as for trucks with a driver.
 - Sorting is modelled as a flow of pallets, not parcel by parcel.
+- A carrier may not agree to another booking time, and a store may need its freight in the morning. Handoff does not know either.
 - The check against your own times cannot tell five slow crews from four fast ones. Ask the people at the site about the numbers it found. It has only been tried on made-up files, not on a real site's.
 - In the ranking of sites, doors and stalls are estimated from the number of trucks until you enter them, and each year is simulated on one day.
 - The business case leaves out taxes, subsidies and what equipment is still worth after five years. How fast driverless trucks come is your choice, not a forecast.

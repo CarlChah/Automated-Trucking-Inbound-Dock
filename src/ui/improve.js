@@ -13,10 +13,13 @@ import {
   milesFull,
   routeTimes,
 } from '../answers.js';
+import { askFree, hourly, rebooked } from '../free.js';
 import { report } from './report.js';
 import { average, compareSetups } from '../score.js';
 import { SETUPS, cleanConfig } from '../config.js';
-import { hover, lines, strip } from './charts.js';
+import { clock } from '../time.js';
+import { csv } from './csv.js';
+import { bookings, hover, lines, strip } from './charts.js';
 import { button, count, h, icon, minutes, put, money, percent, saveFile } from './dom.js';
 
 const ROWS = [
@@ -102,6 +105,7 @@ export class Improve {
     if (known[key]) return known[key];
     const r = await {
       ready: () => askReady(app.days(3), cfg, more),
+      free: () => askFree(app.days(6), cfg, more),
       jam: () => askJam((v, n) => app.days(n, v), cfg, { values: values.filter((_, i) => i % 2 === 0), from, ...more }),
       grow: () => askGrowth(v => app.days(3, v), cfg, { values, from, ...more }),
       send: () => askSend(app.days(3), cfg, more),
@@ -325,6 +329,146 @@ export class Improve {
         ),
       ];
     });
+  }
+
+  free() {
+    this.answer('free', r => {
+      const { app } = this,
+        { now, both } = r,
+        cfg = app.config(),
+        box = h('div.fill'),
+        { steps } = r,
+        some = steps.length > 0,
+        moved = both.moved > 0,
+        days = app.days(6),
+        cols = [
+          ['Now', now],
+          ...(r.booked.moved ? [['Only other booking times', r.booked]] : []),
+          ...(some && r.booked.moved ? [['Only the team', r.people]] : []),
+          ...(some ? [[moved ? 'Both' : 'The team that fits', both]] : []),
+        ],
+        rows = ROWS.filter(([n]) =>
+          [
+            'Trucks held past free time',
+            'Truck time on site',
+            'Vans leaving on time',
+            'Staff hours',
+            'Cost a day',
+          ].includes(n),
+        ).filter(([, f]) => f(now.k) != null);
+      rest().then(
+        () =>
+          box.isConnected &&
+          box.append(
+            bookings(box, hourly(days, now.cfg), hourly(days, both.cfg), {
+              cap: moved ? both.cfg.cap : 0,
+              from: both.cfg.shiftStart,
+              hours: both.cfg.shiftHours,
+            }),
+          ),
+      );
+      return [
+        h(
+          'div.split-answer',
+          h(
+            'section',
+            h('h3', 'Trucks booked in each hour'),
+            moved
+              ? h(
+                  'div.legend',
+                  h('span.k.stay', 'Keeps its time'),
+                  h('span.k.away', 'Goes to another hour'),
+                  h('span.k.here', 'Comes here instead'),
+                )
+              : null,
+            box,
+            h(
+              'div.tablebox',
+              h(
+                'table.compare.small',
+                h(
+                  'thead',
+                  h(
+                    'tr',
+                    h('th'),
+                    cols.map(([n]) => h('th', n)),
+                  ),
+                ),
+                h(
+                  'tbody',
+                  rows.map(([n, f, show]) =>
+                    h(
+                      'tr',
+                      h('th', n),
+                      cols.map(([, x], i) =>
+                        h(`td${i === cols.length - 1 && some ? '.mine' : ''}`, h('b', show(f(x.k)))),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          h(
+            'section.todo',
+            h('h3', 'What to change'),
+            some
+              ? h(
+                  'ol.plain',
+                  r.steps.map(s => h('li', h('div', h('b', s.text), s.more ? h('span', s.more) : null))),
+                )
+              : h('p.note', r.good ? 'Nothing. It works as it is.' : 'Nothing that is free helps.'),
+            some
+              ? h(
+                  'div.row',
+                  moved
+                    ? button('New booking times', () => this.rebook(now.cfg, both.cfg), {
+                        cls: 'primary',
+                        ico: 'download',
+                        title: 'Every truck to call, with its old and its new time',
+                      })
+                    : null,
+                  button(
+                    'Use these changes',
+                    () => {
+                      app.apply(Object.fromEntries(r.steps.map(s => [s.key, both.cfg[s.key]])), true);
+                      app.say('Your site now has these changes.', 'good');
+                      this.show();
+                    },
+                    { ico: 'check', cls: moved ? '' : 'primary' },
+                  ),
+                )
+              : null,
+            h(
+              'p.note',
+              `Averages of six days. ${moved ? 'A truck that has to move gets the nearest hour with room while people are there. Ask the carriers before you count on it. ' : ''}${cfg.level ? 'Bookings are spread evenly already. ' : ''}${some && steps.some(s => s.key !== 'cap') ? 'Hiring and shift changes take time too, but no money up front.' : ''}`,
+            ),
+          ),
+        ),
+      ];
+    });
+  }
+
+  // The trucks to call, day by day.
+  rebook(before, after) {
+    const app = this.app,
+      rows = app
+        .calendar()
+        .flatMap(({ date, trucks }, i) =>
+          rebooked(trucks, before, after).map(({ t, from, to }) => [
+            date ?? `Sample day ${i + 1}`,
+            t.id,
+            t.carrier ?? '',
+            clock(from),
+            clock(to),
+          ]),
+        );
+    saveFile(
+      'new-booking-times.csv',
+      csv([['Date', 'Truck or load ID', 'Carrier', 'Booked', 'New time'], ...rows]),
+      'text/csv',
+    );
+    app.say(`Saved: ${rows.length} trucks to call${app.source() ? '' : ', from sample days'}.`, 'good');
   }
 
   grow() {

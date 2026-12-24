@@ -1218,6 +1218,10 @@ const app = {
     scene?.view('yard');
   },
   watch,
+  answer: tab => {
+    mode('improve');
+    improve.show(tab);
+  },
   config: () => ({ ...state.cfg }),
   name: () => mixName(),
   source: () =>
@@ -1230,6 +1234,8 @@ const app = {
   openData,
   // several sites in one file, or null
   company: () => (state.data?.sites?.length > 1 ? state.data : null),
+  // every day there is, with its date: the client's, or the sample days
+  calendar: () => state.data?.days ?? days(4).map(d => ({ date: null, trucks: d.base })),
   daysOf: site => {
     const day = typicalDay(site.days);
     return { from: usual(site.days), days: (n, volume) => [{ base: resizeDay(day.trucks, volume, SEED), seed: SEED }] };

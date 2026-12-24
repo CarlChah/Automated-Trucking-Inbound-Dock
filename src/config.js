@@ -7,6 +7,7 @@ export const DEFAULTS = {
   volume: 40, // inbound trucks a day
   pattern: 'morning', // when they are booked, see PATTERNS
   level: false, // spread the bookings evenly over the crew hours
+  cap: 0, // no more than this many trucks are booked in an hour; 0: no limit
   share: 0, // % of trucks that are driverless
   avMode: 'drop', // driverless hand-over: 'drop' the trailer in the yard, or back in and wait at the 'door'
   aroundClock: false, // spread driverless arrivals over 24 h instead of keeping their booked daytime slot
@@ -106,6 +107,7 @@ export const DEFAULTS = {
 // key: [min, max, step]
 export const RANGES = {
   volume: [10, 90, 1],
+  cap: [0, 12, 1],
   threat: [0, 30, 1],
   reviewMin: [5, 60, 5],
   share: [0, 100, 5],

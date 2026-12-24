@@ -1701,6 +1701,27 @@ body:is([data-mode='improve'], [data-mode='case']) {
 .k.out::before {
   background: var(--crit);
 }
+.k.stay::before,
+.bookings .stay {
+  fill: var(--driver);
+  background: var(--driver);
+}
+.k.here::before,
+.bookings .here {
+  fill: var(--glow);
+  background: var(--glow);
+}
+.k.away::before,
+.bookings .away {
+  fill: transparent;
+  background: none;
+  stroke: var(--warn);
+  stroke-dasharray: 3 2.5;
+  box-shadow: inset 0 0 0 1.5px var(--warn);
+}
+.bookings .manned {
+  fill: rgba(255, 255, 255, 0.035);
+}
 .chart {
   display: block;
 }
@@ -2163,9 +2184,6 @@ body:is([data-mode='improve'], [data-mode='case']) {
   grid-template-columns: repeat(4, 1fr);
   gap: 14px;
 }
-.reply:first-child {
-  grid-column: span 2;
-}
 .reply {
   border: 1px solid var(--line);
   background: var(--panel);
@@ -2224,16 +2242,44 @@ body:is([data-mode='improve'], [data-mode='case']) {
 .split-answer h3 {
   font-size: 20px;
 }
+.split-answer .compare td b {
+  white-space: nowrap;
+}
 .split-answer .fill {
   height: 210px;
   flex: none;
 }
-.starts.seven {
-  grid-template-columns: repeat(8, 1fr);
+.starts.asks {
+  grid-template-columns: minmax(200px, 1fr) repeat(4, minmax(0, 1.25fr));
+  grid-template-rows: repeat(2, minmax(97px, 1fr));
+  gap: 10px;
 }
-.starts.seven b {
+.asks .worth {
+  grid-row: span 2;
+}
+.asks .start:not(.worth) {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: 3px 13px;
+  align-content: center;
+  padding: 11px 15px;
+}
+.asks .start:not(.worth) .art {
+  grid-row: span 2;
+  align-self: start;
+  flex-direction: column;
+}
+.asks .start b {
+  margin-top: 0;
   font-size: 19px;
   line-height: 1.12;
+}
+.asks .start.worth b {
+  margin-top: auto;
+  font-size: 24px;
+}
+.asks .start small {
+  line-height: 1.34;
 }
 .split-answer.thirds {
   grid-template-columns: 1fr 1fr 280px;
@@ -2290,6 +2336,12 @@ body:is([data-mode='improve'], [data-mode='case']) {
 .todo li div {
   display: grid;
   gap: 4px;
+}
+.todo .plain li {
+  grid-template-columns: 1fr;
+}
+.todo .plain span {
+  color: var(--ink2);
 }
 .compare.small {
   min-width: 0;
@@ -3713,8 +3765,13 @@ pre.wrap {
   .replies {
     grid-template-columns: 1fr 1fr;
   }
-  .starts.seven {
-    grid-template-columns: repeat(4, 1fr);
+  .starts.asks {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: none;
+    height: auto;
+  }
+  .asks .worth {
+    grid-row: auto;
   }
   .split-answer.thirds {
     grid-template-columns: 1fr;
@@ -3724,11 +3781,19 @@ pre.wrap {
   }
 }
 @media (max-width: 760px) {
+  .starts.asks {
+    display: grid;
+    grid-template-columns: 1fr;
+    overflow: visible;
+  }
+  .asks .start:not(.worth) .art {
+    flex-direction: row;
+  }
+  .asks .start:not(.worth) .art > :last-child {
+    display: none;
+  }
   .replies {
     grid-template-columns: 1fr;
-  }
-  .reply:first-child {
-    grid-column: auto;
   }
   .reply {
     min-height: 0;
