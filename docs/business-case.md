@@ -11,17 +11,18 @@ With the default inputs, for a conventional site with 40 trucks a day that goes 
 | | Keep it as it is | What is free | People and doors | **Step by step** | All at once |
 |---|---:|---:|---:|---:|---:|
 | Money to buy | $0 | $0 | $322k | **$3.3M** | $3.3M |
-| To run it for five years | $14M | $14M | $16M | **$7.0M** | $5.1M |
-| Cost of each truck it handles | $214 | $210 | $246 | **$157** | $128 |
-| Better off after five years | | $274k | -$2.1M | **$3.8M** | $5.7M |
-| Pays back in | | | Not in five years | **3.0 years** | 2.0 years |
-| Most money out at once | $0 | $0 | $2.1M | **$1.9M** | $3.3M |
-| Trucks held past free time, year 5 | 43% | 23% | 9% | **7%** | 7% |
+| To run it for five years | $14M | $13M | $14M | **$6.5M** | $5.1M |
+| Cost of each truck it handles | $214 | $200 | $225 | **$149** | $128 |
+| Better off after five years | | $917k | -$691k | **$4.3M** | $5.7M |
+| Pays back in | | | Not in five years | **2.6 years** | 2.0 years |
+| Most money out at once | $0 | $0 | $691k | **$1.7M** | $3.3M |
+| Trucks held past free time, year 5 | 43% | 18% | 9% | **7%** | 7% |
 
 - **Doing nothing has a price.** Running costs rise from $2.7M to $3.0M a year, and by year 5 almost half of the trucks wait past their free time.
-- **It starts with what is free.** Fewer trucks in the busy hours, and the number of people that suits that, save $274,000 before anything is bought. The plan is still worth $3.5M more than a site that has done this. [More below](#what-can-you-fix-for-free).
+- **It starts with what is free.** Fewer trucks in the busy hours, and crews that start when the work is there, save $917,000 before anything is bought. The plan is still worth $3.4M more than a site that has done this. [More below](#what-can-you-fix-for-free).
 - **Most of the plan does not depend on driverless trucks.** Seven of nine steps are worth it even if none ever come. The other two are marked, with the share of driverless trucks from which they pay.
-- **It says what could go wrong.** Trucks come two years late, everything costs half more, robots work a quarter slower: the plan still pays. If only half of the staff saving comes true, it ends $51,000 short.
+- **It says what could go wrong.** Trucks come two years late, everything costs half more, robots work a quarter slower: the plan still pays. If only half of the staff saving comes true, $190,000 is left, so check that number first.
+- **It is fair to people.** The options without robots get the best hours for every crew too, not only the plan. Otherwise the robots would get the credit for a better roster.
 - **It says how wrong it can be.** For each machine it shows the slowest it may work and the most it may cost before the plan is better off without it. That is the number to get into a contract.
 - **It also says no.** When nothing earns back its price, the answer is "Do not buy anything yet", with the purchase that comes closest and the price at which it would be worth it.
 - **Your own file comes first.** Load a gate log and see when trucks wait, what that costs, and which carriers are held more often than others at the same hours. Nothing is simulated for that. [More below](your-data.md#your-trucks-today).
@@ -39,9 +40,9 @@ They are made up, and typical. Each one has a problem, a site and a question. Yo
 
 | | The problem | The first answer | If nothing changes | The five-year case |
 |---|---|---|---|---|
-| **A grocer** with 52 trucks a day, most of them cold | One truck in three is held past two hours, and the carriers send the bill | Another time for 10 trucks a day, one sorter less, and six crews early and four late in place of five all day take it from 33% to 8%, and save $970 a day. Nothing is bought | 58% of trucks held by year 5 | $3.4M in, back in 2.7 years |
-| **A trucking company** with 26 of its own trucks a day on a 280-mile route | Drivers have to rest, and an hour at the site is an hour off the road | 15 driverless trucks do the work of 25 | 41% of trucks held by year 5 | $2.3M in, back in 1.7 years |
-| **A terminal operator** that handles 40 trucks a day for others | Driverless fleets ask for a price, and nobody knows what a truck costs | $235 a truck as the site runs today | 72% of trucks held by year 5 | $141 a truck pays for staff, fees and the whole plan in five years. Rent and profit come on top |
+| **A grocer** with 52 trucks a day, most of them cold | One truck in three is held past two hours, and the carriers send the bill | Another time for 10 trucks a day, one sorter less, and six crews early and four late in place of five all day take it from 33% to 8%, and save $970 a day. Nothing is bought | 58% of trucks held by year 5 | $3.4M in, back in 2.6 years |
+| **A trucking company** with 26 of its own trucks a day on a 280-mile route | Drivers have to rest, and an hour at the site is an hour off the road | 15 driverless trucks do the work of 25 | 41% of trucks held by year 5 | $2.3M in, back in 1.6 years |
+| **A terminal operator** that handles 40 trucks a day for others | Driverless fleets ask for a price, and nobody knows what a truck costs | $235 a truck as the site runs today | 72% of trucks held by year 5 | $134 a truck pays for staff, fees and the whole plan in five years. Rent and profit come on top |
 
 Doing nothing gets worse every year in all three. Careful trucks without a driver wait at a door like any other truck, and need an inspection before they leave.
 
