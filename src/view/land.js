@@ -82,6 +82,20 @@ function lumpy(geo, by, seed) {
     p.setXYZ(i, x * n, y * n, z * n);
   }
   geo.computeVertexNormals();
+  return rounder(geo, 0.72);
+}
+
+// Turns the surface away from the middle, so a crown of leaves looks soft and not cut from stone.
+function rounder(geo, by) {
+  const p = geo.attributes.position,
+    n = geo.attributes.normal,
+    out = new THREE.Vector3(),
+    face = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    out.fromBufferAttribute(p, i).normalize();
+    face.fromBufferAttribute(n, i).lerp(out, by).normalize();
+    n.setXYZ(i, face.x, face.y, face.z);
+  }
   return geo;
 }
 

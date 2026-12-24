@@ -126,7 +126,9 @@ export function createScene(canvas) {
   composer.addPass(new RenderPass(scene, camera));
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
-  let fancy = true;
+  let fancy = true,
+    every = 1;
+  renderer.shadowMap.autoUpdate = false;
   let site = null,
     cfg = null,
     colors = { av: COLORS.av, driver: COLORS.driver },
@@ -915,6 +917,7 @@ export function createScene(canvas) {
     follow = null,
     spin = 0,
     ride = null,
+    reel = null, // a film camera: called for every picture
     wasAt = null,
     back = 0; // ride: a camera that stays with the vehicle, instead of one the visitor turns
   const eye = new THREE.Vector3(),
@@ -968,10 +971,22 @@ export function createScene(canvas) {
 
   const pointOf = v => new THREE.Vector3(X(v[0]), v[1], Z(v[2]));
   function fly(at, from, ms = 1100) {
-    flight = { t0: performance.now(), ms, a0: controls.target.clone(), p0: camera.position.clone(), a1: at, p1: from };
+    if (ms <= 0) {
+      controls.target.copy(at);
+      camera.position.copy(from);
+      flight = null;
+    } else
+      flight = {
+        t0: performance.now(),
+        ms,
+        a0: controls.target.clone(),
+        p0: camera.position.clone(),
+        a1: at,
+        p1: from,
+      };
   }
 
-  function view(name, instant) {
+  function view(name, instant, ms) {
     const v = VIEWS[name],
       at = pointOf(v.at),
       from = pointOf(v.from),
@@ -986,10 +1001,11 @@ export function createScene(canvas) {
       controls.target.copy(at);
       camera.position.copy(from);
       controls.update();
-    } else fly(at, from);
+    } else fly(at, from, ms);
   }
 
   const leave = () => {
+    reel = null;
     follow = null;
     ride = null;
     if (lidar.on) sense(false);
@@ -998,8 +1014,9 @@ export function createScene(canvas) {
 
   // the wide lens of a vehicle's own camera
   function lens(on) {
-    if (on === camera.fov > 40) return;
-    camera.fov = on ? 64 : 36;
+    const fov = on ? 64 : 36;
+    if (camera.fov === fov) return;
+    camera.fov = fov;
     camera.updateProjectionMatrix();
     if (on) camera.layers.enable(LAYER.sensed);
     else if (!lidar.on) camera.layers.disable(LAYER.sensed);
@@ -1078,11 +1095,22 @@ export function createScene(canvas) {
   }
 
   // look at one place, in site units
-  function gaze(at, from) {
+  function gaze(at, from, ms) {
     leave();
-    fly(pointOf(at), pointOf(from));
+    fly(pointOf(at), pointOf(from), ms);
   }
   function cameraStep(dt) {
+    const shot = reel?.();
+    if (shot) {
+      camera.position.copy(pointOf(shot.from));
+      controls.target.copy(pointOf(shot.at));
+      if (camera.fov !== shot.fov) {
+        camera.fov = shot.fov;
+        camera.updateProjectionMatrix();
+      }
+      camera.lookAt(controls.target);
+      return;
+    }
     if (flight) {
       const k = ease(clamp((performance.now() - flight.t0) / flight.ms, 0, 1));
       controls.target.lerpVectors(flight.a0, flight.a1, k);
@@ -1167,6 +1195,7 @@ export function createScene(canvas) {
     view,
     look: gaze,
     follow(key, mode = 'follow') {
+      reel = null;
       follow = key;
       ride = key && mode !== 'follow' ? { fresh: false, own: mode === 'camera' } : null;
       wasAt = null;
@@ -1240,6 +1269,14 @@ export function createScene(canvas) {
       else camera.clearViewOffset();
     },
     has: key => spots.has(key),
+    // where a vehicle stands now, in site units
+    spot: key => spots.get(key),
+    // make: gives { at, from, fov } for every picture, or null to leave the camera where it is
+    film(make) {
+      leave();
+      flight = null;
+      reel = make;
+    },
     clip(range) {
       cut = range;
       if (!range) renderer.setScissorTest(false);
@@ -1293,12 +1330,15 @@ export function createScene(canvas) {
         renderer.setScissorTest(true);
         renderer.setScissor(cut[0] * r.x, 0, (cut[1] - cut[0]) * r.x, r.y);
       }
+      renderer.shadowMap.needsUpdate = frame % every === 0 || !dt;
       renderer.setClearColor(fancy ? '#010102' : '#04070c', 1);
       if (fancy) composer.render(dt);
       else renderer.render(scene, camera);
     },
-    plain(on = true) {
-      fancy = !on;
+    // glow: lamps that glow. shadows: draw them again every so many frames
+    effort(glow, shadows = 1) {
+      fancy = glow;
+      every = shadows;
     },
     get fancy() {
       return fancy;

@@ -6,6 +6,7 @@ import { resizeDay, sampleDay } from '../schedule.js';
 import { average, buildDay } from '../score.js';
 import { DockSim } from '../sim.js';
 import { clock } from '../time.js';
+import { Pace, density } from '../view/pace.js';
 import { VIEWS, createScene } from '../view/scene.js';
 import { CARDS, Dash, stateOf } from './dash.js';
 import { dataDialog, dialog, linkDialog, messageDialog, shareDialog } from './dialogs.js';
@@ -16,6 +17,7 @@ import { QUESTIONS } from '../answers.js';
 import { PLACES } from '../traffic.js';
 import { Versus } from './versus.js';
 import { lookAround } from './around.js';
+import { Film, plan as planFilm } from './present.js';
 import { planTour, stepTour, tourSpeed } from './tour.js';
 import { STEPS, mind } from '../mind.js';
 
@@ -251,6 +253,12 @@ function expect() {
         },
         { ico: 'route', title: 'A short tour from the highway to the delivery van' },
       ),
+      scene
+        ? button('Watch the film', present, {
+            ico: 'full',
+            title: 'One load and one day, full screen. It runs by itself',
+          })
+        : null,
     ),
   );
 }
@@ -1030,6 +1038,72 @@ function drawTour() {
   );
 }
 
+/* ---------- the site as a film ---------- */
+let film = null;
+function present() {
+  if (!scene || film) return;
+  if (walk) walk.end();
+  const from = state.mode;
+  mode('live');
+  if (tour) endTour();
+  both(false);
+  flow(false);
+  select(null);
+  $('throw').hidden = true;
+  sim = new DockSim(day, state.cfg);
+  foresee();
+  const shots = planFilm({
+    tour: planTour(() => new DockSim(day, state.cfg), 0),
+    name: mixName(),
+    trucks: base().length,
+    spot: key => scene.spot(key),
+    from: START,
+    end: ahead.end,
+  });
+  scene.orbit(0);
+  film = new Film(
+    {
+      stage: $('stage'),
+      jump: t => {
+        jump(t);
+        scene.render(sim, state.t, { dt: 0 }); // so that the next camera knows where everything is
+      },
+      film: make => scene.film(make),
+      laser: key => scene.follow(key, 'sensors'),
+      traffic: on => scene.traffic(on, sim),
+      numbers: finals,
+      done: () => {
+        film = null;
+        scene.traffic(false);
+        state.speed = 20;
+        state.playing = true;
+        if (from !== 'live') mode(from === 'improve' ? 'live' : from);
+        rebuild(state.mode === 'live' ? START : PREVIEW);
+        scene.view('overview');
+        drawPlayer();
+        resize();
+        refresh(true);
+      },
+    },
+    shots,
+  );
+}
+
+// the numbers a film ends on
+function finals() {
+  const k = sim.kpis(),
+    one = (value, name) => h('div', h('b', value), h('span', name));
+  return h(
+    'div.finals',
+    one(String(k.unloaded), k.unloaded === 1 ? 'truck unloaded' : 'trucks unloaded'),
+    one(minutes(k.all.turn), 'on site for each truck'),
+    one(percent(k.all.heldPct), 'held past the free time'),
+    state.cfg.lastMile ? one(String(k.vans.out), 'vans sent out') : null,
+    one(`${Math.round(k.laborHours)} h`, 'of staff time'),
+    one(money(k.cost), 'cost, with your inputs'),
+  );
+}
+
 /* ---------- advice ---------- */
 let advised = { key: '' };
 const fixKey = () => JSON.stringify(state.cfg) + (state.data?.name ?? '') + (state.data?.pick ?? '');
@@ -1157,15 +1231,25 @@ const draw = dt => {
   versus.draw(state.t, o);
 };
 
-let slow = 0,
-  quality = Math.min(devicePixelRatio || 1, 1.75);
+const pace = new Pace();
+// The page opens on the gate and rises to the whole site, once the first pictures are drawn.
+let opening = 0;
+function open() {
+  if (--opening || state.mode !== 'setup' || walk || film || scene.riding) return;
+  scene.view('overview', false, 5200);
+}
 function loop(now) {
   requestAnimationFrame(loop);
-  const dt = Math.min(0.1, (now - last) / 1000 || 0.016);
+  const took = now - last,
+    dt = Math.min(0.1, took / 1000 || 0.016);
   last = now;
-  if (state.mode === 'improve' || document.hidden) return;
+  if (state.mode === 'improve' || document.hidden) {
+    pace.restart();
+    return;
+  }
   if (state.playing) {
-    let t = tour ? stepTour(tour, state.t, dt) : state.t + (dt * state.speed) / 60;
+    let t = film ? film.step(state.t, dt) : tour ? stepTour(tour, state.t, dt) : state.t + (dt * state.speed) / 60;
+    if (film) state.speed = film.speed;
     if (t == null) {
       showStep(tour.i + 1);
       t = state.t;
@@ -1174,7 +1258,7 @@ function loop(now) {
       rebuild(PREVIEW);
       t = PREVIEW;
     }
-    if (t >= ahead.end) {
+    if (t >= ahead.end && !film) {
       t = ahead.end;
       state.playing = false;
       drawPlayer();
@@ -1202,14 +1286,9 @@ function loop(now) {
       const text = u.home ? `Yard tractor ${u.id.slice(1)}` : `${u.van ? 'Van ' : ''}${u.id} · ${stateOf(u)}`;
       if (tag.textContent !== text) tag.textContent = text;
     }
-    slow = slow * 0.95 + dt * 0.05;
-    // a slow graphics card gets fewer pixels
-    if (slow > 0.04 && now > 6000 && (scene.fancy || quality > 0.8)) {
-      if (scene.fancy && !versus.on) scene.plain();
-      else quality = Math.max(0.8, quality - 0.3);
-      slow = 0;
-      resize();
-    }
+    if (opening) open();
+    // the first seconds are spent on loading
+    if (now > 5000 && pace.frame(took)) resize();
   }
   drawRide();
   if (tour) {
@@ -1224,8 +1303,12 @@ function resize() {
   // draws at once, because a canvas goes blank when its size changes
   const r = $('stage').getBoundingClientRect();
   if (scene && r.width && r.height) {
-    scene.resize(Math.round(r.width), Math.round(r.height), quality);
-    versus.resize(Math.round(r.width), Math.round(r.height), quality);
+    const [w, h] = [Math.round(r.width), Math.round(r.height)],
+      { scale, glow, shadows } = pace.now,
+      quality = density(w, h, devicePixelRatio) * scale;
+    scene.effort(glow && !versus.on, shadows);
+    scene.resize(w, h, quality);
+    versus.resize(w, h, quality);
     aside();
     draw(0);
   }
@@ -1242,7 +1325,11 @@ state.goal = Object.hasOwn(QUESTIONS, String(store.get('goal'))) ? store.get('go
 try {
   scene = createScene($('scene'));
   scene.colors({ av: state.livery });
-  if (!still) scene.orbit(0.25);
+  if (!still) {
+    scene.orbit(0.25);
+    scene.look([352, 6, 226], [404, 8, 286], 0);
+    opening = 3;
+  }
 } catch (e) {
   console.warn(e);
   $('stage').classList.add('flat');
@@ -1315,7 +1402,12 @@ $('views').append(
         },
         { ico: 'route', title: 'Planned routes', pressed: true, cls: 'ghost' },
       );
-    return [heatOn, bothOn, r, l];
+    const f = button('', present, {
+      ico: 'full',
+      title: 'Watch the film, full screen',
+      cls: 'ghost',
+    });
+    return [heatOn, bothOn, r, l, f];
   })(),
 );
 const canvas = $('scene');
@@ -1339,7 +1431,7 @@ canvas.addEventListener('pointerleave', () => {
   state.hover = null;
 });
 addEventListener('keydown', e => {
-  if (e.target.closest('input,select,textarea,button,dialog') || state.mode !== 'live') return;
+  if (film || e.target.closest('input,select,textarea,button,dialog') || state.mode !== 'live') return;
   if (tour) {
     if (e.key === 'Escape') endTour();
     else if (e.key === 'ArrowRight') showStep(tour.i + 1);
@@ -1373,9 +1465,14 @@ window.dock = {
   get sim() {
     return sim;
   },
+  get film() {
+    return film;
+  },
   scene,
+  pace,
   jump,
   mode,
+  present,
   restore,
   select,
 };

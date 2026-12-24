@@ -75,13 +75,14 @@ export function planTour(make, from) {
     bay = van?.bay,
     half = Math.round(c.lastMile),
     steps = [];
-  const add = (title, text, t0, t1, secs, cam, more = {}) => {
-    if (t0 != null && t1 > t0) steps.push({ title, text, t0, t1, secs, cam, ...more });
+  const add = (id, title, text, t0, t1, secs, cam, more = {}) => {
+    if (t0 != null && t1 > t0) steps.push({ id, title, text, t0, t1, secs, cam, ...more });
   };
   const checks = SECURITY[c.security].checks.map(k => CHECKS[k].name),
     inspect = Math.round(c.launchMin);
 
   add(
+    'road',
     'On the road',
     auto
       ? c.link
@@ -94,6 +95,7 @@ export function planTour(make, from) {
     { ride: u.key },
   );
   add(
+    'gate',
     'Who are you?',
     auto
       ? `Nobody is in the cab to show papers. The truck signs one message, and the site checks it before the gate opens.`
@@ -106,6 +108,7 @@ export function planTour(make, from) {
   );
   if (u.dropped)
     add(
+      'park',
       'Parking on its own',
       auto
         ? `It backs its trailer into a stall. This is what its laser scanner sees on the way.`
@@ -117,6 +120,7 @@ export function planTour(make, from) {
     );
   else
     add(
+      'dock',
       'Backing into a door',
       auto
         ? 'A door is free, so it backs in on its own. This is what its laser scanner sees.'
@@ -128,6 +132,7 @@ export function planTour(make, from) {
     );
   if (seen.hooking)
     add(
+      'hook',
       'Not leaving empty-handed',
       u.full
         ? 'It picks up a trailer that is already loaded for the way back.'
@@ -139,6 +144,7 @@ export function planTour(make, from) {
     );
   if (seen.leaving)
     add(
+      'leave',
       'Back on the road',
       `${inspect && auto ? `Brakes, lights and sensors were inspected on the launch pad, which took ${inspect} minutes. ` : ''}The truck is on its way again ${minutes(u.tl.out - u.tl.arrive)} after it came.`,
       seen.leaving.t,
@@ -148,6 +154,7 @@ export function planTour(make, from) {
     );
   if (tow)
     add(
+      'yard',
       robot ? 'The yard drives itself' : 'A yard tractor takes over',
       `${robot ? 'A self-driving yard tractor' : 'A yard tractor'} brings the trailer to door ${+tow.door.slice(1)}.`,
       seen['box fetching'].t,
@@ -157,6 +164,7 @@ export function planTour(make, from) {
     );
   if (box.tl.start != null)
     add(
+      'unload',
       'Unloading',
       `A ${by?.robot ? 'robot' : 'crew'} unloads ${box.type === 'floor' ? `${count(u.pallets * CASES)} loose boxes` : `${u.pallets} pallets`} in ${minutes(box.tl.need)}. ${half === 100 ? 'All of it goes straight out again.' : half ? `${half}% goes straight out again, and the rest goes into storage.` : 'All of it goes into storage.'}`,
       box.tl.start,
@@ -168,6 +176,7 @@ export function planTour(make, from) {
     const robots = c.sortRobots,
       people = c.sorters;
     add(
+      'sort',
       'Sorted by route',
       `${robots && people ? 'Robots and people sort' : robots ? 'Robots carry' : 'People sort'} every parcel to the bay of the van that will deliver it.`,
       Math.max(box.tl.start + box.tl.need * SHOWN, van.tl.start - 8),
@@ -176,6 +185,7 @@ export function planTour(make, from) {
       { sort: bay?.x ?? 186 },
     );
     add(
+      'van',
       'Into the van',
       `Van ${van.id} ${c.fleet === 'auto' ? 'backs in by itself' : 'backs in'} and takes ${Math.round(van.load * CASES)} parcels for one round.`,
       van.tl.start - 0.95,
@@ -184,6 +194,7 @@ export function planTour(make, from) {
       { bay: bay?.x ?? 186 },
     );
     add(
+      'out',
       'Out for delivery',
       `${minutes(van.tl.out - u.tl.arrive)} after the truck came to the gate, parcels from its load are out for delivery.`,
       van.tl.out,
