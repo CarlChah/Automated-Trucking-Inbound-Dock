@@ -54,6 +54,8 @@ New here? **Show me around** explains the page in seven stops. The picture lower
 
 | | |
 |---|---|
+| ![A driverless truck on the highway, the first shot of the film](docs/film.jpg) | ![A robot arm on a self-driving yard tractor plugs the air and power lines into a trailer](docs/coupling.jpg) |
+| **The film** starts on the highway and follows one load | **Nobody in the cab**, so a robot arm connects the air and power lines |
 | ![Through the camera of a driverless truck that has stopped for a person in the yard](docs/truck-camera.jpg) | ![Colour on the ground shows where trucks drove, stopped and waited](docs/traffic.jpg) |
 | **What the truck sees**, with its reasons and the risks it watches | **Traffic so far today**, with a post wherever a truck stopped or waited |
 | ![The answer to "Can my site take driverless trucks?"](docs/answer.jpg) | ![The site at dusk, with the numbers that matter below it](docs/screenshot.jpg) |
