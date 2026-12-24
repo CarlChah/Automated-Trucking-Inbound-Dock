@@ -31,7 +31,8 @@ With the default inputs, for a conventional site with 40 trucks a day that goes 
 - **Most of the plan does not depend on driverless trucks.** Seven of nine steps are worth it even if none ever come. The other two are marked, with the share of driverless trucks from which they pay.
 - **It says what could go wrong.** Trucks come two years late, everything costs half more, robots work a quarter slower: the plan still pays. If only half of the staff saving comes true, it ends $51,000 short.
 - **It also says no.** When nothing earns back its price, the answer is "Do not buy anything yet", with the purchase that comes closest and the price at which it would be worth it.
-- **You take it to the meeting.** One click makes a business case that prints on three pages: the answer, the options, the risks, the next steps and where every figure is from. A spreadsheet has every option and year.
+- **You can check it before you believe it.** Upload when your trucks came and left, and Handoff shows whether its trucks take as long as yours did. [More below](#does-the-model-behave-like-your-site).
+- **You take it to the meeting.** One click makes a business case that prints on three pages: the answer, the options, the risks, the next steps and where every figure is from. A spreadsheet has every option and year, and a link opens the same case with the same prices on somebody else's computer.
 
 Prices are planning figures, not quotes. Each one shows its source or says that it is an assumption, and each one can be changed.
 
@@ -116,6 +117,7 @@ Click **Your data** and drop in an Excel or CSV file with one row per truck. Col
 | Pallets | Yes | Pallets on the trailer, 1 to 30 |
 | Date | | Day of the appointment. With several days you can watch a typical day or the busiest one |
 | Actual arrival | | When the truck really checked in. It replaces the random early and late arrivals |
+| Departure | | When the truck left the site. With the actual arrival it lets Handoff check its model against your site |
 | Truck or load ID | | Rows with the same ID on the same day are added up as one truck |
 | Carrier | | Trucking company |
 | Trailer type | | `dry`, `refrigerated` or `floor-loaded` |
@@ -123,6 +125,16 @@ Click **Your data** and drop in an Excel or CSV file with one row per truck. Col
 | Driverless | | `yes` or `no` |
 
 A template with these columns is in the tool.
+
+### Does the model behave like your site?
+
+A plan is only as good as the model behind it. When the file says when each truck really came and left, Handoff looks for the crews, their speed and the time at the gate that give the same times on site. It uses every other day for that, and then compares itself with your trucks on days it has not used.
+
+![The check with the made-up week: time on site in the file next to time on site in the model, and the site it found](docs/match.jpg)
+
+It says so when the model does not fit, or when it is right on average but does not know which trucks take long. The site it found can be used as today's site in the business case.
+
+No file at hand? **Your data** has a made-up week at a busy site to try it with.
 
 ## How it works
 
@@ -139,6 +151,7 @@ The engine is a discrete-event simulation. It runs the day before, the day itsel
 | [`src/traffic.js`](src/traffic.js), [`src/fleet.js`](src/fleet.js) | The traffic map, and how many trucks a route needs |
 | [`src/advisor.js`](src/advisor.js) | Finds what limits a site, the next best change, and the cheapest set-up that meets the targets |
 | [`src/case.js`](src/case.js), [`src/figures.js`](src/figures.js) | The business case: five simulated years, what to buy in which one, payback, risks, and the prices with their sources |
+| [`src/match.js`](src/match.js) | Finds the site behind the times in a file, and checks the model on days it has not used |
 | [`src/data.js`](src/data.js), [`src/xlsx.js`](src/xlsx.js) | Reads Excel and CSV files, matches columns and checks rows |
 | [`src/view/`](src/view) | The 3D site, drawn with [three.js](https://threejs.org). The laser scan is measured from the scene itself, not drawn by hand |
 | [`src/ui/`](src/ui) | Set-up, dashboard, answers, the business case, tours, charts and dialogs |
@@ -185,5 +198,6 @@ Every one of them can be changed in the tool.
 - Freight going out stands ready behind the doors. Bringing it there from storage is not simulated.
 - Detention is charged the same way for driverless trucks as for trucks with a driver.
 - Sorting is modelled as a flow of pallets, not parcel by parcel.
+- The check against your own times cannot tell five slow crews from four fast ones. Ask the people at the site about the numbers it found. It has only been tried on made-up files, not on a real site's.
 - The business case leaves out taxes, subsidies and what equipment is still worth after five years. How fast driverless trucks come is your choice, not a forecast.
 - Each year is simulated on one or two sample days. Use it to compare plans and to know which quotes to ask for, not as a budget.

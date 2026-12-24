@@ -1294,6 +1294,9 @@ body:is([data-mode='improve'], [data-mode='case']) {
   gap: 12px;
   height: 100%;
 }
+.starts:has(.real) {
+  grid-template-columns: repeat(6, minmax(150px, 1fr));
+}
 .start {
   text-align: left;
   display: flex;
@@ -3092,6 +3095,9 @@ dialog header p {
   color: var(--ink2);
   margin-top: 5px;
 }
+dialog header > button {
+  align-self: flex-start;
+}
 .dialog-body {
   overflow: auto;
   padding: 4px 22px 22px;
@@ -3238,6 +3244,51 @@ code {
 }
 .message .checks {
   grid-template-columns: 1fr;
+}
+.try {
+  text-align: center;
+  margin-top: 12px;
+}
+.match h2 {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.match .good .icon {
+  color: var(--glow);
+}
+.match .bad .icon {
+  color: var(--warn);
+}
+.match > p {
+  max-width: 78ch;
+}
+.match .progress {
+  margin: 18px 0 6px;
+}
+.spread {
+  height: 210px;
+}
+.case-title .real {
+  background: var(--driver);
+}
+.case-title .model {
+  background: var(--av);
+}
+.learned {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 34px;
+  margin-bottom: 12px;
+}
+.learned b {
+  display: block;
+  font: 600 25px/1.1 var(--display);
+}
+.learned span {
+  color: var(--muted);
+  font-size: 13px;
 }
 pre {
   font: 400 12px/1.5 var(--mono);
@@ -4064,4 +4115,16 @@ pre.wrap {
   .figure > i {
     display: none;
   }
+}
+.today {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+.today:empty {
+  display: none;
+}
+.today b {
+  font-weight: 500;
+  color: var(--ink2);
 }

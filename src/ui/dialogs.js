@@ -10,8 +10,11 @@ import {
   templateXlsx,
   typicalDay,
 } from '../data.js';
+import { canMatch, sampleWeek } from '../match.js';
 import { SITE_ID } from '../link/fleet.js';
 import { read } from '../link/protocol.js';
+import { matchWords } from './brief.js';
+import { spread } from './charts.js';
 import { $, button, count, h, icon, put, saveFile, toast } from './dom.js';
 
 export function dialog(title, sub, ...kids) {
@@ -36,7 +39,7 @@ const day = d =>
     : 'Your day';
 
 /* ---------- your data ---------- */
-export function dataDialog({ data, sample, use, clear }) {
+export function dataDialog({ data, sample, cfg, use, clear }) {
   let table = data?.table ?? null,
     map = data?.map ?? {},
     name = data?.name ?? '',
@@ -226,11 +229,13 @@ export function dataDialog({ data, sample, use, clear }) {
           ),
         h(
           'div.row.end',
+          canMatch(r.days) &&
+            h('p.note', 'This file says when trucks came and left. The next step checks the model against that.'),
           button(
-            'Use this data',
+            canMatch(r.days) ? 'Use it and check the model' : 'Use this data',
             () => {
-              use({ table, map, name, pick, days: r.days, day: chosen });
               closeDialog();
+              use({ table, map, name, pick, days: r.days, day: chosen, madeUp: !!table.madeUp });
             },
             { cls: 'primary', ico: 'check' },
           ),
@@ -262,6 +267,24 @@ export function dataDialog({ data, sample, use, clear }) {
               icon('upload', 30),
               h('b', 'Drop your receiving file here, or click to choose it'),
               h('span', 'CSV or Excel'),
+            ),
+            h(
+              'p.note.try',
+              'No file at hand? ',
+              h(
+                'button.link',
+                {
+                  type: 'button',
+                  onclick: () => {
+                    table = sampleWeek(cfg());
+                    map = guessColumns(table.headers);
+                    name = table.name;
+                    pick = 'typical';
+                    draw();
+                  },
+                },
+                'Try a made-up week at a busy site',
+              ),
             ),
             error && h('div.issues', h('b', icon('alert', 16), error)),
             needs(),
@@ -296,8 +319,85 @@ export function dataDialog({ data, sample, use, clear }) {
   return box;
 }
 
+/* ---------- does the model behave like the site? ---------- */
+// find(onStep) → what matchSite found. use(m, next): next is 'case' or nothing
+export function matchDialog({ find, use }) {
+  const bar = h('i'),
+    body = h(
+      'div.match',
+      h(
+        'p.note',
+        'Trying numbers of crews, speeds and gate times until the trucks in the model spend as long on site as yours did…',
+      ),
+      h('div.progress', bar),
+    ),
+    box = dialog(
+      'Does the model behave like your site?',
+      'The times in your file against the times in the model.',
+      body,
+    );
+  const open = () => box.open && body.isConnected;
+  find(part => {
+    bar.style.width = `${Math.max(3, part * 100)}%`;
+    return open();
+  }).then(m => {
+    if (!m || !open()) return;
+    const w = matchWords(m),
+      f = m.found,
+      hour = v => `${String(v % 24).padStart(2, '0')}:00`,
+      chart = h('div.fill.spread', { title: 'Time on site, in your file and in the model' }),
+      fact = (value, name) => h('div', h('b', value), h('span', name)),
+      done = next => () => {
+        closeDialog();
+        use(m, next);
+      };
+    put(
+      body,
+      h(`h2.${w.good ? 'good' : 'bad'}`, icon(w.good ? 'check' : 'alert', 24), w.title),
+      h('p', w.text),
+      h(
+        'div.case-title',
+        h('h3', 'Time on site, % of trucks'),
+        h('p.note', h('i.real'), 'your file', h('i.model'), 'the model'),
+      ),
+      chart,
+      h('h3', 'What it found'),
+      h(
+        'div.learned',
+        fact(f.crews, f.crews === 1 ? 'unloading crew' : 'unloading crews'),
+        fact(f.rate, 'pallets an hour each'),
+        fact(`${f.gateManual} min`, 'at the gate'),
+        fact(
+          f.shiftHours === 24 ? 'Day and night' : `${hour(f.shiftStart)} to ${hour(f.shiftStart + f.shiftHours)}`,
+          'at work',
+        ),
+        f.dropShare == null ? null : fact(`${f.dropShare}%`, 'of trailers dropped'),
+      ),
+      h(
+        'p.note',
+        w.good
+          ? 'Different teams can give the same times, so check these numbers with the people at the site. Doors and stalls are the ones you set.'
+          : 'Something at your site is not in the model, or the doors and stalls are not yours yet. Set those first, then check again under "Start from".',
+      ),
+      h(
+        'div.row.end',
+        button('Keep my own set-up', closeDialog, { cls: 'small' }),
+        button('Use it as my site', done(), { cls: 'small' }),
+        button('Use it and make the case', done('case'), { cls: 'primary', ico: 'route' }),
+      ),
+    );
+    put(
+      chart,
+      spread(chart, m.chart.step, [
+        { name: 'Your file', color: 'var(--driver)', values: m.chart.real },
+        { name: 'The model', color: 'var(--av)', values: m.chart.model },
+      ]),
+    );
+  });
+}
+
 /* ---------- passing a set-up on ---------- */
-export function shareDialog({ code, url, open }) {
+export function shareDialog({ code, url, figures, open }) {
   const text = url ?? code,
     what = url ? 'link' : 'code',
     field = h('input.code', {
@@ -312,11 +412,11 @@ export function shareDialog({ code, url, open }) {
     } else toast('That is not a set-up code.', 'bad');
   };
   dialog(
-    'Share this set-up',
-    'Your settings go with it. Your data does not.',
+    figures ? 'Share this case' : 'Share this set-up',
+    `Your settings${figures ? ' and prices' : ''} go with it. Your data does not.`,
     h(
       'div',
-      h('h3', url ? 'A link to this set-up' : 'A code for this set-up'),
+      h('h3', `${url ? 'A link to' : 'A code for'} this ${figures ? 'case' : 'set-up'}`),
       h('pre.wrap', text),
       h(
         'div.row',

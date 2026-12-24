@@ -170,6 +170,16 @@ class Shape {
     while (i < last && t > legs[i].time) t -= legs[i++].time;
     return this.pose(legs[i], legs[i].travelled(t));
   }
+
+  // only the point in the middle of the trailer, which is all it takes to see that two trucks are far apart
+  middle(t) {
+    const { legs } = this,
+      last = legs.length - 1;
+    if (last < 0) return this.from;
+    let i = 0;
+    while (i < last && t > legs[i].time) t -= legs[i++].time;
+    return legs[i].at(legs[i].travelled(t));
+  }
 }
 
 export class Route {
@@ -224,6 +234,9 @@ export class Route {
   at(t) {
     return this.shape.at(this.stops.length ? this.driven(t) : t);
   }
+  middle(t) {
+    return this.shape.middle(this.stops.length ? this.driven(t) : t);
+  }
 
   // What is still ahead at time t, for drawing the planned route.
   ahead(t) {
@@ -254,6 +267,14 @@ function circles(u, out) {
   out[4] = u.x - Math.cos(u.h) * TAIL;
   out[5] = u.y - Math.sin(u.h) * TAIL;
   return out;
+}
+
+// The room between two trucks on their routes, t and u minutes after they set off.
+export function between(a, t, b, u) {
+  const p = a.middle(t),
+    q = b.middle(u),
+    apart = far(p.x - q.x, p.y - q.y);
+  return apart > 60 ? apart - 34 - WIDTH : gap(a.at(t), b.at(u));
 }
 
 export function gap(a, b) {

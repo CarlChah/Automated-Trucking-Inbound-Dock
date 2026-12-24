@@ -5,7 +5,7 @@
 // That way the day opens with the trailers yesterday left behind and closes under tomorrow's arrivals.
 import { CASES, DAY, SECURITY, THREATS, WEATHER } from './config.js';
 import { LastMile } from './lastmile.js';
-import { CLOSING, Route, gap, parked } from './path.js';
+import { CLOSING, Route, between, parked } from './path.js';
 import { rng } from './schedule.js';
 import { SITE, buildBays, buildDoors, buildHomes, buildPads, buildStalls, queueSpot, roads } from './site.js';
 
@@ -313,7 +313,7 @@ export class DockSim {
       const room0 = careful || m.careful ? more : 0;
       const end = Math.min(t0 + route.time, m.t0 + m.route.time);
       for (let t = Math.max(t0, m.t0); t < end;) {
-        const room = gap(route.at(t - t0), m.route.at(t - m.t0));
+        const room = between(route, t - t0, m.route, t - m.t0);
         if (room < room0) return true;
         t += Math.max(0.01, (room - room0) / CLOSING); // they cannot meet sooner than this
       }

@@ -2,6 +2,7 @@
 import { CLOSE } from '../advisor.js';
 import { MOVES, RISKS, account, bought, invest, worthUpTo } from '../case.js';
 import { FIGURES, PRICES } from '../figures.js';
+import { SAME } from '../match.js';
 
 const plain = v => Math.round(v).toLocaleString('en-US');
 // $2.4 million, $805,000, or short: $2.4M, $805k
@@ -151,6 +152,8 @@ export function nextSteps(c, { sample }) {
       text: `The case says this site costs ${big(asIs[0].run.staff)} a year in staff and ${big(asIs[0].run.trucks)} in ${f.ours ? 'time of your trucks' : 'fees for trucks that are held'}. If finance sees something very different, fix the figures before anything else.`,
     },
   );
+  const early = firstThing(c);
+  if (early) out.push(early);
   if (top)
     out.push(
       {
@@ -285,6 +288,58 @@ function paperChart(c) {
     )}${[1, 2, 3, 4, 5].map(i => `<text x="${x(i - 0.5)}" y="${H - 6}" text-anchor="middle">Year ${i}</text>`).join('')}</svg>`;
 }
 
+const lasts = m =>
+  m < 100
+    ? `${Math.round(m)} min`
+    : `${Math.floor(Math.round(m) / 60)} h ${String(Math.round(m) % 60).padStart(2, '0')}`;
+// How well the model fits the times in the file. m: what matchSite found
+export function matchWords(m) {
+  const where = m.apart
+    ? `Checked on ${m.n} trucks from ${m.days === 1 ? 'a day' : `${m.days} days`} that were not used to set it up`
+    : `Compared with the same ${m.n} trucks it was set up with. A file with more days would be a harder test`;
+  return {
+    title: {
+      good: 'The model behaves like your site',
+      rough: 'The model comes close to your site',
+      poor: 'The model does not behave like your site yet',
+    }[m.fit],
+    good: m.fit !== 'poor',
+    short: `${m.fit === 'poor' ? 'Does not fit' : m.fit === 'rough' ? 'Close to' : 'Fits'} your file: trucks spend ${lasts(m.real.mean)} on site there and ${lasts(m.model.mean)} in the model.`,
+    text: `${where}. On site: ${lasts(m.real.mean)} in your file, ${lasts(m.model.mean)} in the model. Held past free time: ${Math.round(m.real.held)}% and ${Math.round(m.model.held)}%.${
+      m.order < SAME && m.fit !== 'poor'
+        ? ` It does not see which trucks take long${m.modes ? '' : '. A "Live or drop" column would help'}.`
+        : ''
+    }`,
+  };
+}
+
+const PEOPLE = {
+  crews: ['unloading crew', 'unloading crews'],
+  lifts: ['forklift driver', 'forklift drivers'],
+  sorters: ['sorter', 'sorters'],
+  yardTractors: ['yard tractor', 'yard tractors'],
+  yardHands: ['person in the yard', 'people in the yard'],
+};
+// What the site can do before anything is bought, or null when it has the people it needs.
+export function firstThing({ free }) {
+  if (!free) return null;
+  const { before, after } = free,
+    more = [],
+    less = [];
+  for (const [k, names] of Object.entries(PEOPLE)) {
+    const d = after.cfg[k] - before.cfg[k];
+    if (d) (d > 0 ? more : less).push(`${Math.abs(d)} ${names[Math.abs(d) === 1 ? 0 : 1]}`);
+  }
+  const and = list => list.join(' and '),
+    held = [heldIn(before), heldIn(after)],
+    cost = after.run.total - before.run.total;
+  if (!more.length && !less.length) return null;
+  return {
+    title: more.length ? `Add ${and(more)} first` : `Do the same work with ${and(less)} less`,
+    text: `${more.length && less.length ? `With ${and(less)} less, this` : 'This'} ${Math.abs(cost) < 5000 ? 'costs nothing' : `${cost > 0 ? 'costs' : 'saves'} ${big(Math.abs(cost))} a year`}${held[1] < held[0] - 1 ? ` and takes trucks held past free time from ${held[0]}% to ${held[1]}%` : ''}. The plan starts from there, so robots do not get the credit for it.`,
+  };
+}
+
 // Why the plan does not buy everything in year 1.
 export function pacing(c) {
   const [once, steps] = [c.once, c.steps.rows].map(rows => account(rows, c.asIs, c.f));
@@ -294,7 +349,7 @@ export function pacing(c) {
 }
 
 // c: what makeCase found. site: a name. source: where the trucks come from.
-export function brief(c, { site, source, sample, cfg, date }) {
+export function brief(c, { site, source, sample, match, cfg, date }) {
   const v = verdict(c),
     { list, rows } = optionTable(c),
     f = c.f,
@@ -318,6 +373,7 @@ ol{margin:0;padding-left:20px}li{margin:0 0 .45em}small,.note{color:#5b6570;font
 <p class="sub">Business case: getting this site ready for driverless trucks. ${c.mine ? safe(site) : 'It starts as a conventional site'}. ${safe(date)}</p>
 <h1>${safe(v.title)}</h1>
 <p class="lead">${safe(v.text)}</p>
+${match ? `<p class="note">${safe(`${matchWords(match).title}. ${matchWords(match).text}`)}</p>` : ''}
 <h2>Money back, next to keeping the site as it is</h2>
 ${paperChart(c)}
 <h2>What to do in each year</h2>

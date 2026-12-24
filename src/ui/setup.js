@@ -129,8 +129,8 @@ const COSTS = [
 export const LIVERY = ['#17a673', '#2f7df6', '#e4572e', '#8b5cf6', '#f2b705', '#eef0f2'];
 
 export class Setup {
-  constructor({ cfg, change, hasData, openData, livery, goal, worth }) {
-    Object.assign(this, { cfg, change, hasData, openData, livery, goal, worth });
+  constructor({ cfg, change, hasData, openData, match, livery, goal, worth }) {
+    Object.assign(this, { cfg, change, hasData, openData, match, livery, goal, worth });
     this.step = 'ask';
     this.parts = new Map();
   }
@@ -327,6 +327,7 @@ export class Setup {
 
   start() {
     const c = this.cfg(),
+      match = this.match(),
       same = set => Object.entries(set).every(([k, v]) => c[k] === v),
       art = {
         today: ['person', 'truck'],
@@ -367,6 +368,17 @@ export class Setup {
             : 'Upload your receiving file. The page lists what it needs and checks every row.',
         ),
       ),
+      match &&
+        h(
+          'button.start.own.real',
+          { type: 'button', 'aria-pressed': String(match.on), onclick: match.open },
+          h('span.art', icon('target', 26), icon('check', 26)),
+          h('b', 'Your site today'),
+          h(
+            'small',
+            'Finds the crews, speeds and gate time that fit the times in your file, and shows how close it gets.',
+          ),
+        ),
     );
   }
 
