@@ -90,6 +90,11 @@ export function verdict(c) {
     price =
       f.who === 'terminal' && m.put
         ? ` Handling a truck costs ${each(perTruck(account(asIs, asIs, f), c))} if nothing changes, and ${each(perTruck(m, c))} with the plan.`
+        : '',
+    lost = m.net - (c.risks?.find(r => r.key === 'wait')?.net ?? m.net), // by starting a year later
+    wait =
+      lost > 0.03 * m.put
+        ? ` Start a year later, and ${lost < m.net ? `${big(lost)} of that` : 'all of that'} is gone.`
         : '';
   if (!n || !m.put) {
     const near = !n && c.steps.near,
@@ -111,7 +116,7 @@ export function verdict(c) {
   return {
     good: true,
     title: `Put in ${big(m.put)}, get it back in ${span(m.back)}`,
-    text: `${idle} The plan leaves ${big(m.net)} more after five years, with every purchase paid.${sure ? ` ${sure === n ? 'Every step is' : `${sure} of ${n} steps are`} worth it even if no driverless truck ever comes.` : ''}${price}${full}`,
+    text: `${idle} The plan leaves ${big(m.net)} more after five years, with every purchase paid.${wait}${sure ? ` ${sure === n ? 'Every step is' : `${sure} of ${n} steps are`} worth it even if no driverless truck ever comes.` : ''}${price}${full}`,
     m,
   };
 }

@@ -593,6 +593,7 @@ export async function makeCase(
           asIs: mix(asIs, await same(today, years, snow)),
         }),
         booked: async () => ({ rows: await again(ys, years, { cap: booked[0].cfg.cap }), asIs: booked }),
+        wait: async () => ({ rows: [asIs[0], ...(await again(ys.slice(0, -1), years.slice(1)))], asIs }),
       };
       async function sameRows(list, set) {
         const out = [];
@@ -600,7 +601,8 @@ export async function makeCase(
         return out;
       }
       const out = [];
-      for (const key of Object.keys(RISKS).filter(k => k !== 'booked' || booked)) {
+      const skip = { booked: !booked, wait: !steps.list.length };
+      for (const key of Object.keys(RISKS).filter(k => !skip[k])) {
         const w = await make[key](),
           money = account(w.rows, w.asIs, f, w);
         out.push({ key, ...money, met: w.rows.filter(r => !off(r.miss)).length });
@@ -631,4 +633,5 @@ export const RISKS = {
     name: 'You fix what is free first',
     text: 'Next to a site with better booking times, there is less left to win.',
   },
+  wait: { name: 'You start a year later', text: 'The same purchases, each one a year later.' },
 };

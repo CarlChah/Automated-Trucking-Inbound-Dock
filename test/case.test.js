@@ -154,6 +154,12 @@ test('a plan only ever adds, year after year, and the money follows from the sit
   close(curve(c.steps.rows, c.asIs, c.f).at(-1)[1], m.net, 0.01);
   assert.ok(m.net > 0, 'robots pay on a site that runs two shifts');
   close(c.risks.find(r => r.key === 'dear').net, account(c.steps.rows, c.asIs, c.f, { dearer: 1.5 }).net, 0.01);
+  // a year later: nothing in year 1, and never more bought than in the plan
+  const later = c.risks.find(r => r.key === 'wait');
+  assert.equal(later.years[0].buy, 0);
+  close(later.years[0].saves, 0);
+  assert.ok(later.put <= m.put + 1 && later.net < m.net);
+  assert.match(verdict(c).text, /Start a year later, and .+ is gone\./);
   const room = headroom(c);
   if (room < 10) close(account(c.steps.rows, c.asIs, c.f, { dearer: room }).net, 0, 10);
 });

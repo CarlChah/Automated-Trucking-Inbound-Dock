@@ -25,6 +25,7 @@ A conventional site with 40 trucks a day, while driverless trucks go from 5% to 
 
 - **It starts with what is free.** Other booking times, and crews that start when the work is there, save $917,000 before anything is bought.
 - **Most of it does not depend on driverless trucks.** Seven of the nine steps pay even if none ever come.
+- **It says what waiting costs.** Start a year later, and $2.4M of the $4.3M gained in five years is gone.
 - **It says what could go wrong,** how wrong each price can be, and when the answer is "Do not buy anything yet".
 - **You can start on Monday,** with a list to walk your yard, a request for prices and terms for the trucking company.
 
