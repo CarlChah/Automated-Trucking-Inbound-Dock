@@ -36,6 +36,7 @@ With the default inputs, for a conventional site with 40 trucks a day that goes 
 - **It also says no.** When nothing earns back its price, the answer is "Do not buy anything yet", with the purchase that comes closest and the price at which it would be worth it.
 - **You can check it before you believe it.** Upload when your trucks came and left, and Handoff shows whether its trucks take as long as yours did. [More below](#does-the-model-behave-like-your-site).
 - **It says which site goes first.** With the trucks of several sites in one file, it makes a plan for each and shows where a limited amount of money does the most. [More below](#which-site-first).
+- **It checks if the trial worked.** After the first purchase, load the days before and since. Handoff says if it helped, or if it was chance or just fewer trucks. [More below](#did-it-work).
 - **You take it to the meeting.** One click makes a business case that prints on three pages: the answer, the options, the risks, the next steps and where every figure is from. A spreadsheet has every option and year, and a link opens the same case with the same prices on somebody else's computer.
 - **You can start on Monday.** The next steps come with two drafts, filled in from the plan: a request for a price for suppliers, and terms for the handoff with the trucking company. The request leaves out what you would pay at most.
 
@@ -177,6 +178,20 @@ Nobody can get every site ready at once. With a **Site** column in the file, Han
 
 Any site opens as its own business case with one click. The ranking prints on one page. **Your data** has a made-up company with five sites to try it with. In that company the second-smallest site comes before a bigger one, and the smallest should not buy anything yet.
 
+### Did it work?
+
+After a trial everybody has an opinion. Load a file with the days before and since the change, say which day it started, and Handoff compares them.
+
+![The made-up trial: trucks held on each day before and since the change, with a dashed line for what would have happened without it](docs/trial.jpg)
+
+In the made-up trial above, trucks held fell from 41% to 19%. That looks like 22 points, but there were also fewer trucks. Only 11 points come from the change, and with 95% certainty it is between 2 and 20.
+
+- **It tells success from chance.** Each day is one measurement. When the answer could still be chance it says "Too early to say", and about how many more days would tell.
+- **It puts a value on it.** With the price and the staff hours before and since, it shows what the change is worth in a year and when it pays for itself. Truck time counts only once it is more than chance.
+- **It plans the trial, too.** Before there is a file, it shows what the first purchases of your plan should change, and how many weeks it takes to see it. Some save people and leave truck times as they are, so waiting for shorter truck times would tell you nothing.
+
+The result prints on one page.
+
 ## How it works
 
 The engine is a discrete-event simulation. It runs the day before, the day itself and the day after, so the site starts with trailers already in the yard, and only the middle day is scored. The 3D view reads the engine's state at any moment, so what you see is what is measured.
@@ -195,6 +210,7 @@ The engine is a discrete-event simulation. It runs the day before, the day itsel
 | [`src/case.js`](src/case.js), [`src/figures.js`](src/figures.js) | The business case: five simulated years, what to buy in which one, payback, risks, and the prices with their sources |
 | [`src/business.js`](src/business.js) | The three made-up businesses |
 | [`src/sites.js`](src/sites.js) | Several sites: a plan for each, and the best way to spend a limited amount of money |
+| [`src/trial.js`](src/trial.js) | Did a change work? Days before and since, without what more or fewer trucks did, and how long a trial has to run |
 | [`src/match.js`](src/match.js) | Finds the site behind the times in a file, and checks the model on days it has not used |
 | [`src/data.js`](src/data.js), [`src/xlsx.js`](src/xlsx.js) | Reads Excel and CSV files, matches columns and checks rows |
 | [`src/view/`](src/view) | The 3D site, drawn with [three.js](https://threejs.org). The laser scan is measured from the scene itself, not drawn by hand |
@@ -245,5 +261,6 @@ Every one of them can be changed in the tool.
 - A carrier may not agree to another booking time, and a store may need its freight in the morning. Handoff does not know either.
 - The check against your own times cannot tell five slow crews from four fast ones. Ask the people at the site about the numbers it found. It has only been tried on made-up files, not on a real site's.
 - In the ranking of sites, doors and stalls are estimated from the number of trucks until you enter them, and each year is simulated on one day.
+- A trial is compared with the days before it, not with a second site. Whatever else changed at the same time is part of the result.
 - The business case leaves out taxes, subsidies and what equipment is still worth after five years. How fast driverless trucks come is your choice, not a forecast.
 - Each year is simulated on one or two sample days. Use it to compare plans and to know which quotes to ask for, not as a budget.
