@@ -1,5 +1,5 @@
 // The business case in words, and the version that is printed or sent to somebody: one HTML file that stands on its own.
-import { CLOSE } from '../advisor.js';
+import { CLOSE, weakest } from '../advisor.js';
 import { MACHINES, MOVES, RISKS, account, bought, invest, worthUpTo } from '../case.js';
 import { FIGURES, PRICES } from '../figures.js';
 import { SAME } from '../match.js';
@@ -67,6 +67,10 @@ const nearest = (x, f) => ({
 const good = r => r.miss < CLOSE;
 export const heldIn = r => Math.round(r.k.all.heldPct ?? 0);
 
+// What one truck costs to handle over the five years, with everything that was bought paid in that time. m: from account
+export const perTruck = (m, c) => (m.put + m.run) / (c.years.reduce((a, y) => a + y.volume, 0) * c.f.days);
+const each = v => `$${plain(v)}`;
+
 // The answer, in a title and a few sentences.
 export function verdict(c) {
   const { steps, asIs, years, f } = c,
@@ -76,10 +80,14 @@ export function verdict(c) {
     sure = steps.list.filter(s => s.from === 0).length,
     first = asIs[0].run.total,
     then = asIs.at(-1).run.total,
-    idle = `Keeping the site as it is costs ${big(asIs.reduce((a, r) => a + r.run.total, 0))} to run over five years, ${then > first * 1.02 ? `rising from ${big(first, true)} to ${big(then, true)} a year` : 'about the same every year'}, and ${heldIn(asIs.at(-1))}% of trucks are held past free time by year 5.`,
+    idle = `Keeping the site as it is costs ${big(asIs.reduce((a, r) => a + r.run.total, 0))} to run over five years, ${then > first * 1.02 ? `rising from ${big(first, true)} to ${big(then, true)} a year` : 'about the same every year'}${heldIn(asIs.at(-1)) ? `, and ${heldIn(asIs.at(-1))}% of trucks are held past free time by year 5` : ''}.`,
     full = good(last)
       ? ''
-      : ` In year 5, with ${years.at(-1).volume} trucks a day, even the plan misses a target: the site is full.`;
+      : ` In year 5, with ${years.at(-1).volume} trucks a day, even the plan misses a target: ${weakest(last.k, c.targets)?.text ?? 'the site is full'}.`,
+    price =
+      f.who === 'terminal' && m.put
+        ? ` Handling a truck costs ${each(perTruck(account(asIs, asIs, f), c))} if nothing changes, and ${each(perTruck(m, c))} with the plan.`
+        : '';
   if (!n || !m.put) {
     const near = !n && c.steps.near,
       close = near && nearest(near, f);
@@ -100,7 +108,7 @@ export function verdict(c) {
   return {
     good: true,
     title: `Put in ${big(m.put)}, get it back in ${span(m.back)}`,
-    text: `${idle} The plan leaves ${big(m.net)} more after five years, with every purchase paid.${sure ? ` ${sure === n ? 'Every step is' : `${sure} of ${n} steps are`} worth it even if no driverless truck ever comes.` : ''}${full}`,
+    text: `${idle} The plan leaves ${big(m.net)} more after five years, with every purchase paid.${sure ? ` ${sure === n ? 'Every step is' : `${sure} of ${n} steps are`} worth it even if no driverless truck ever comes.` : ''}${price}${full}`,
     m,
   };
 }
@@ -159,6 +167,7 @@ export function nextSteps(c, { sample }) {
     outside = words.filter(w => ['gate', 'yard', 'drop'].includes(w.s.move)),
     yard = words.find(w => w.s.move === 'yard'),
     wait = words.find(w => w.s.from > 0),
+    m = account(steps.rows, asIs, f),
     out = [];
   out.push(
     sample
@@ -198,6 +207,11 @@ export function nextSteps(c, { sample }) {
         text: 'Write down two numbers before and after: staff hours a day, and trucks held past free time. Go on only if both get better, and the machine does its part. Where it stops being worth it is under "What could go wrong".',
       },
     );
+  if (f.who === 'terminal')
+    out.push({
+      title: `Set your price: at least ${each(perTruck(m, c))} for each truck`,
+      text: `That pays for staff, fees, service and ${m.put ? 'everything in the plan within five years' : 'nothing new'}. Rent for the land and the building, and your profit, come on top. ${m.put ? `As the site runs today it would be ${each(perTruck(account(asIs, asIs, f), c))}.` : ''}`,
+    });
   if (!top && steps.near) {
     const x = nearest(steps.near, f);
     out.push({
@@ -213,9 +227,17 @@ export function nextSteps(c, { sample }) {
     });
   if (outside.length)
     out.push({
-      title: 'Agree the handoff with the trucking company',
+      title: f.ours
+        ? 'Write down the handoff before the first truck comes'
+        : 'Agree the handoff with the trucking company',
       text: 'Who connects the air and power lines when nobody is in the cab, how a truck says when it will arrive, and what happens when it fails a check at the gate. Handoff drafts these terms from the plan.',
       act: 'terms',
+    });
+  if (f.ours)
+    out.push({
+      title: 'Count the trucks you no longer need',
+      text: 'A driverless truck does not have to rest, so it makes more trips a day than one with a driver. This case leaves that saving out, because it has no price for a driverless truck to count with. "Fleet size" shows how many trucks your route needs either way.',
+      act: 'fleet',
     });
   if (yard)
     out.push({
@@ -227,7 +249,7 @@ export function nextSteps(c, { sample }) {
   if (wait)
     out.push({
       title: `Hold "${wait.name}" until ${wait.s.from}% of your trucks are driverless`,
-      text: 'Before that it costs more than it brings back. Ask your carriers every six months what share they expect, and run this again.',
+      text: `Before that it costs more than it brings back. ${f.ours ? 'Look at your own plans' : 'Ask your carriers'} every six months, and run this again with the share you expect.`,
     });
   return out;
 }
@@ -251,6 +273,7 @@ export function optionTable(c) {
     rows: [
       ['Money to buy', o => o.m.put, short, 'low'],
       ['To run it for five years', o => o.m.run, short, 'low'],
+      ['Cost of each truck it handles', o => perTruck(o.m, c), each, 'low'],
       ['Better off after five years', o => (o.key === 'asIs' ? null : o.m.net), short, 'high'],
       ["The same in today's money", o => (o.key === 'asIs' ? null : o.m.now), short, 'high'],
       [

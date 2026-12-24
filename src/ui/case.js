@@ -2,7 +2,7 @@
 import { cleanConfig } from '../config.js';
 import { account, automated, makeCase } from '../case.js';
 import { UNSEEN } from '../match.js';
-import { FIGURES, PRICES, RAMPS, cleanFigures, defaults } from '../figures.js';
+import { FIGURES, PRICES, RAMPS, WHO, cleanFigures, defaults } from '../figures.js';
 import {
   big,
   brief,
@@ -15,6 +15,7 @@ import {
   nextSteps,
   optionTable,
   pacing,
+  perTruck,
   riskWords,
   sheet,
   span,
@@ -232,7 +233,7 @@ export class Case {
     saveFile(
       'handoff-business-case.html',
       brief(this.ready, {
-        site: app.name(),
+        site: `${app.name()}${app.story() ? ', a made-up business' : ''}`,
         source: own ? 'from uploaded data' : app.source() ? 'from a made-up week' : 'sample data',
         sample: !own,
         match: this.ready.mine ? app.matched() : null,
@@ -244,7 +245,7 @@ export class Case {
     app.say('Saved. Open it in a browser and print it, or send it on.', 'good');
   }
 
-  // What the visitor decides: how fast it goes, whose trucks they are, and where the site starts.
+  // What the visitor decides: who is asking, how fast it goes, and where the site starts.
   drawSide() {
     const f = this.f,
       several = this.tab === 'sites', // each site has its own start
@@ -283,6 +284,13 @@ export class Case {
     });
     put(
       this.side,
+      h('h3', 'Who are you?'),
+      pick(
+        Object.entries(WHO).map(([k, w]) => [k, w.name]),
+        f.who,
+        who => redo({ who }),
+      ),
+      h('p.note', WHO[f.who].text(cfg.free)),
       h('h3', 'How fast do driverless trucks come?'),
       h(
         'div.ramps',
@@ -293,15 +301,6 @@ export class Case {
         ),
       ),
       h('div.shares', bars),
-      h('h3', 'Whose trucks are they?'),
-      pick(
-        [
-          [false, 'Carriers', `You pay a fee for each hour a truck is held past ${cfg.free} minutes`],
-          [true, 'Our own', 'Every hour a truck spends here costs you'],
-        ],
-        f.ours,
-        ours => redo({ ours }),
-      ),
       several ? null : h('h3', 'What is there today?'),
       several
         ? null
@@ -362,6 +361,7 @@ export class Case {
     const done = c.risks ? c : null,
       m = done && account(c.steps.rows, c.asIs, c.f),
       room = done && headroom(c),
+      price = this.f.who === 'terminal', // what a truck costs, and what to ask for it
       tile = (name, value, text) => h('div.sum', h('span', name), h('b', value ?? '…'), h('small', text)),
       none = c.asIs && c.asIs.reduce((a, r) => a + r.run.total, 0);
     this.box = h('div.fill.pay', { title: 'Money back over five years' });
@@ -372,7 +372,13 @@ export class Case {
       this.main,
       h(
         'div.sums',
-        tile('Doing nothing costs', none && big(none, true), 'to run the site for five years'),
+        price
+          ? tile(
+              'A truck costs today',
+              none && `$${Math.round(perTruck(account(c.asIs, c.asIs, c.f), c))}`,
+              'to handle, if nothing changes',
+            )
+          : tile('Doing nothing costs', none && big(none, true), 'to run the site for five years'),
         tile(
           'Money to buy',
           m && big(m.put, true),
@@ -383,15 +389,21 @@ export class Case {
           m && big(m.net, true),
           `after five years, ${m ? big(m.now, true) : '…'} in today's money`,
         ),
-        tile(
-          'Prices could rise',
-          done && (room == null ? '–' : room >= 10 ? 'a lot' : `${Math.round((room - 1) * 100)}%`),
-          room != null || !done
-            ? 'before it stops paying back in five years'
-            : m.put
-              ? 'it does not pay back as it is'
-              : 'there is nothing to buy',
-        ),
+        price
+          ? tile(
+              'Charge at least',
+              m && `$${Math.round(perTruck(m, c))}`,
+              'a truck, and the plan is paid in five years',
+            )
+          : tile(
+              'Prices could rise',
+              done && (room == null ? '–' : room >= 10 ? 'a lot' : `${Math.round((room - 1) * 100)}%`),
+              room != null || !done
+                ? 'before it stops paying back in five years'
+                : m.put
+                  ? 'it does not pay back as it is'
+                  : 'there is nothing to buy',
+            ),
       ),
       h(
         'div.case-title',
@@ -646,6 +658,7 @@ export class Case {
         data: ['Your data', 'upload', () => app.openData()],
         figures: ['Every figure', 'tune', () => this.show('figures')],
         free: ['Free fixes', 'clock', () => this.free(c)],
+        fleet: ['Fleet size', 'truck', () => app.answer('route')],
         supplier: ['Supplier request', 'download', () => this.paper('supplier')],
         terms: ['Handoff terms', 'download', () => this.paper('terms')],
       };
@@ -737,8 +750,8 @@ export class Case {
             button(
               'Reset the figures',
               () => {
-                const { shares, ours, start } = this.f;
-                this.set({ ...defaults(), shares, ours, start });
+                const { shares, who, start } = this.f;
+                this.set({ ...defaults(), shares, who, start });
                 this.drawSide();
                 this.figures();
               },

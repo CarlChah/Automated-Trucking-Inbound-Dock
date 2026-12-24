@@ -7,6 +7,19 @@ export const RAMPS = {
 };
 
 export const YEARS = 5;
+// Whose money it is. The one with the trucks pays for every hour they spend on site, the others for the hours they are held too long.
+export const WHO = {
+  shipper: {
+    name: 'Shipper',
+    text: free => `Carriers bring your freight, and bill you for each hour a truck is held past ${free} minutes.`,
+  },
+  carrier: { name: 'Carrier', text: () => 'The trucks are yours, so every hour one spends here costs you.' },
+  terminal: {
+    name: 'Terminal',
+    text: free =>
+      `You handle trucks for others, and need a price for each one. You pay for each hour it is held past ${free} minutes.`,
+  },
+};
 // kind: 'source' has a link, 'assumption' is a planning figure to replace with your own.
 export const FIGURES = {
   growth: { name: 'More trucks each year', value: 3, unit: '%', range: [-10, 25, 1], kind: 'assumption' },
@@ -189,7 +202,8 @@ export function perDay(key, f = defaults()) {
 
 export const defaults = () => ({
   shares: [...RAMPS.steady.shares],
-  ours: false, // the trucks are ours: their time on site is a cost, not the fee for holding them
+  who: 'shipper', // see WHO
+  ours: false, // follows from who: the trucks are ours, so their time on site is a cost, not the fee for holding them
   start: 'auto', // the site before anything is bought: 'staffed' is a conventional one, 'mine' the one that was set up
   ...Object.fromEntries(Object.entries(FIGURES).map(([k, f]) => [k, f.value])),
   price: Object.fromEntries(Object.entries(PRICES).map(([k, p]) => [k, p.value])),
@@ -200,7 +214,8 @@ export function cleanFigures(raw) {
   const f = defaults(),
     num = (v, [lo, hi], old) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : old);
   if (!raw || typeof raw !== 'object') return f;
-  f.ours = raw.ours === true;
+  f.who = Object.hasOwn(WHO, String(raw.who)) ? raw.who : raw.ours === true ? 'carrier' : 'shipper'; // older links only say ours
+  f.ours = f.who === 'carrier';
   if (['staffed', 'mine'].includes(raw.start)) f.start = raw.start;
   if (Array.isArray(raw.shares)) f.shares = f.shares.map((v, i) => Math.round(num(raw.shares[i], [0, 100], v)));
   for (const [k, x] of Object.entries(FIGURES)) f[k] = num(raw[k], x.range, x.value);
@@ -213,7 +228,7 @@ export function packFigures(f) {
   const base = defaults(),
     other = (a, b) =>
       Object.fromEntries(Object.entries(a).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(b[k]))),
-    { price, ...rest } = other(f, base);
+    { price, ours, ...rest } = other(f, base);
   return JSON.stringify({ ...rest, ...(price ? { price: other(price, base.price) } : {}) });
 }
 export function unpackFigures(text) {
