@@ -335,7 +335,7 @@ export function optionTable(c) {
         v => (v === 99 ? 'Not in five years' : span(v)),
         'low',
       ],
-      ['Most money out at once', o => o.m.most, short, 'low'],
+      ['Most you are behind at any time', o => o.m.most, short, 'low'],
       ['Staff hours a day, year 5', o => o.rows.at(-1).run.hours, plain, 'low'],
       ['Unloading crews, year 5', o => o.rows.at(-1).cfg.crews, (v, o) => crewText(o.rows.at(-1).cfg)],
       ['Trucks held past free time, year 5', o => heldIn(o.rows.at(-1)), v => `${v}%`, 'low'],
@@ -493,7 +493,8 @@ export function brief(c, { site, source, sample, match, cfg, date }) {
     );
   return paper(
     `Business case${c.mine ? `: ${site}` : ''}`,
-    `<p class="sub">Business case: getting this site ready for driverless trucks. ${c.mine ? safe(site) : 'It starts as a conventional site'}. ${safe(date)}</p>
+    `<style>@media print{body{font-size:13px}}</style>
+<p class="sub">Business case: getting this site ready for driverless trucks. ${c.mine ? safe(site) : 'It starts as a conventional site'}. ${safe(date)}</p>
 <h1>${safe(v.title)}</h1>
 <p class="lead">${safe(v.text)}</p>
 ${match ? `<p class="note">${safe(`${matchWords(match).title}. ${matchWords(match).text}`)}</p>` : ''}
@@ -515,22 +516,22 @@ ${paperChart(c)}
       )
       .join('')}</div>
 <p class="note">Green steps pay, or are needed, with or without driverless trucks. Yellow ones wait for them.</p>
-<h2>The options</h2>
+<h2 class="next">The options</h2>
 <div class="box"><table><thead><tr><th></th>${list.map(o => `<th${o.key === 'steps' ? ' class="plan"' : ''}>${safe(o.name)}</th>`).join('')}</tr></thead><tbody>${rows
       .map(
         r =>
           `<tr><th>${safe(r[0])}</th>${list.map(o => `<td${o.key === 'steps' ? ' class="plan"' : ''}>${safe(cell(o, r))}</td>`).join('')}</tr>`,
       )
       .join('')}</tbody></table></div>${c.steps.list.length ? `<p class="note">${safe(pacing(c))}</p>` : ''}
-<h2 class="next">What could go wrong with the plan</h2>
+<h2>What could go wrong with the plan</h2>
 <div class="box"><table><thead><tr><th></th><th>Better off after five years</th><th>Pays back in</th></tr></thead><tbody>${risks.map(r => `<tr><th>${safe(r.name)}</th><td>${big(r.net, true)}</td><td>${r.back == null ? 'Not in five years' : span(r.back)}</td></tr>`).join('')}</tbody></table></div>
 ${
   limits.length
-    ? `<h2>How wrong can the figures be?</h2>
+    ? `<h2 class="next">How wrong can the figures be?</h2>
 <div class="box"><table><thead><tr><th></th><th>Counted with</th><th>Still worth it when it does</th><th>Or when one costs</th></tr></thead><tbody>${limits.map(w => `<tr><th>${safe(w.name)}</th><td>${safe(w.now)}</td><td>${safe(w.slow ? `${w.slow} or more` : '–')}</td><td>${safe(w.dear ? (w.needed ? 'needed for the targets' : `up to ${w.dear}`.replace('up to no', 'no')) : '–')}</td></tr>`).join('')}</tbody></table></div>`
     : ''
 }
-<h2>Next steps</h2>
+<h2${limits.length ? '' : ' class="next"'}>Next steps</h2>
 <ol>${nextSteps(c, { sample })
       .map(s => `<li><b>${safe(s.title)}.</b> ${safe(s.text)}${s.url ? ` Source: ${link(s.from, s.url)}.` : ''}</li>`)
       .join('')}</ol>

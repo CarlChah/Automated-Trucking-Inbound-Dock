@@ -15,7 +15,7 @@ With the default inputs, for a conventional site with 40 trucks a day that goes 
 | Cost of each truck it handles | $214 | $200 | $225 | **$149** | $128 |
 | Better off after five years | | $917k | -$691k | **$4.3M** | $5.7M |
 | Pays back in | | | Not in five years | **2.6 years** | 2.0 years |
-| Most money out at once | $0 | $0 | $691k | **$1.7M** | $3.3M |
+| Most you are behind at any time | $0 | $0 | $691k | **$1.7M** | $3.3M |
 | Trucks held past free time, year 5 | 43% | 18% | 9% | **7%** | 7% |
 
 - **Doing nothing has a price.** Running costs rise from $2.7M to $3.0M a year, and by year 5 almost half of the trucks wait past their free time.

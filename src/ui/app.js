@@ -387,7 +387,7 @@ function drawTools() {
   );
 }
 
-// The traffic map: colour on the ground, and what it adds up to.
+// The traffic map: color on the ground, and what it adds up to.
 let heatOn = null,
   bothOn = null,
   flowText = '';

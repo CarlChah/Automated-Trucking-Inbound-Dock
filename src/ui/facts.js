@@ -245,7 +245,7 @@ export function factsPage(body, app, target) {
               ),
               h(
                 'p.note',
-                `${f.carriers.length > 8 ? `The 8 with the most time lost, out of ${f.carriers.length}. ` : ''}"Others then" are the other trucks that come at the same hours, so a carrier is not blamed for a busy hour. Only a difference that is almost certainly not chance has a colour.`,
+                `${f.carriers.length > 8 ? `The 8 with the most time lost, out of ${f.carriers.length}. ` : ''}"Others then" are the other trucks that come at the same hours, so a carrier is not blamed for a busy hour. Only a difference that is almost certainly not chance has a color.`,
               ),
             ]
           : null,

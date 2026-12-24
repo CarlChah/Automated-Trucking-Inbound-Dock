@@ -569,7 +569,7 @@ export function buildGrounds(cfg) {
       const grid = [];
       for (let x = SORT.x0 + 4; x < SORT.x1; x += 4) grid.push([x, SORT.y0, x, SORT.y1, 0.12]);
       for (let y = SORT.y0 + 2.2; y < SORT.y1; y += 2.2) grid.push([SORT.x0, y, SORT.x1, y, 0.12]);
-      paintLines(grid, tapeGrey, SORT.up + 0.22);
+      paintLines(grid, tapeGray, SORT.up + 0.22);
       const edge = new Kit();
       for (const y of [SORT.y0, SORT.y1]) edge.box(L, 0.18, 0.18, '#fff', mx, SORT.up + 0.2, Z(y));
       add(edge.geometry(), guide, 0, 0, 0);
@@ -824,7 +824,7 @@ export function buildGrounds(cfg) {
   };
 }
 
-const tapeGrey = new THREE.MeshStandardMaterial({ color: '#56606c', roughness: 0.9 });
+const tapeGray = new THREE.MeshStandardMaterial({ color: '#56606c', roughness: 0.9 });
 // the gate's scanner
 const beamSheet = new THREE.MeshBasicMaterial({
   color: '#2ff0b0',

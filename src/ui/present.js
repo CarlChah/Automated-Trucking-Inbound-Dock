@@ -114,7 +114,7 @@ export function plan({ tour, name, trucks, spot, from, end }) {
     shots.push({
       kind: 'rest',
       title: 'The rest of the day',
-      text: 'Colour on the ground shows where trucks and vans drove. Posts mark where one stopped for a person or waited.',
+      text: 'Color on the ground shows where trucks and vans drove. Posts mark where one stopped for a person or waited.',
       t0: last,
       t1: end,
       secs: REST,

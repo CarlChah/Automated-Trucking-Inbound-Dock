@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 // Where site points sit in the 3D scene, and the noise that keeps large surfaces from looking flat.
 export const CX = 215,
-  CY = 150; // site point at the centre of the scene
+  CY = 150; // site point at the center of the scene
 export const X = x => x - CX,
   Z = y => y - CY;
 

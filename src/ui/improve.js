@@ -12,6 +12,7 @@ import {
   askSend,
   milesFull,
   routeTimes,
+  stepsBy,
 } from '../answers.js';
 import { askFree, hourly, rebooked } from '../free.js';
 import { factsPage } from './facts.js';
@@ -272,13 +273,8 @@ export class Improve {
   steps(r, from, unit) {
     // what to add, grouped by when
     const cfg = this.app.config(),
-      groups = [];
-    for (const s of r.steps) {
-      const g = groups.at(-1);
-      if (g?.v === s.v) g.list.push(s);
-      else groups.push({ v: s.v, list: [s] });
-    }
-    const best = r.path.at(-1),
+      groups = stepsBy(r.steps),
+      best = r.path.at(-1),
       add = best && changes(cfg, best.cfg);
     return h(
       'section.todo',
@@ -373,7 +369,7 @@ export class Improve {
             cost,
             h('p.note', 'Share of driverless trucks, from none to all.'),
           ),
-          this.steps(r, r.from, v => `${v}% driverless`),
+          this.steps(r, r.from, QUESTIONS.ready.at),
         ),
       ];
     });
@@ -583,7 +579,7 @@ export class Improve {
             cost,
             h('p.note', 'Trucks a day. The yellow line stops where the site no longer keeps up.'),
           ),
-          this.steps(r, from, v => `${v} ${v === 1 ? 'truck' : 'trucks'} a day`),
+          this.steps(r, from, QUESTIONS.grow.at),
         ),
       ];
     });
@@ -747,7 +743,7 @@ export class Improve {
               'Share of emptied trailers that are loaded again, from none to all. A truck that drops its trailer takes a loaded one and goes. A truck that waits at the door also waits for its load.',
             ),
           ),
-          this.steps(r, r.from, v => `${v}% loaded again`),
+          this.steps(r, r.from, QUESTIONS.send.at),
         ),
       ];
     });

@@ -400,7 +400,7 @@ export class Case {
         tile(
           'Money to buy',
           m && big(m.put, true),
-          m ? `at most ${big(m.most, true)} out at once` : 'design, software and training included',
+          m ? `at most ${big(m.most, true)} behind at any time` : 'design, software and training included',
         ),
         tile(
           'Better off by',

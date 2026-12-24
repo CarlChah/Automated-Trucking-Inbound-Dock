@@ -84,7 +84,7 @@ class Leg {
     return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
   }
 
-  travelled(t) {
+  traveled(t) {
     const { length: L, v, time: T } = this,
       a = v / RAMP;
     if (t <= 0) return 0;
@@ -168,7 +168,7 @@ class Shape {
     if (last < 0) return parked(this.from.x, this.from.y, this.from.h);
     let i = 0;
     while (i < last && t > legs[i].time) t -= legs[i++].time;
-    return this.pose(legs[i], legs[i].travelled(t));
+    return this.pose(legs[i], legs[i].traveled(t));
   }
 
   // only the point in the middle of the trailer, which is all it takes to see that two trucks are far apart
@@ -178,7 +178,7 @@ class Shape {
     if (last < 0) return this.from;
     let i = 0;
     while (i < last && t > legs[i].time) t -= legs[i++].time;
-    return legs[i].at(legs[i].travelled(t));
+    return legs[i].at(legs[i].traveled(t));
   }
 }
 
@@ -244,7 +244,7 @@ export class Route {
     if (this.stops.length) t = this.driven(t);
     for (const l of this.legs) {
       if (t < l.time) {
-        const s = l.travelled(Math.max(0, t));
+        const s = l.traveled(Math.max(0, t));
         out.push(l.at(s), ...l.pts.filter((_, i) => l.s[i] > s));
       }
       t -= l.time;
