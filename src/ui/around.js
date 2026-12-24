@@ -5,7 +5,7 @@ import { button, h, put } from './dom.js';
 const STOPS = [
   {
     title: 'What this is for',
-    text: 'Handoff answers one question: can a site handle trucks that drive themselves, and what has to change first? Long-haul trucks come in on one side. Delivery vans go out on the other.',
+    text: 'Driverless trucks are coming. Handoff shows if your site can take them, what to change first, and when that pays back. Long-haul trucks come in on one side. Delivery vans go out on the other.',
     go: a => a.mode('setup'),
   },
   {
@@ -52,6 +52,12 @@ const STOPS = [
     text: '"All answers" runs every question for your site and makes a report you can download. Each tab shows one of them, with what to change. One click uses the changes.',
     at: '#improve-tabs',
     go: a => a.mode('improve'),
+  },
+  {
+    title: 'Make the case',
+    text: 'What to buy in which year, what it costs and when it pays back, next to doing nothing. Set how fast driverless trucks come, then print the business case. Every price is yours to change.',
+    at: '#case-tabs',
+    go: a => a.mode('case'),
   },
 ];
 
