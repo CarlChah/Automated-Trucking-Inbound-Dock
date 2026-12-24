@@ -282,6 +282,7 @@ export function createScene(canvas) {
     sun.target.position.set(-20, 0, -36);
     sun.color.lerpColors(a.sun, b.sun, u);
     sun.intensity = mix(a.s, b.s, u) * (1 - dull * 0.75);
+    if (lidar.on) sun.intensity = Math.min(sun.intensity, 1.3); // full sun on a white roof would outshine the laser
     hemi.intensity = mix(a.a, b.a, u) * (1 - dull * 0.1);
     hemi.color.copy(sky.material.uniforms.top.value).lerp(tint.set('#ffffff'), 0.55);
     scene.environmentIntensity = mix(0.32, 0.09, night);
