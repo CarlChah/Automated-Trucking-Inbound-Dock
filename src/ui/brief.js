@@ -346,7 +346,8 @@ export function optionTable(c) {
 
 /* ---------- on paper ---------- */
 export const safe = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const link = (name, url) => (/^https:\/\//.test(url ?? '') ? `<a href="${safe(url)}">${safe(name)}</a>` : safe(name));
+export const link = (name, url) =>
+  /^https:\/\//.test(url ?? '') ? `<a href="${safe(url)}">${safe(name)}</a>` : safe(name);
 
 export function curve(rows, asIs, f) {
   // money back since today, next to keeping the site as it is: [year, $]. Purchases are paid when a year starts.

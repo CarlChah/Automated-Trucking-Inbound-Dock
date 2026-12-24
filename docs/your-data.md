@@ -31,7 +31,11 @@ A file with real arrivals and departures has answers in it before anything is si
 
 ![The made-up month: a map of the week with the hours when trucks wait, the trucks on site through the day, and one carrier that is held more often than others at the same hours](today.jpg)
 
-A carrier that always comes at ten waits longer because of ten o'clock. So each carrier is put next to the other trucks that came at the same hours, and only a difference that is almost certainly not chance is named. The page prints on one sheet, and the carriers go to a spreadsheet. **Get answers**, then **Your trucks today** has a made-up month to try it with.
+A carrier that always comes at ten waits longer because of ten o'clock. So each carrier is put next to the other trucks that came at the same hours, and only a difference that is almost certainly not chance is named. The page prints on one sheet, and the carriers go to a spreadsheet.
+
+**List for the bills** has every truck that stayed too long, to hold next to what its carrier charges for waiting. A truck that comes early waits for its booking first, and [most agreements](https://nexasphere.io/blog/detention-and-lumper-accessorials-how-to-audit-a-carrier-invoice-line) start the clock at the booking, not at the gate. In the made-up month, that takes $80 a day off. Trucks that came more than 30 minutes late are marked, because a wait that the carrier caused itself is usually not covered. Your own agreement decides.
+
+**Get answers**, then **Your trucks today** has a made-up month to try all of it with.
 
 ## Plan one day
 

@@ -1,7 +1,8 @@
 // "Your trucks today": what the file says by itself, before anything is simulated.
 import { workdays } from '../data.js';
-import { FEW, SLACK, facts } from '../facts.js';
-import { big, paper, safe } from './brief.js';
+import { FEW, SLACK, bills, facts } from '../facts.js';
+import { clock } from '../time.js';
+import { big, link, paper, safe } from './brief.js';
 import { hover, onSite } from './charts.js';
 import { csv } from './csv.js';
 import { button, count, h, icon, minutes, put, saveFile } from './dom.js';
@@ -34,7 +35,13 @@ export function factsWords(f, target) {
   };
 }
 
-// What to do with it, the most useful first: [{ title, text, act }]
+// When the clock starts for a truck that comes early
+const BILLS = {
+  from: 'NexaSphere, on checking carrier bills',
+  url: 'https://nexasphere.io/blog/detention-and-lumper-accessorials-how-to-audit-a-carrier-invoice-line',
+};
+
+// What to do with it, the most useful first: [{ title, text, act, from, url }]
 export function factsSteps(f, target, { matched }) {
   const out = [],
     off = f.booked && [
@@ -70,6 +77,26 @@ export function factsSteps(f, target, { matched }) {
         title: `Trucks that come ${name} wait longer`,
         text: `${whole(g.share)}% come more than ${SLACK} minutes ${name}. ${whole(g.held)}% of them are held, next to ${whole(f.booked.onTime.held)}% of the ones on time.`,
       });
+  if (f.bill && f.hours >= 0.5) {
+    const early = f.cost - f.bill.owed,
+      some = v => v >= 0.03 * f.cost,
+      dollars = v => (v < 1000 ? `$${Math.round(v / 10) * 10}` : big(v));
+    out.push({
+      title: 'Check the bills for waiting',
+      text: [
+        some(early)
+          ? `Most agreements start the clock at the booked time when a truck comes early. Then ${dollars(early)} of the ${big(f.cost)} a day is not owed. The list says which trucks.`
+          : `The list has every truck that stayed too long, with its minutes past ${past(f.free)}. Hold it next to what the carriers charge.`,
+        some(f.bill.late)
+          ? `${some(early) ? 'Another ' : ''}${dollars(f.bill.late)} a day is from trucks that came more than ${SLACK} minutes late. See what your agreement says about those.`
+          : '',
+      ]
+        .filter(Boolean)
+        .join(' '),
+      act: 'bills',
+      ...(some(early) ? BILLS : {}),
+    });
+  }
   if (!matched && f.held <= target)
     out.push({
       title: 'Check the model against these times',
@@ -164,6 +191,7 @@ export function factsPage(body, app, target) {
     acts = {
       free: () => button('What can I fix for free?', () => app.answer('free'), { cls: 'small', ico: 'target' }),
       case: () => button('Make the case', () => app.mode('case'), { cls: 'small', ico: 'route' }),
+      bills: () => button('List for the bills', () => saveBills(), { cls: 'small', ico: 'download' }),
       match: () => button('Set the model up like my site', () => app.openMatch(), { cls: 'small', ico: 'check' }),
     },
     made = app.madeUp() ? 'A made-up month' : app.source().split('|')[0];
@@ -206,7 +234,19 @@ export function factsPage(body, app, target) {
           ? h(
               'ol.plain',
               steps.map(s =>
-                h('li', h('div', h('b', s.title), h('span', s.text), s.act ? h('div', acts[s.act]()) : null)),
+                h(
+                  'li',
+                  h(
+                    'div',
+                    h('b', s.title),
+                    h(
+                      'span',
+                      s.text,
+                      s.url ? [' ', h('a', { href: s.url, target: '_blank', rel: 'noopener' }, s.from)] : null,
+                    ),
+                    s.act ? h('div', acts[s.act]()) : null,
+                  ),
+                ),
               ),
             )
           : h('p.note', 'Nothing stands out. Trucks leave on time, whoever they come from.'),
@@ -265,6 +305,19 @@ export function factsPage(body, app, target) {
     );
     app.say('Saved. Open it in a browser and print it, or send it on.', 'good');
   }
+  function saveBills() {
+    const rows = bills(workdays(days), { free, rate: detRate }),
+      time = m => clock(((m % 1440) + 1440) % 1440);
+    saveFile(
+      'waiting-bills.csv',
+      csv([
+        ['Carrier', 'Truck or load ID', 'Date', 'Booked', 'Came', 'Left', 'Minutes on site', `Minutes past ${past(free)}`, `Dollars at $${detRate} an hour`, 'Look at'], // prettier-ignore
+        ...rows.map(r => [r.carrier, r.truck, r.date, time(r.booked), time(r.came), time(r.left), whole(r.stay), whole(r.past), r.dollars.toFixed(2), r.why === 'early' ? 'Came early, so the clock starts at the booking' : r.why === 'late' ? `Came more than ${SLACK} minutes late` : '']), // prettier-ignore
+      ]),
+      'text/csv',
+    );
+    app.say(`Saved: ${rows.length} ${rows.length === 1 ? 'truck' : 'trucks'} that stayed too long.`, 'good');
+  }
   function saveCarriers() {
     const n = x => Math.round(x * 10) / 10;
     saveFile(
@@ -299,7 +352,7 @@ export function factsBrief(f, v, steps, { source, date }) {
       )
       .join('')}</tbody></table></div>
 <h2>What to do with it</h2>
-${todo.length ? `<ol>${todo.map(s => `<li><b>${safe(s.title)}.</b> ${safe(s.text)}</li>`).join('')}</ol>` : '<p>Nothing stands out.</p>'}
+${todo.length ? `<ol>${todo.map(s => `<li><b>${safe(s.title)}.</b> ${safe(s.text)}${s.url ? ` Source: ${link(s.from, s.url)}.` : ''}</li>`).join('')}</ol>` : '<p>Nothing stands out.</p>'}
 ${
   f.carriers.length > 1
     ? `<h2>Carriers${f.carriers.length > 12 ? ', the 12 with the most time lost' : ''}</h2>

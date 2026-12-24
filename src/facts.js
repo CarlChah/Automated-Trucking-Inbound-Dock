@@ -35,6 +35,7 @@ function visitsOf(days, free) {
         off: t.fixedOffset ?? 0,
         stay: t.fixedStay,
         over: Math.max(0, t.fixedStay - free),
+        owed: Math.max(0, t.fixedStay + Math.min(0, t.fixedOffset ?? 0) - free), // a truck that comes early waits for its booking first
         held: t.fixedStay > free,
         carrier: t.carrier,
       })),
@@ -106,6 +107,25 @@ function presence(visits, days) {
   return { usual: at(a => sum(a) / days.length), most: at(a => Math.max(...a)) };
 }
 
+// Every truck that stayed too long, to hold next to what its carrier bills. The clock starts when it comes, or at its booking when it comes early.
+export function bills(days, { free, rate }) {
+  return days
+    .flatMap(d =>
+      d.trucks
+        .filter(t => t.fixedStay > free)
+        .map(t => {
+          const off = t.fixedOffset ?? 0,
+            past = Math.max(0, t.fixedStay + Math.min(0, off) - free);
+          return {
+            ...{ carrier: t.carrier ?? '', truck: t.id ?? '', date: d.date ?? '', booked: t.appt, came: t.appt + off },
+            ...{ left: t.appt + off + t.fixedStay, stay: t.fixedStay, past, dollars: (past / 60) * rate },
+            why: off < 0 ? 'early' : off > SLACK ? 'late' : '',
+          };
+        }),
+    )
+    .sort((a, b) => a.carrier.localeCompare(b.carrier) || a.date.localeCompare(b.date) || a.booked - b.booked);
+}
+
 // days: with real times. free: minutes on site before a truck counts as held. rate: dollars for each hour after that
 export function facts(days, { free, rate }) {
   const visits = visitsOf(days, free);
@@ -143,6 +163,13 @@ export function facts(days, { free, rate }) {
     },
     site: presence(visits, days),
     carriers: carriersOf(visits),
+    // dollars a day: what the wait costs when the clock starts at the booking, and the part of it that comes from late trucks
+    bill: booked
+      ? {
+          owed: ((sum(visits.map(v => v.owed)) / 60) * rate) / days.length,
+          late: ((sum(visits.filter(v => v.off > SLACK).map(v => v.owed)) / 60) * rate) / days.length,
+        }
+      : null,
     booked: booked
       ? {
           early: group(v => v.off < -SLACK),

@@ -6,6 +6,8 @@ import { askRoute, routeTimes } from '../src/answers.js';
 import { BUSINESSES } from '../src/business.js';
 import { makeCase } from '../src/case.js';
 import { DEFAULTS, SETUPS, cleanConfig } from '../src/config.js';
+import { buildDays, guessColumns, workdays } from '../src/data.js';
+import { facts, sampleMonth } from '../src/facts.js';
 import { defaults } from '../src/figures.js';
 import { askFree } from '../src/free.js';
 import { sampleDay } from '../src/schedule.js';
@@ -81,6 +83,14 @@ test('how many trucks do the work of how many', async () => {
   assert.ok(read('docs/numbers.md').includes(`${hub} with one driver each`), hub);
   const carrier = await of(BUSINESSES.carrier.cfg);
   assert.ok(README.includes(`${carrier}, if the site lets them go quickly`), carrier);
+});
+
+test('what the made-up month says about bills for waiting', () => {
+  const { headers, rows } = sampleMonth(DEFAULTS),
+    month = workdays(buildDays({ headers, rows }, guessColumns(headers, rows)).days),
+    f = facts(month, { free: DEFAULTS.free, rate: DEFAULTS.detRate }),
+    off = Math.round((f.cost - f.bill.owed) / 10) * 10;
+  assert.ok(read('docs/your-data.md').includes(`In the made-up month, that takes $${off} a day off`), String(off));
 });
 
 test('what the grocer can fix for free', async () => {
