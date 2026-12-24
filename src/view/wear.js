@@ -95,11 +95,11 @@ export function paintWear(canvas, places) {
   }
 
   /* cracks that were filled with tar */
-  for (let i = 0; i < 26; i++) {
-    let [x, y] = i < 17 ? inside() : [R() < 0.5 ? 10 + R() * 60 : 300 + R() * 100, 20 + R() * 140],
+  for (let i = 0; i < 18; i++) {
+    let [x, y] = i < 12 ? inside() : [R() < 0.5 ? 10 + R() * 60 : 300 + R() * 100, 20 + R() * 140],
       h = R() < 0.6 ? (R() - 0.5) * 0.5 : Math.PI / 2 + (R() - 0.5) * 0.6;
     g.lineWidth = 0.22 + R() * 0.26;
-    g.strokeStyle = dark(0.28 + R() * 0.2);
+    g.strokeStyle = dark(0.16 + R() * 0.16);
     g.beginPath();
     g.moveTo(x, y);
     for (let n = 6 + R() * 14; n > 0; n--) {

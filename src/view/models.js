@@ -338,7 +338,17 @@ const running = k => {
     k.wheel(-12.9, z, 1.05, 1.2);
     k.box(0.45, 2.1, 0.45, '#777c83', 3.2, 1.2, z * 0.75);
   }
-  for (const z of [-2.7, 2.7]) k.box(9, 0.9, 0.08, '#d5d8dc', -5.5, 1.75, z);
+  for (const z of [-2.7, 2.7]) {
+    k.box(9, 0.9, 0.08, '#d5d8dc', -5.5, 1.75, z);
+    // red and white reflecting tape along the side
+    for (let i = 0; i < 13; i++)
+      k.box(1.1, 0.2, 0.05, i % 2 ? '#e9ecef' : '#c4211d', BACK + 1.2 + i * 2.2, FLOOR - 0.02, z * 1.077);
+  }
+  // the bar that keeps a car from sliding under, and the flaps behind the wheels
+  k.box(0.3, 0.35, 4.8, '#c9cdd2', BACK + 0.3, 1.25, 0);
+  for (const z of [-1.5, 1.5]) k.box(0.25, 1.1, 0.25, '#8d9299', BACK + 0.35, 1.85, z);
+  for (let i = 0; i < 6; i++) k.box(0.06, 0.22, 0.75, i % 2 ? '#e9ecef' : '#c4211d', BACK + 0.12, 1.25, -2 + i * 0.8);
+  for (const z of [-2.2, 2.2]) k.box(0.08, 1.7, 1.25, '#1c1e21', -17.3, 1.35, z);
   return k;
 };
 
@@ -378,10 +388,13 @@ const rearDoors = type =>
       .box(0.1, TOP - FLOOR, 0.12, '#8b9097', BACK - 0.1, (TOP + FLOOR) / 2, 0)
       .geometry(),
   );
-const bandGeo = once(() => {
-  const k = new Kit();
-  for (const z of [-1, 1]) k.box(LEN - 1, 1.5, 0.06, '#fff', MID, 5.2, z * (WIDE / 2 + 0.17));
-  return k.geometry();
+// Both long sides, with a picture each that reads from left to right.
+const sideGeo = once(() => {
+  const w = LEN - 1.4,
+    h = 5.3,
+    side = turn =>
+      new THREE.PlaneGeometry(w, h).rotateY(turn).translate(MID, 5.95, (turn ? -1 : 1) * (WIDE / 2 + 0.17));
+  return mergeGeometries([side(0), side(Math.PI)]);
 });
 
 const tail = once(() =>
@@ -390,13 +403,63 @@ const tail = once(() =>
     .box(0.1, 0.3, 0.9, '#f00', BACK - 0.12, FLOOR - 0.5, 2.2)
     .geometry(),
 );
-const BANDS = ['#5b7fa8', '#8d6aa8', '#b06d56', '#58837a', '#a08a3f', '#6b7078', '#9c5a72', '#4f7d4b'];
-const bandMaterial = name => {
-  let h = 0;
-  for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  const color = BANDS[h % BANDS.length];
-  return keep('band' + color, () => new THREE.MeshStandardMaterial({ color, roughness: 0.6 }));
-};
+const BANDS = ['#2f6db3', '#7a4fa3', '#c2562f', '#1f8577', '#b98a1e', '#4a5563', '#a83a5c', '#3f8a3a'],
+  NAMES = 40; // carriers that get their own lettering; a file with more than that keeps the plain stripes
+let lettered = 0;
+// What a carrier paints on its trailers: its name and a stripe, in one of four styles.
+function sidePaint(name, dark) {
+  let n = 0;
+  for (const c of name) n = (n * 31 + c.charCodeAt(0)) >>> 0;
+  const color = dark ? '#f4e9e2' : BANDS[n % BANDS.length],
+    style = dark ? 0 : (n >> 4) % 4,
+    known = keep(`letters${name}`, () => ++lettered) <= NAMES;
+  return keep(`side${known ? name : ''}${color}${style}`, () => {
+    const W = 1656,
+      H = 318,
+      c = Object.assign(document.createElement('canvas'), { width: W, height: H }),
+      g = c.getContext('2d'),
+      text = known ? name.toUpperCase().slice(0, 28) : '',
+      write = (x, y, size, fill, most) => {
+        g.font = `italic 700 ${size}px "Barlow Condensed","Arial Narrow",Arial,sans-serif`;
+        g.fillStyle = fill;
+        g.textBaseline = 'middle';
+        g.fillText(text, x, y, most);
+      };
+    g.fillStyle = color;
+    if (style === 0) {
+      write(70, 130, 190, color, 1100);
+      if (!dark) g.fillRect(0, 262, W, 26);
+    } else if (style === 1) {
+      g.fillRect(0, 96, W, 132);
+      write(80, 166, 126, '#fff', 1100);
+    } else if (style === 2) {
+      g.beginPath();
+      g.moveTo(1130, 0);
+      g.lineTo(W, 0);
+      g.lineTo(W, H);
+      g.lineTo(950, H);
+      g.fill();
+      write(70, 165, 170, color, 850);
+    } else {
+      for (let i = 0; i < 3; i++) {
+        g.globalAlpha = 1 - i * 0.28;
+        g.beginPath();
+        const x = 40 + i * 74;
+        g.moveTo(x + 60, 50);
+        g.lineTo(x + 112, 50);
+        g.lineTo(x + 52, 268);
+        g.lineTo(x, 268);
+        g.fill();
+      }
+      g.globalAlpha = 1;
+      write(350, 165, 176, color, 1200);
+    }
+    const map = new THREE.CanvasTexture(c);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 8;
+    return new THREE.MeshStandardMaterial({ map, transparent: true, roughness: 0.6, depthWrite: false });
+  });
+}
 
 export function makeTrailer(type, carrier) {
   const g = new THREE.Group(),
@@ -404,7 +467,7 @@ export function makeTrailer(type, carrier) {
     top = mesh(roof(type), paint),
     back = mesh(rearDoors(type), paint);
   g.add(body, top, back, mesh(tail(), lampRear, false));
-  if (type !== 'floor') g.add(mesh(bandGeo(), bandMaterial(carrier), false));
+  g.add(mesh(sideGeo(), sidePaint(String(carrier), type === 'floor'), false));
   g.userData.open = on => {
     top.visible = !on;
     back.visible = !on;
