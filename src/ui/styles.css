@@ -1829,6 +1829,14 @@ body:is([data-mode='improve'], [data-mode='case']) {
   color: var(--ink2);
   font-size: 13px;
 }
+@media (min-width: 761px) {
+  .oneday > :nth-child(2) {
+    grid-row: span 2;
+  }
+  .oneday {
+    grid-template-rows: max-content 1fr;
+  }
+}
 .todo .calls li > div {
   grid-template-columns: 1fr max-content;
   column-gap: 14px;
@@ -4687,5 +4695,31 @@ pre.wrap {
     gap: 5px;
     padding: 6px 4px;
     font-size: 12.5px;
+  }
+}
+
+/* fingers are wider than a mouse pointer */
+@media (max-width: 760px), (pointer: coarse) {
+  .btn.small {
+    min-height: 34px;
+    min-width: 34px;
+    justify-content: center;
+  }
+  .views .heat {
+    min-height: 34px;
+  }
+  .nudge,
+  .knob .nudge {
+    width: 34px;
+    height: 34px;
+  }
+  .val {
+    grid-template-columns: 34px 1fr 34px;
+  }
+  .knob .val {
+    grid-template-columns: 34px 40px 34px;
+  }
+  .crewrow {
+    grid-template-columns: 34px 104px 34px 48px 34px 34px;
   }
 }
