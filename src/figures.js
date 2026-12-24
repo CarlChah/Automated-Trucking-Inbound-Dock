@@ -23,6 +23,14 @@ export const WHO = {
 // kind: 'source' has a link, 'assumption' is a planning figure to replace with your own.
 export const FIGURES = {
   growth: { name: 'More trucks each year', value: 3, unit: '%', range: [-10, 25, 1], kind: 'assumption' },
+  busy: {
+    name: 'More trucks in the busiest weeks',
+    value: 25,
+    unit: '%',
+    range: [0, 80, 5],
+    kind: 'assumption',
+    text: 'Eight weeks a year, such as the ones before a holiday',
+  },
   days: { name: 'Working days a year', value: 300, unit: 'days', range: [200, 365, 5], kind: 'assumption' },
   rate: {
     name: 'Cost of money',

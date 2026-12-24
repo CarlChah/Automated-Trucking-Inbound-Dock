@@ -127,6 +127,10 @@ test('the business case for the site it starts with', async () => {
     free = list.find(o => o.name === 'What is free').m.net;
   assert.ok(text.includes(`$${Math.round(left('Only half of the staff saving comes true') / 1e4)}0,000 is left`));
   assert.ok(text.includes(`still worth ${big(left('You fix what is free first'), true)} more`));
+  const { then } = c.risks.find(r => r.key === 'peak');
+  assert.ok(
+    text.includes(`${Math.round(then.plan.held)}% of trucks are held in year 5, and ${Math.round(then.asIs.held)}% if`),
+  );
   for (const x of [README, text])
     assert.ok(x.includes(`save $${Math.round(free / 1000)},000 before anything is bought`));
 });

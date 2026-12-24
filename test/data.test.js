@@ -4,6 +4,7 @@ import { DEFAULTS } from '../src/config.js';
 import {
   across,
   buildDays,
+  busiest,
   guessColumns,
   readDate,
   readTable,
@@ -226,4 +227,10 @@ test('a gate log without bookings or pallets loads, and says what is assumed', a
     some.notes.join(' '),
     /1 truck has no booked time.*2 trucks left before arriving, or more than 20 hours later/,
   );
+});
+
+test('the busiest day next to a usual one', () => {
+  const days = Array.from({ length: 12 }, (_, i) => ({ trucks: Array(i ? 40 : 52).fill({}) }));
+  assert.deepEqual(busiest(days), { most: 52, more: 27 }); // a usual day has 41
+  assert.equal(busiest(days.slice(0, 9)), null, 'too few days to tell');
 });

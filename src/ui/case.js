@@ -1,6 +1,7 @@
 // "Make the case": what to buy, when, and what it pays back. It works the plan out year by year and shows each part as soon as it is known.
 import { cleanConfig } from '../config.js';
 import { account, automated, makeCase } from '../case.js';
+import { busiest } from '../data.js';
 import { UNSEEN } from '../match.js';
 import { FIGURES, PRICES, RAMPS, WHO, cleanFigures, defaults } from '../figures.js';
 import {
@@ -149,7 +150,7 @@ export class Case {
     await rest();
     let last = performance.now();
     // a big site takes longer, so it is sampled on fewer days. So is one of several, for the same numbers as in the ranking
-    const found = await makeCase(v => app.days(v > 55 || app.company() ? 1 : 2, v), cfg, this.f, {
+    const found = await makeCase((v, like) => app.days(like > 55 || app.company() ? 1 : 2, v), cfg, this.f, {
       from,
       targets: this.targets(),
       unknown: app.matched() ? UNSEEN : [],
@@ -605,9 +606,24 @@ export class Case {
       ),
       h(
         'p.note',
-        'Each line changes one thing and leaves the rest. Except for the first two and the staff saving, the five years are simulated again.',
+        'Each line changes one thing and leaves the rest. Prices and the staff saving are counted again, everything else is simulated again for all five years.',
       ),
+      this.busiest(),
       this.limits(c),
+    );
+  }
+
+  // How busy the busiest day in the client's own file is, next to what the case counts with.
+  busiest() {
+    const own = this.app.ownDays(),
+      top = own && busiest(own);
+    if (!top || top.more < 3) return null;
+    const [low, high, step] = FIGURES.busy.range,
+      busy = Math.min(high, Math.max(low, Math.round(top.more / step) * step));
+    return h(
+      'div.row.busiest',
+      h('p.note', `In your file the busiest day has ${top.most} trucks, ${top.more}% more than a usual one.`),
+      busy === this.f.busy ? null : button(`Count with ${busy}%`, () => this.set({ busy }), { cls: 'small' }),
     );
   }
 

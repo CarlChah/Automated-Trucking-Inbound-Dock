@@ -152,13 +152,41 @@ export function headroom(c) {
   return lo;
 }
 
+// The busiest weeks in words. In the last year, because that is when the site is fullest.
+const busyWords = ({ plan, asIs, more }, f) => {
+  const held = r => `${Math.round(r.held)}%`,
+    then = !plan.finished
+      ? `the plan cannot finish those days${asIs.finished ? '' : ', and neither can the site as it is'}.`
+      : asIs.finished
+        ? `${held(plan)} of trucks are held then, and ${held(asIs)} if nothing changes.`
+        : `${held(plan)} of trucks are held then. If nothing changes, the site cannot finish those days.`,
+    hours = more?.finished && Math.round(more.hours),
+    help =
+      hours > 0 && !plan.finished
+        ? ` It needs ${hours} more staff hours a day.`
+        : hours > 0 && Math.round(more.held) < Math.round(plan.held)
+          ? ` ${hours} more staff hours a day bring the ${held(plan)} down to ${held(more)}.`
+          : '';
+  return {
+    name: `The busiest weeks bring ${f.busy}% more trucks`,
+    // for paper, on one line
+    short: `${plan.finished ? `${held(plan)} held then` : 'Not done in the day'}, ${asIs.finished ? held(asIs) : 'not done in the day'} if nothing changes`,
+    text: `Eight weeks a year, with the people of a usual week. By year ${f.shares.length}, ${then}${help}`,
+  };
+};
+
 export const riskWords = c => {
   const plan = account(c.steps.rows, c.asIs, c.f);
   return [
     { name: 'As planned', text: 'Nothing goes wrong', ...plan, held: Math.max(...c.steps.rows.map(heldIn)) },
     ...c.risks.map(r => {
       const { better, ...risk } = RISKS[r.key];
-      return { ...risk, ...(better && r.net > plan.net ? { text: better } : {}), ...r };
+      return {
+        ...risk,
+        ...(better && r.net > plan.net ? { text: better } : {}),
+        ...(r.then && busyWords(r.then, c.f)),
+        ...r,
+      };
     }),
   ];
 };
@@ -494,7 +522,7 @@ export function brief(c, { site, source, sample, match, cfg, date }) {
     );
   return paper(
     `Business case${c.mine ? `: ${site}` : ''}`,
-    `<style>@media print{body{font-size:13px}}</style>
+    `<style>@media print{body{font-size:13px}th,td{padding-block:.27em}}.short :is(thead th,td){white-space:nowrap}</style>
 <p class="sub">Business case: getting this site ready for driverless trucks. ${c.mine ? safe(site) : 'It starts as a conventional site'}. ${safe(date)}</p>
 <h1>${safe(v.title)}</h1>
 <p class="lead">${safe(v.text)}</p>
@@ -525,7 +553,7 @@ ${paperChart(c)}
       )
       .join('')}</tbody></table></div>${c.steps.list.length ? `<p class="note">${safe(pacing(c))}</p>` : ''}
 <h2>What could go wrong with the plan</h2>
-<div class="box"><table><thead><tr><th></th><th>Better off after five years</th><th>Pays back in</th></tr></thead><tbody>${risks.map(r => `<tr><th>${safe(r.name)}</th><td>${big(r.net, true)}</td><td>${r.back == null ? 'Not in five years' : span(r.back)}</td></tr>`).join('')}</tbody></table></div>
+<div class="box"><table class="short"><thead><tr><th></th><th>Better off by</th><th>Pays back in</th></tr></thead><tbody>${risks.map(r => `<tr><th>${safe(r.name)}${r.then ? `. <small>${safe(r.short)}</small>` : ''}</th><td>${big(r.net, true)}</td><td>${r.back == null ? 'Not in five years' : span(r.back)}</td></tr>`).join('')}</tbody></table></div>
 ${
   limits.length
     ? `<h2 class="next">How wrong can the figures be?</h2>
