@@ -1,6 +1,6 @@
-// What a site can fix without buying anything: when trucks are booked, when people work, and how many of them.
+// What a site can fix without buying anything: when trucks are booked, when people work and start, and how many of them.
 import { CLOSE, TARGETS, describe, matters, miss, weakest } from './advisor.js';
-import { DAY, RANGES } from './config.js';
+import { DAY, RANGES, TEAM, atOnce, rosterOf, since, startsAt, wholeShift } from './config.js';
 import { applyMix, openHours } from './schedule.js';
 import { average } from './score.js';
 
@@ -47,6 +47,39 @@ export function limitsFor(days, cfg) {
   return Array.from({ length: Math.max(0, high - low + 1) }, (_, i) => low + i);
 }
 
+// Crews that start when the work is there, for eight hours each, and not all of them for the whole shift.
+// from: a site that look(cfg) → { cfg, worth } has judged. small: a gain in worth that is not worth the change.
+export async function spreadCrews(from, look, small = 10) {
+  const { crews, shiftStart, shiftHours } = from.cfg,
+    room = shiftHours - TEAM / 60, // how much later than the shift the last crew can start
+    late = h => since(h, shiftStart),
+    site = starts => ({ ...from.cfg, ...startsAt(from.cfg, starts) });
+  if (!crews || room <= 0) return from;
+  let starts = rosterOf(from.cfg) ?? wholeShift(from.cfg),
+    here = await look(site(starts));
+  for (let round = 0; round < 12; round++) {
+    const tries = [];
+    for (const h of new Set(starts)) {
+      const others = starts.toSpliced(starts.indexOf(h), 1);
+      if (others.length) tries.push(others);
+      for (const by of [-4, -2, -1, 1, 2, 4])
+        if (shiftHours === 24 || (late(h) + by >= 0 && late(h) + by <= room))
+          tries.push([...others, (h + by + 24) % 24]);
+    }
+    for (let h = 0; h <= room; h += 4) tries.push([...starts, (shiftStart + h) % 24]);
+    let best = null;
+    for (const t of tries) {
+      if (atOnce(t) > RANGES.crews[1]) continue;
+      const r = await look(site(t));
+      if (r.worth < (best?.r ?? here).worth - small) best = { r, t };
+    }
+    if (!best) break;
+    starts = best.t;
+    here = best.r;
+  }
+  return here.worth < from.worth - 5 * small ? here : from;
+}
+
 // The best limit on trucks an hour, the best team, and both together. → null when it was stopped
 export async function askFree(days, cfg, { targets = TARGETS, onStep = () => true, pause = async () => {} } = {}) {
   const stop = Symbol('stop'),
@@ -55,8 +88,9 @@ export async function askFree(days, cfg, { targets = TARGETS, onStep = () => tru
     caps = limitsFor(days, cfg);
   let n = 0;
   const look = async set => {
-    const site = { ...cfg, ...set },
-      id = JSON.stringify(site);
+    const site = { ...cfg, ...set };
+    if (!rosterOf(site)) site.roster = ''; // other crews or another shift: everyone works the whole shift again
+    const id = JSON.stringify(site);
     if (!seen.has(id)) {
       const k = average(days, site),
         moves = days.flatMap(d => rebooked(d.base, cfg, site)),
@@ -98,12 +132,14 @@ export async function askFree(days, cfg, { targets = TARGETS, onStep = () => tru
     }
     return here;
   };
+  const spread = from => spreadCrews(from, c => look(c));
   try {
     const now = await look({}),
       booked = await book(now),
-      people = await team(now),
-      ways = [await team(booked), await team(await book(people))],
-      first = [booked, ...ways].sort((a, b) => a.worth - b.worth)[0],
+      alone = await team(now),
+      people = await spread(alone),
+      ways = [await team(booked), await team(await book(alone))],
+      first = await spread([booked, ...ways].sort((a, b) => a.worth - b.worth)[0]),
       both = people.worth - first.worth < 50 ? people : first, // nobody rebooks a truck for a few dollars
       gain = now.worth - both.worth > Math.max(50, now.k.cost * 0.005);
     return {
@@ -112,6 +148,8 @@ export async function askFree(days, cfg, { targets = TARGETS, onStep = () => tru
       people,
       both: gain ? both : now,
       loads,
+      // what is different, to use it on the site
+      set: gain ? Object.fromEntries(Object.entries(both.cfg).filter(([k, v]) => now.cfg[k] !== v)) : {},
       ...words(now, gain ? both : now, people, loads, targets),
     };
   } catch (e) {
@@ -134,12 +172,31 @@ export function far(moves) {
   return list.length ? [Math.min(...list), Math.max(...list)] : null;
 }
 
+// "6 crews from 06:00 to 14:00 and 3 from 14:00 to 22:00"
+export function rosterText(cfg) {
+  const starts = rosterOf(cfg);
+  if (!starts)
+    return `${cfg.crews} ${cfg.crews === 1 ? 'crew' : 'crews'} ${cfg.shiftHours === 24 ? 'day and night' : `from ${time(cfg.shiftStart)} to ${time(cfg.shiftStart + cfg.shiftHours)}`}`;
+  return and(
+    [...new Set(starts)].map((h, i) => {
+      const n = starts.filter(x => x === h).length;
+      return `${n}${i ? '' : n === 1 ? ' crew' : ' crews'} from ${time(h)} to ${time(h + TEAM / 60)}`;
+    }),
+  );
+}
+const crewHours = cfg => (rosterOf(cfg)?.length ?? (cfg.crews * cfg.shiftHours) / (TEAM / 60)) * (TEAM / 60);
+function rosterWords(a, b) {
+  const [was, is] = [a, b].map(crewHours);
+  return `${rosterText(b)}. Now it is ${rosterText(a)}. ${was === is ? `Both are ${is} crew hours a day.` : `That is ${is} crew hours a day and not ${was}.`}`;
+}
+
 function words(now, best, people, loads, targets) {
   const was = !off(now.miss),
     met = !off(best.miss),
     less = now.k.cost - best.k.cost,
     a = now.cfg,
     b = best.cfg,
+    starts = a.roster !== b.roster,
     n = Math.max(1, Math.round(best.moved)),
     span = far(best.moves),
     steps = [
@@ -152,8 +209,21 @@ function words(now, best, people, loads, targets) {
             },
           ]
         : []),
+      ...(starts
+        ? [
+            {
+              key: 'roster',
+              text: rosterOf(b)
+                ? rosterOf(a)
+                  ? 'Change when crews start'
+                  : 'Let crews start at different times'
+                : 'Let all crews work the whole shift',
+              more: rosterWords(a, b),
+            },
+          ]
+        : []),
       ...Object.keys(PEOPLE)
-        .filter(k => a[k] !== b[k])
+        .filter(k => a[k] !== b[k] && !(starts && k === 'crews'))
         .map(key => ({
           key,
           text:
@@ -184,7 +254,10 @@ function words(now, best, people, loads, targets) {
   const held = (now.k.all.heldPct ?? 0) - (best.k.all.heldPct ?? 0),
     what = and([
       ...(best.moved ? [`rebooking ${n} of ${Math.round(loads)} trucks`] : []),
-      ...(steps.some(s => s.key !== 'cap' && !s.key.startsWith('shift')) ? ['adjusting the team'] : []),
+      ...(steps.some(s => s.key !== 'cap' && s.key !== 'roster' && !s.key.startsWith('shift'))
+        ? ['adjusting the team']
+        : []),
+      ...(starts ? [rosterOf(b) ? 'letting crews start at different times' : 'giving all crews the whole shift'] : []),
       ...(steps.some(s => s.key.startsWith('shift')) ? ['moving the shift'] : []),
     ]),
     money =

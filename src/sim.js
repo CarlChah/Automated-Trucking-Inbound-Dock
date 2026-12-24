@@ -3,7 +3,7 @@
 //
 // The same day is simulated three times back to back (yesterday, today, tomorrow) and only today's trucks are scored.
 // That way the day opens with the trailers yesterday left behind and closes under tomorrow's arrivals.
-import { CASES, DAY, SECURITY, THREATS, WEATHER } from './config.js';
+import { CASES, DAY, SECURITY, TEAM, THREATS, WEATHER, rosterOf } from './config.js';
 import { LastMile } from './lastmile.js';
 import { CLOSING, Route, between, parked } from './path.js';
 import { rng } from './schedule.js';
@@ -84,6 +84,7 @@ const hash = s => {
   return h >>> 0;
 };
 
+const wrap = m => ((m % DAY) + DAY) % DAY;
 const overlap = (a, b, lo, hi) => Math.max(0, Math.min(b, hi) - Math.max(a, lo));
 
 // Two short breaks and a meal in every 8 hours, as [minutes into the shift, length]. Every second crew goes half an hour later, so the dock never empties.
@@ -119,8 +120,15 @@ export class DockSim {
         jobs: [],
         breaks: kind === 'crew' && cfg.breaks ? breaks(cfg.shiftHours, k) : [],
       }));
+    const starts = rosterOf(cfg); // crews that start at different times, eight hours each
     this.unloaders = [
-      ...team(cfg.crews, 'Crew', 'crew'),
+      ...(starts
+        ? team(starts.length, 'Crew', 'crew').map((w, k) => ({
+            ...w,
+            from: starts[k] * 60,
+            breaks: cfg.breaks ? breaks(TEAM / 60, k) : [],
+          }))
+        : team(cfg.crews, 'Crew', 'crew')),
       ...team(cfg.robots, 'Robot', 'pallet'),
       ...team(cfg.caseRobots, 'Case robot', 'case'),
     ];
@@ -172,7 +180,11 @@ export class DockSim {
     const wakes = new Set([
       0,
       cfg.shiftHours * 60,
-      ...[...this.unloaders, ...this.hands].flatMap(w => w.breaks.map(([from, min]) => from + min)),
+      ...[...this.unloaders, ...this.hands].flatMap(w =>
+        [...(w.from == null ? [] : [0, TEAM]), ...w.breaks.map(([from, min]) => from + min)].map(m =>
+          w.from == null ? m : wrap(w.from - cfg.shiftStart * 60) + m,
+        ),
+      ),
     ]);
     for (const m of wakes) this.daily(cfg.shiftStart * 60 - DAY + m);
     if (cfg.doorsDown)
@@ -229,10 +241,15 @@ export class DockSim {
 
   // minutes since the first shift began
   shiftMin(t = this.t) {
-    return (((t - this.cfg.shiftStart * 60) % DAY) + DAY) % DAY;
+    return wrap(t - this.cfg.shiftStart * 60);
   }
   onShift(t = this.t) {
     return this.shiftMin(t) < this.cfg.shiftHours * 60;
+  }
+
+  // Is this crew or this person at work? w.from: when its own shift starts, if it has one
+  atWork(w, t = this.t) {
+    return w.robot || w.always || (w.from == null ? this.onShift(t) : wrap(t - w.from) < TEAM);
   }
 
   daily(t) {
@@ -242,12 +259,12 @@ export class DockSim {
   }
 
   onBreak(w) {
-    const m = this.shiftMin();
+    const m = w.from == null ? this.shiftMin() : wrap(this.t - w.from);
     return w.breaks.some(([from, min]) => m >= from && m < from + min);
   }
 
   ready(w) {
-    return !w.unit && this.t >= w.out && (w.robot || ((w.always || this.onShift()) && !this.onBreak(w)));
+    return !w.unit && this.t >= w.out && (w.robot || (this.atWork(w) && !this.onBreak(w)));
   }
 
   note(u, text, kind) {
@@ -469,7 +486,7 @@ export class DockSim {
               ['planned', 'approach'].includes(v.st) &&
               v.arrive <= u.arrive,
           ),
-          team = this.unloaders.filter(w => w.robot || this.onShift(u.arrive));
+          team = this.unloaders.filter(w => this.atWork(w, u.arrive));
         const units = [...this.waiting, ...this.doors.map(d => d.unit).filter(x => x && x.st === 'docked'), ...due],
           who = team[0] ?? this.unloaders[0] ?? { kind: 'crew' },
           work =
@@ -1264,20 +1281,29 @@ export class DockSim {
       waited = u => ((u.dropped ?? u).tl.start ?? now) - u.tl.arrive;
     const crews = this.unloaders.filter(w => !w.robot),
       robots = this.unloaders.filter(w => w.robot);
-    if (c.shiftHours < 24)
+    // from when to when a crew is there, today and yesterday
+    const own = (w, d) => d * DAY + (w.from ?? c.shiftStart * 60);
+    const crewDuty = crews.reduce(
+      (a, w) =>
+        a + (w.from == null ? duty : [-1, 0].reduce((b, d) => b + overlap(own(w, d), own(w, d) + TEAM, 0, end), 0)),
+      0,
+    );
+    if (c.shiftHours < 24 || crews.some(w => w.from != null))
       for (const w of [...crews, ...this.hands.filter(w => !w.always)])
         for (const [s, e] of w.jobs)
           for (const d of [-1, 0]) {
-            const off = d * DAY + (c.shiftStart + c.shiftHours) * 60;
+            if (w.from == null && c.shiftHours === 24) continue;
+            const off = own(w, d) + (w.from == null ? c.shiftHours * 60 : TEAM);
             if (s < off && e > off) over += overlap(off, e, 0, end);
           }
-    const share = (list, minutes) => (list.length && minutes > 0 ? (100 * busy(list)) / (list.length * minutes) : null);
+    const share = (list, minutes, all = list.length * minutes) =>
+      list.length && all > 0 ? (100 * busy(list)) / all : null;
     const yardDuty = c.autoYard ? end : duty;
 
     const rate = c.wage * (1 + c.benefits / 100),
       checks = here.filter(u => u.driverless && u.tl.out != null).length * c.launchMin;
     const hours = {
-      crews: (crews.length * duty + over) / 60,
+      crews: (crewDuty + over) / 60,
       yard: ((c.autoYard ? 0 : this.tractors.length) * duty + this.hands.length * (c.nightHands ? end : duty)) / 60,
       gate: c.autoGate ? 0 : (c.aroundClock ? end : duty) / 60,
       checks: checks / 60,
@@ -1357,10 +1383,10 @@ export class DockSim {
       staging: { now: this.stockAt(now), peak: this.staging.peak, blocked: this.staging.blocked },
       stages: this.stages(),
       vans: this.lastMile.kpis(),
-      crewUse: share(crews, duty),
+      crewUse: share(crews, duty, crewDuty),
       robotUse: share(robots, end),
       unloadUse: this.unloaders.length
-        ? (100 * busy(this.unloaders)) / Math.max(1, crews.length * duty + robots.length * end)
+        ? (100 * busy(this.unloaders)) / Math.max(1, crewDuty + robots.length * end)
         : null,
       yardUse: share(this.tractors, yardDuty),
       doorUse:
