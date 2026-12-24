@@ -27,19 +27,22 @@ export const canMatch = days => timed(days).length >= MIN_TRUCKS;
 // People a file says nothing about, because the trucks are gone before their work shows.
 export const UNSEEN = ['lifts', 'sorters'];
 
-// When the building works, from the times trucks left it.
-function shiftOf(trucks) {
+// When the building works, from the times trucks left it: one shift, or the ones that it could be.
+function shiftsOf(trucks) {
   const outs = trucks.map(t => (t.appt + (t.fixedOffset ?? 0) + t.fixedStay + 2880) % 1440),
-    first = quantile(sorted(outs), 0.02);
+    first = quantile(sorted(outs), 0.02),
+    [low, high] = RANGES.shiftStart,
+    // the start that lets this share of the trucks leave during the shift
+    from = (shiftHours, part) =>
+      Array.from({ length: high - low + 1 }, (_, i) => low + i)
+        .filter(s => outs.filter(m => m >= s * 60 && m <= (s + shiftHours) * 60 + 30).length >= part * outs.length)
+        .sort((a, b) => Math.abs(a * 60 - (first - 60)) - Math.abs(b * 60 - (first - 60)))[0];
   for (const shiftHours of [8, 16]) {
-    const [low, high] = RANGES.shiftStart,
-      starts = Array.from({ length: high - low + 1 }, (_, i) => low + i)
-        .map(s => ({ s, in: outs.filter(m => m >= s * 60 && m <= (s + shiftHours) * 60 + 30).length / outs.length }))
-        .filter(x => x.in >= 0.97)
-        .sort((a, b) => Math.abs(a.s * 60 - (first - 60)) - Math.abs(b.s * 60 - (first - 60)));
-    if (starts.length) return { shiftStart: starts[0].s, shiftHours };
+    const shiftStart = from(shiftHours, 0.97);
+    if (shiftStart != null) return [{ shiftStart, shiftHours }];
   }
-  return { shiftStart: 6, shiftHours: 24 };
+  const late = from(16, 0.85); // two shifts that often work overtime
+  return [{ shiftStart: 6, shiftHours: 24 }, ...(late == null ? [] : [{ shiftStart: late, shiftHours: 16 }])];
 }
 
 // How long the trucks of these days are on this site. days: [{ base, seed }]
@@ -51,8 +54,8 @@ const stays = (days, cfg) =>
     );
   });
 
-// What is compared: the average, the spread, and the averages of light and heavy loads and of early and late trucks.
-const shape = (list, at) => {
+// What is compared: the average, the share of held trucks, the spread, and the averages of light and heavy loads and of early and late trucks.
+const shape = (list, at, free) => {
   const all = sorted(list.map(at)),
     half = (key, high) => {
       const mid = quantile(sorted(list.map(key)), 0.5);
@@ -61,6 +64,7 @@ const shape = (list, at) => {
     hour = t => t.appt + (t.fixedOffset ?? 0);
   return [
     mean(all),
+    (all.filter(v => v > free).length / all.length) * mean(list.map(t => t.fixedStay)), // counts as much as the others
     ...QUANTILES.map(q => quantile(all, q)),
     ...[t => t.pallets, hour].flatMap(key => [half(key, false), half(key, true)]),
   ];
@@ -76,8 +80,8 @@ function compare(days, cfg) {
   const pairs = stays(days, cfg).flatMap((m, i) =>
       days[i].base.filter(t => t.fixedStay != null && m.has(t.id)).map(t => ({ ...t, model: m.get(t.id) })),
     ),
-    real = shape(pairs, t => t.fixedStay),
-    model = shape(pairs, t => t.model);
+    real = shape(pairs, t => t.fixedStay, cfg.free),
+    model = shape(pairs, t => t.model, cfg.free);
   return { pairs, off: mean(real.map((v, i) => Math.abs(v - model[i]))) / Math.max(1, real[0]) };
 }
 
@@ -112,82 +116,94 @@ async function search(days, cfg, { onStep = () => {}, pause = async () => {} } =
   // days that are spread over the file, in turn used to find the site and to check it
   const learn = across(
       all.filter((_, i) => i % 2 === 0),
-      3,
+      6,
     ),
     check =
       all.length > 1
         ? across(
             all.filter((_, i) => i % 2),
-            5,
+            6,
           )
         : learn,
     trucks = timed(days),
     knownModes = trucks.every(t => t.fixedMode != null);
-  const plain = staffedSite(cfg, learn),
-    ample = key => clamp(key, Math.ceil(plain[key] * 1.5) + 1),
-    // more than enough people behind the crews, so that they do not hide how fast the crews are
-    start = { ...plain, lifts: ample('lifts'), sorters: ample('sorters'), share: 0, ...shiftOf(trucks) },
+  const plain = staffedSite(cfg, learn), // it has as many sorters as the freight needs: no truck waits for them, so the file cannot say
+    shifts = shiftsOf(trucks),
+    start = { ...plain, share: 0, ...shifts[0] },
+    few = across(learn, 3), // to look around quickly
     seen = new Map();
   let steps = 0;
-  const look = async set => {
-    const site = { ...start, ...set },
-      id = JSON.stringify(set);
+  const look = async (set, on = few) => {
+    const id = JSON.stringify([on.length, Object.entries(set).sort()]);
     if (!seen.has(id)) {
-      // the gate hardly shows in the times, so it only moves away from the usual one for a clearly better fit
-      // and of two teams that fit the same, the smaller one is taken
-      const usual = 0.004 * Math.abs((set.gateManual ?? start.gateManual) - start.gateManual) + 0.006 * site.crews;
-      seen.set(id, { set, off: compare(learn, site).off + usual });
-      if (onStep(1 - Math.exp(-++steps / 55)) === false) throw STOP;
+      const site = { ...start, ...set },
+        // the gate hardly shows in the times, so it only moves away from the usual one for a clearly better fit
+        // and of two teams that fit the same, the smaller one is taken
+        usual = 0.004 * Math.abs(site.gateManual - start.gateManual) + 0.006 * site.crews + 0.004 * site.lifts;
+      seen.set(id, { set, off: compare(on, site).off + usual });
+      if (onStep(1 - Math.exp(-++steps / 110)) === false) throw STOP;
       await pause();
     }
     return seen.get(id);
   };
   const load = mean(learn.map(d => d.base.reduce((a, t) => a + t.pallets, 0))),
     set0 = { gateManual: start.gateManual, ...(knownModes ? {} : { dropShare: start.dropShare }) };
-  let best = null;
+  // too few forklifts look like slow crews, so both are tried together
+  let best = await look({ ...set0, crews: start.crews, rate: start.rate, lifts: plain.lifts });
   for (let crews = 1; crews <= RANGES.crews[1]; crews++)
-    for (const rate of [12, 18, 24, 32, 42, 54]) {
+    for (const rate of [18, 24, 32, 42, 54]) {
       const spare = (crews * rate * start.shiftHours) / load;
-      if (spare < 0.8 || spare > 9) continue; // cannot do the work, or would hardly have any
-      const r = await look({ ...set0, crews, rate });
-      if (!best || r.off < best.off) best = r;
+      if (spare < 0.8 || spare > 7) continue; // cannot do the work, or would hardly have any
+      for (const lifts of [plain.lifts, plain.lifts + 1, plain.lifts - 1]) {
+        if (lifts < 1) continue;
+        const r = await look({ ...set0, crews, rate, lifts });
+        if (r.off < best.off) best = r;
+      }
     }
-  best ??= await look({ ...set0, crews: start.crews, rate: start.rate });
   // smaller and smaller changes around the best one
-  const by = { crews: [1], rate: [6, 2], gateManual: [3, 1, 0.5], dropShare: [20, 10, 5] };
-  for (let moved = true, round = 0; moved && round < 12; round++) {
-    moved = false;
-    for (const key of Object.keys(best.set))
-      for (const size of by[key])
-        for (const d of [size, -size]) {
-          const v = clamp(key, best.set[key] + d);
-          if (v === best.set[key] || (key === 'crews' && v < 1)) continue;
-          const tries = [{ ...best.set, [key]: v }];
-          // fewer people who work faster can look the same, so both are changed together too
-          if (key === 'crews')
-            tries.push({ ...tries[0], rate: clamp('rate', Math.round((best.set.rate * best.set.crews) / v / 2) * 2) });
-          for (const t of tries) {
-            const r = await look(t);
-            if (r.off < best.off - 1e-4) {
-              best = r;
-              moved = true;
+  const by = { crews: [1], lifts: [1], rate: [6, 2], gateManual: [3, 1, 0.5], dropShare: [20, 10, 5] },
+    people = ['crews', 'lifts'];
+  const refine = async (from, on, rounds) => {
+    let best = from;
+    for (let moved = true, round = 0; moved && round < rounds; round++) {
+      moved = false;
+      for (const key of Object.keys(by).filter(k => k in best.set))
+        for (const size of by[key])
+          for (const d of [size, -size]) {
+            const v = clamp(key, best.set[key] + d);
+            if (v === best.set[key] || (people.includes(key) && v < 1)) continue;
+            const tries = [{ ...best.set, [key]: v }];
+            // fewer people who work faster can look the same, so both are changed together too
+            if (key === 'crews')
+              tries.push({
+                ...tries[0],
+                rate: clamp('rate', Math.round((best.set.rate * best.set.crews) / v / 2) * 2),
+              });
+            for (const t of tries) {
+              const r = await look(t, on);
+              if (r.off < best.off - 1e-4) {
+                best = r;
+                moved = true;
+              }
             }
           }
-        }
-  }
-  // no more forklift drivers and sorters than these times need
-  for (const key of UNSEEN)
-    for (let n = start[key] - 1; n >= 1; n--) {
-      const r = await look({ ...best.set, [key]: n });
-      if (r.off > best.off + 0.004) break;
-      best = { ...r, off: Math.min(r.off, best.off) };
     }
-  const { lifts = start.lifts, sorters = start.sorters, ...found } = best.set,
-    site = { ...start, ...found, lifts, sorters },
+    return best;
+  };
+  best = await refine(best, few, 12);
+  for (const shift of shifts.slice(1)) {
+    const r = await look({ ...best.set, ...shift });
+    if (r.off < best.off - 0.01) best = await refine(r, few, 6);
+  }
+  if (learn.length > few.length) best = await refine(await look(best.set, learn), learn, 4);
+  const { lifts, ...found } = best.set,
+    site = { ...start, ...best.set },
     { pairs, off } = compare(check, site),
     order = sameOrder(pairs),
     real = pairs.map(t => t.fixedStay),
     model = pairs.map(t => t.model),
+    says = [real, model].map(all => summary(all, cfg.free)),
+    apart = Math.abs(says[0].held - says[1].held), // percent points
     top = Math.max(...[real, model].map(v => quantile(sorted(v), 0.95))),
     step = [10, 15, 30, 60, 120].find(s => top / s <= 11) ?? 240,
     last = Math.floor(top / step) + 1, // what is even longer goes in the last pair
@@ -205,9 +221,9 @@ async function search(days, cfg, { onStep = () => {}, pause = async () => {} } =
     off,
     order,
     modes: knownModes, // the file says which trailers were dropped
-    fit: off >= 0.25 ? 'poor' : off >= 0.12 || order < SAME ? 'rough' : 'good',
-    real: summary(real, cfg.free),
-    model: summary(model, cfg.free),
+    fit: off >= 0.25 || apart > 25 ? 'poor' : off >= 0.12 || apart > 12 || order < SAME ? 'rough' : 'good',
+    real: says[0],
+    model: says[1],
     chart: { step, real: bins(real), model: bins(model) },
   };
 }
