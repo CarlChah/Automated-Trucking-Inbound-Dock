@@ -128,8 +128,8 @@ export async function dayPage(page) {
   const plan = sheet(day.trucks, cfg, r.after.moves),
     slow = plan.rows.filter(x => !x.drops && x.end != null && x.end - x.start >= cfg.free),
     v = dayWords({ ...r, sent: r.calls.filter(byLink).length }, { target: page.targets.held, free: cfg.free, slow }),
-    before = h('div.dots'),
-    after = h('div.dots'),
+    before = h('div.dayplot'),
+    after = h('div.dayplot'),
     tries = n => `${Math.round(n * r.tries)} of ${r.tries}`;
   if (r.full)
     other.push(

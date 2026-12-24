@@ -37,7 +37,7 @@ const STOPS = [
   },
   {
     title: 'Watch the day',
-    text: 'Pause, change the speed, or jump to any minute on the bar. "Test it" throws a problem at the site. "Traffic", top right, colours the ground where trucks drive, stop and wait.',
+    text: 'Pause, change the speed, or jump to any minute on the bar. "Test it" throws a problem at the site. "Traffic", top right, colors the ground where trucks drive, stop and wait.',
     at: '#player',
     go: a => a.mode('live'),
   },
@@ -58,7 +58,7 @@ const STOPS = [
   },
   {
     title: 'Get the answer',
-    text: '"All answers" runs every question for your site and makes a report you can download. Each tab shows one of them, with what to change. "Your trucks today" is what your own gate log already says.',
+    text: '"All answers" runs eight questions for your site and makes a report you can download. Three more are for the trucks you have now: what your gate log already says, who to call tonight, and which loads go driverless first.',
     at: '#improve-tabs',
     go: a => a.mode('improve'),
   },

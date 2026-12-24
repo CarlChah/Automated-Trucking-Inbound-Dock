@@ -1819,7 +1819,7 @@ body:is([data-mode='improve'], [data-mode='case']) {
   fill: var(--bad);
   background: var(--bad);
 }
-.dots {
+.dayplot {
   min-height: 90px;
 }
 .daypick {
