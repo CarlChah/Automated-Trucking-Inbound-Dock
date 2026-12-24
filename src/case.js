@@ -117,6 +117,16 @@ export function worthUpTo({ before, after }, f) {
   return all && gain > 0 ? gain / each : null;
 }
 
+// The machines that can be taken out of a plan to see what they are worth: their settings, and the one that says how fast they work.
+export const MACHINES = {
+  gate: { keys: ['autoGate'] },
+  tractor: { keys: ['autoYard', 'arm', 'yardTractors'] },
+  robot: { keys: ['robots'], rate: 'robotRate', unit: 'pallets an hour' },
+  caseRobot: { keys: ['caseRobots'], rate: 'caseRobotRate', unit: 'loose cases an hour' },
+  cart: { keys: ['carts'], rate: 'cartRate', unit: 'pallets an hour' },
+  sortRobot: { keys: ['sortRobots'], rate: 'sortRobotRate', unit: 'pallets an hour' },
+};
+
 /* ---------- the search ---------- */
 const FINE = 1.5e6, // $ a year a set-up is worse for missing its targets by their full size, so the search looks for one that meets them
   ROLES = ['crews', 'lifts', 'sorters', 'yardTractors', 'yardHands', 'nightHands'];
@@ -406,6 +416,37 @@ export async function makeCase(
     return y.share;
   };
 
+  // How wrong the figures of one kind of machine may be: the whole plan in its last year, next to the same site without them.
+  // People fill the gap. → { rate: the slowest they may work, price: the most one may cost, needed: the targets need them }, or null when they do not pay by themselves.
+  const limit = async (kind, plan) => {
+    const y = years.at(-1),
+      { keys, rate } = MACHINES[kind],
+      set = Object.fromEntries(keys.map(k => [k, today[k]])),
+      without = await staffed({ ...plan.cfg, ...set }, y, true, 3),
+      all = await staffed(plan.cfg, y, true, 2),
+      items = bought(without.cfg, all.cfg, f.price).filter(
+        x => x.key === kind || (kind === 'tractor' && x.key === 'arm'),
+      ),
+      gain = without.worth - all.worth,
+      pay = yearly(items, f) + sum(items, x => x.cost) * (f.upkeep / 100);
+    if (!items.length || gain <= 0) return null;
+    const saved = without.run.total - all.run.total + sum(items, x => x.cost) * (f.upkeep / 100),
+      out = {
+        n: items[0].n,
+        rate: null,
+        price: (f.price[kind] * saved) / pay,
+        needed: off(without.miss) > off(all.miss), // without them the site misses a target, whatever they cost
+      };
+    if (!rate) return out;
+    const [low, , step] = RANGES[rate];
+    for (const part of [1, 0.85, 0.7, 0.55, 0.4, 0.3]) {
+      const v = Math.max(low, Math.round((cfg[rate] * part) / step) * step);
+      if (part < 1 && (await staffed({ ...all.cfg, [rate]: v }, y, true, 2)).worth >= without.worth) break;
+      out.rate = v;
+    }
+    return out;
+  };
+
   try {
     const mine = f.start === 'mine' || (f.start === 'auto' && !automated(cfg)),
       first = { i: -1, share: 0, volume: trucks(0) },
@@ -441,9 +482,14 @@ export async function makeCase(
     part(0.85, 0.9, 30);
     for (const s of steps.list) s.from = await pays(s);
     onPart('steps', steps);
-    part(0.9, 1, 60);
+    part(0.9, 0.94, 40);
+    const limits = {},
+      last = steps.rows.at(-1),
+      kinds = new Set(bought(today, last.cfg, f.price).map(x => x.key));
+    for (const kind of Object.keys(MACHINES)) if (kinds.has(kind)) limits[kind] = await limit(kind, last);
+    part(0.94, 1, 60);
     const risks = await troubles();
-    return { today, mine, free, years, asIs, steps, once, people, yours, risks, f };
+    return { today, mine, free, years, asIs, steps, once, people, yours, risks, limits, f };
 
     // What the plan is worth when the world turns out differently.
     async function troubles() {
