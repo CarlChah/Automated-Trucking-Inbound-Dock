@@ -128,7 +128,7 @@ export function sitesSheet(list, budget) {
       'Money to buy $',
       'Better off after five years $',
       "The same in today's money $",
-      'Most money out at once $',
+      'Most you are behind at any time $',
       'Pays back in years',
       'First steps',
       'Model against its own times',

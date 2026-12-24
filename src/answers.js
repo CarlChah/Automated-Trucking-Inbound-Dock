@@ -12,11 +12,13 @@ const mins = m =>
 const trucks = n => `${n} ${n === 1 ? 'truck' : 'trucks'}`;
 const cap = s => s[0].toUpperCase() + s.slice(1);
 
+// at: how far along a step in its list is, in words
 export const QUESTIONS = {
   ready: {
     name: 'Can my site take driverless trucks?',
     short: 'Driverless trucks',
     text: 'Raises their share step by step and finds what has to change.',
+    at: v => `${v}% driverless`,
     start: 'today',
     view: 'gate',
   },
@@ -38,6 +40,7 @@ export const QUESTIONS = {
     name: 'How many trucks a day can it take?',
     short: 'Trucks a day',
     text: 'Adds trucks until something breaks, and lists what to add next.',
+    at: v => `${v} ${v === 1 ? 'truck' : 'trucks'} a day`,
     start: 'hub',
     view: 'overview',
   },
@@ -45,6 +48,7 @@ export const QUESTIONS = {
     name: 'Can it send loads out too?',
     short: 'Loads out',
     text: 'Loads the emptied trailers again, until the doors run out.',
+    at: v => `${v}% loaded again`,
     start: 'hub',
     set: { outbound: 40 },
     view: 'doors',
@@ -71,6 +75,16 @@ export const QUESTIONS = {
     view: 'inside',
   },
 };
+
+// The changes of an answer, together per point where they are needed: [{ v, list }]
+export function stepsBy(steps) {
+  const groups = [];
+  for (const s of steps) {
+    if (groups.length && groups.at(-1).v === s.v) groups.at(-1).list.push(s);
+    else groups.push({ v: s.v, list: [s] });
+  }
+  return groups;
+}
 
 /* ---------- how far can it go ---------- */
 export async function askGrowth(at, cfg, { values, from, targets = TARGETS, ...more }) {

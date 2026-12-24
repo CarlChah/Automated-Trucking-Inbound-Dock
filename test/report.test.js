@@ -14,7 +14,7 @@ const base = {
   date: 'December 23, 2026',
   answers: {
     ready: { title: 'Yes', text: 'It works.', good: true },
-    grow: { title: 'It can take 50', text: 'More.', good: false, steps: [{ text: 'Add 1 door' }] },
+    grow: { title: 'It can take 50', text: 'More.', good: false, steps: [{ v: 60, text: 'Add 1 door' }] },
   },
 };
 
@@ -24,7 +24,7 @@ test('the report holds the answers, the changes and the numbers', () => {
     'Driverless hub',
     '1 of 2 answers are good',
     'It can take 50',
-    '<li>Add 1 door</li>',
+    '<li><b>60 trucks a day:</b> Add 1 door</li>',
     '48 min',
     'planning figures, not quotes',
   ])
