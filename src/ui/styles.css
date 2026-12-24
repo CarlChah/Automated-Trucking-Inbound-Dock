@@ -1933,9 +1933,9 @@ body:is([data-mode='improve'], [data-mode='case']) {
   background: none;
   box-shadow: inset 0 0 0 1px var(--line);
 }
-.way.is-near .legs,
-.way.is-rare .legs {
-  opacity: 0.5;
+.way.is-near .legs i,
+.way.is-rare .legs i {
+  opacity: 0.45;
 }
 @media (max-width: 1000px) {
   .way {

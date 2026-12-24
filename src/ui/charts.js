@@ -446,7 +446,14 @@ export function lines(box, xs, series, { xLabel = v => v, yLabel = v => v, targe
       ),
     ),
   );
-  return s('svg.chart', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img' }, g);
+  const says = ends.map(
+    ({ q }) => `${q.name}: ${yLabel(q.values.find(v => v != null))} to ${yLabel(q.values[tip(q)])}`,
+  );
+  return s(
+    'svg.chart',
+    { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img', 'aria-label': says.join('. ') || 'No values yet' },
+    g,
+  );
 }
 
 // Every simulated day as a dot on one line, with the usual range as a band.
