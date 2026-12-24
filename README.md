@@ -44,7 +44,10 @@ They are made up, and typical. You find them under **Start from**.
 
 Drop in the file your yard, dock or warehouse system exports. A plain gate log is enough, and it stays in your browser.
 
-![The made-up month: when trucks wait, how many are on site, and one carrier that is held more often than others at the same hours](docs/today.jpg)
+| | |
+|---|---|
+| ![The made-up month: when trucks wait, how many are on site, and one carrier that is held more often than others at the same hours](docs/today.jpg) | ![Every truck of one day as a block in the hour it is booked, before and after four calls](docs/day.jpg) |
+| **Your trucks today:** what the file says before anything is simulated | **Plan one day:** four calls tonight take 16 trucks that stay too long down to 7 |
 
 1. **Your trucks today.** When trucks wait, what that costs, and which carriers are slower than their hours explain. Nothing is simulated yet.
 2. **The model learns your site.** It finds the crews and the gate time that give your times, and checks itself on days it has not seen.
