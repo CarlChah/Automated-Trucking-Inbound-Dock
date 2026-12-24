@@ -1,0 +1,42 @@
+# Use your own data
+
+[Handoff](../README.md) · [The business case](business-case.md) · [Everything it does](guide.md) · [Numbers and limits](numbers.md) · [Fleet Link](fleet-link.md)
+
+Click **Your data** and drop in an Excel or CSV file with one row per truck. The file your yard, dock or warehouse system exports should load as it is: the usual column names are known in English, French and Spanish, times can be `7:30 AM`, `07:30`, `0730` or `7h30`, and a plain gate log works too. You see which column was taken for what, every row is checked, and what had to be assumed is said. The file stays in your browser.
+
+| Column | Needed | What it is |
+|---|---|---|
+| Appointment | Yes | Booked arrival time, such as `07:30` or `2026-11-16 07:30`. Without it, the actual arrival counts as booked |
+| Pallets | Useful | Pallets on the trailer, 1 to 30. Without it, every truck counts with 22 |
+| Date | | Day of the appointment. With several days you can watch a typical day or the busiest one |
+| Actual arrival | Useful | When the truck really checked in. It replaces the random early and late arrivals |
+| Departure | Useful | When the truck left the site. With the actual arrival it lets Handoff check its model against your site |
+| Truck or load ID | | Rows with the same ID on the same day are added up as one truck |
+| Carrier | | Trucking company |
+| Trailer type | | `dry`, `refrigerated` or `floor-loaded` |
+| Live or drop | | `live` if the driver waits, `drop` if the trailer is left |
+| Driverless | | `yes` or `no` |
+| Status | | Bookings that were cancelled or missed are left out |
+| Site | | Which of your sites the truck came to, if there are several |
+
+A file can cover up to a year. Days with less than half of the usual trucks, such as weekends, are left out when Handoff plans, and the days it simulates come from the whole file. A template with these columns is in the tool.
+
+## Your trucks today
+
+A file with real arrivals and departures has answers in it before anything is simulated. The first page after the upload shows how many trucks stay past free time and what that costs, at which hours of which days, how many trucks are on site at once, and what to do with it.
+
+![The made-up month: a map of the week with the hours when trucks wait, the trucks on site through the day, and one carrier that is held more often than others at the same hours](today.jpg)
+
+A carrier that always comes at ten waits longer because of ten o'clock. So each carrier is put next to the other trucks that came at the same hours, and only a difference that is almost certainly not chance is named. The page prints on one sheet, and the carriers go to a spreadsheet. **Get answers**, then **Your trucks today** has a made-up month to try it with.
+
+## Does the model behave like your site?
+
+A plan is only as good as the model behind it. When the file says when each truck really came and left, Handoff looks for the crews, their speed and the time at the gate that give the same times on site. It uses every other day for that, and then compares itself with your trucks on days it has not used.
+
+![The check with the made-up week: time on site in the file next to time on site in the model, and the site it found](match.jpg)
+
+It says so when the model does not fit, or when it is right on average but does not know which trucks take long. The site it found can be used as today's site in the business case.
+
+No file at hand? **Your data** has a made-up week at a busy site to try it with.
+
+With several sites in the file, [the ranking](business-case.md#which-site-first) says which one to get ready first. After a change at the site, [the comparison](business-case.md#did-it-work) says if it worked.
