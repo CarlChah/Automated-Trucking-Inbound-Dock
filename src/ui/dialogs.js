@@ -161,7 +161,9 @@ export function dataDialog({ data, sample, use, clear }) {
           h(
             'b',
             icon('alert', 16),
-            r.used ? `${r.skipped} rows were left out. The rest can be used.` : 'The file cannot be used yet.',
+            r.used
+              ? `${r.skipped === 1 ? '1 row was' : `${r.skipped} rows were`} left out. The rest can be used.`
+              : 'The file cannot be used yet.',
           ),
           h(
             'ul',

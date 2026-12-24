@@ -6,6 +6,7 @@ import { clock } from '../time.js';
 import { minutes } from './dom.js';
 
 const SHOWN = 0.35; // how much of the unloading is played
+const AWAY = 1.2; // min after the gate that a leaving truck is still worth watching
 const HOLD = 1.4; // seconds a step stays on screen after its last moment
 
 // make: returns a fresh simulation of the day on screen. from: the time now. → { id, steps } or null when no truck fits.
@@ -18,7 +19,10 @@ export function planTour(make, from) {
       vans = run.lastMile.vans
         .filter(v => v.tl.out && !v.empty && v.freight?.some(f => f.key === u.key))
         .sort((a, b) => a.tl.start - b.tl.start);
-    return vans.find(v => v.tl.start > box.start + box.need * SHOWN + 5) ?? vans[vans.length - 1];
+    const later = vans.filter(v => v.tl.start > box.start + box.need * SHOWN + 5);
+    // not one that backs in while the truck itself drives off, because the tour can only watch one of them
+    const apart = v => !u.tl.out || v.tl.start - 1 > u.tl.out + AWAY || v.tl.start < u.tl.out - 1;
+    return later.find(apart) ?? later[0] ?? vans[vans.length - 1];
   };
 
   const rank = u => {

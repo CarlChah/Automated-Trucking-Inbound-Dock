@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
 import { DEFAULTS, SETUPS } from '../src/config.js';
 import { report } from '../src/ui/report.js';
 
@@ -41,3 +42,13 @@ test('names from an uploaded file cannot add markup to the report', () => {
 
 test('a site without vans leaves the van settings out', () =>
   assert.ok(!report({ ...base, cfg: { ...base.cfg, lastMile: 0 } }).includes('Van bays')));
+
+test('the page never turns text into markup, so names in an uploaded file stay names', () => {
+  const dir = new URL('../src/ui/', import.meta.url);
+  for (const f of readdirSync(dir).filter(f => f.endsWith('.js')))
+    assert.doesNotMatch(
+      readFileSync(new URL(f, dir), 'utf8'),
+      /\b(innerHTML|outerHTML|insertAdjacentHTML|createContextualFragment|srcdoc)\b|document\.write/,
+      f,
+    );
+});

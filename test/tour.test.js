@@ -82,3 +82,13 @@ test('a truck on the highway slows down as it comes closer and is at the gate on
   }
   assert.ok(speed < 420);
 });
+
+test('the tour shows the van from before it backs in, also when the truck leaves at that time', () => {
+  for (const [name, set] of Object.entries(SETUPS))
+    for (let seed = 1; seed <= 6; seed++) {
+      const c = { ...DEFAULTS, ...set.set },
+        tour = planTour(maker(c, name === 'dark' ? 2020 + seed : seed), 600),
+        van = tour.steps.find(s => s.title === 'Into the van');
+      assert.ok(!van || van.t1 - van.t0 > 2, `${name}, day ${seed}: ${van?.t1 - van?.t0} min`);
+    }
+});

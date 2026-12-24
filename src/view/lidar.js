@@ -13,13 +13,14 @@ const COLUMNS = 84,
   RINGS = 48,
   HIGH = 30; // points around one slice, rings on the ground, rows above them
 
-// one over the distance is linear across a flat surface, so it can be blended between pixels
+// One over the distance is linear across a flat surface, so it can be blended between pixels. The second value is how squarely
+// the laser hits. A sliver of a surface has no direction, and dividing by zero there would light up the whole picture.
 const depth = new THREE.ShaderMaterial({
   side: THREE.DoubleSide,
   vertexShader:
     '#include <common>\nvarying vec3 at; void main(){\n#include <begin_vertex>\n#include <project_vertex>\nat = mvPosition.xyz; }',
   fragmentShader:
-    'varying vec3 at; void main(){ vec3 n = normalize(cross(dFdx(at), dFdy(at))); gl_FragColor = vec4(1.0 / max(0.5, -at.z), abs(dot(n, normalize(at))), 0.0, 1.0); }',
+    'varying vec3 at; void main(){ vec3 n = cross(dFdx(at), dFdy(at)); float size = length(n); gl_FragColor = vec4(1.0 / max(0.5, -at.z), size > 1e-9 ? abs(dot(n / size, normalize(at))) : 0.5, 0.0, 1.0); }',
 });
 
 export class Lidar {
