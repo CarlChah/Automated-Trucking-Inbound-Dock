@@ -91,7 +91,8 @@ export async function askDay(
     const late = here.trucks.filter(t => t.chance > 0.1).map(t => t.appt),
       // a truck that comes after the last one that waits, or long before the first, is in nobody's way
       near = t => t.appt <= Math.max(...late) + 30 && t.appt >= Math.min(...late) - 240;
-    if (late.length && here.held >= 1.5) list = await rank(trucks.filter(t => !keep.has(t.id) && near(t)), path[0]); // prettier-ignore
+    const full = here.held > trucks.length / 2; // then a few calls change nothing, and neither does one more crew
+    if (!full && late.length && here.held >= 1.5) list = await rank(trucks.filter(t => !keep.has(t.id) && near(t)), path[0]); // prettier-ignore
     while (list.length && path.length <= most) {
       const first = [];
       for (const t of list.slice(0, large ? 3 : 4))
@@ -121,7 +122,7 @@ export async function askDay(
       after = steps[end];
     // the other way out: one more crew for eight hours, at the best hour, and no calls
     let extra = null;
-    if (cfg.crews && now.held > 0.5) {
+    if (!full && cfg.crews && now.held > 0.5) {
       const crews = rosterOf(cfg) ?? wholeShift(cfg);
       for (let h = 0; h <= (cfg.shiftHours === 24 ? 23 : cfg.shiftHours - 8); h++) {
         const start = (cfg.shiftStart + h) % 24,
@@ -137,6 +138,7 @@ export async function askDay(
       }
     }
     return {
+      full,
       extra,
       now,
       after,

@@ -22,7 +22,8 @@ export function laneWords(lanes, t, steps) {
   const [a, b, c] = t.go.map(l => l.name),
     asked = lanes.filter(l => l.fit === 'ask').length,
     first = steps[0],
-    takes = siteTakes(steps);
+    takes = siteTakes(steps),
+    full = !first.k.finished || held(first.k) > 80;
   if (!t.go.length)
     return asked
       ? {
@@ -38,15 +39,18 @@ export function laneWords(lanes, t, steps) {
   const longest = t.go.reduce((x, l) => (l.sooner > x.sooner ? l : x));
   return {
     good: true,
+    full,
     title: `Start with ${a}${b ? `, then ${b}${c ? ` and ${c}` : ''}` : ''}`,
     text: `${t.go.length} of ${lanes.length} routes suit a truck without a driver: ${count(t.loads)} of ${count(t.of)} loads a week.${
       longest.sooner >= 1
         ? ` From ${longest.name}, freight arrives ${whole(longest.sooner)} hours sooner, because nobody has to stop and rest.`
         : ''
     } ${
-      !takes.routes
-        ? `This site has to change first: with ${a}, ${takes.why}.`
-        : `This site takes ${takes.all ? 'all of them' : takes.routes === 1 ? 'the first one' : `the first ${takes.routes}`} without changes, and trucks held past free time go from ${held(first.k)}% to ${held(takes.step.k)}%.`
+      full
+        ? 'The site in Set up is too small for these trucks, so make it like yours before you look at what the routes do to it.'
+        : !takes.routes
+          ? `This site has to change first: with ${a}, ${takes.why}.`
+          : `This site takes ${takes.all ? 'all of them' : takes.routes === 1 ? 'the first one' : `the first ${takes.routes}`} without changes, and trucks held past free time go from ${held(first.k)}% to ${held(takes.step.k)}%.`
     }`,
   };
 }
@@ -265,22 +269,31 @@ export async function lanesPage(page) {
                   'div',
                   h(
                     'b',
-                    takes.all
-                      ? 'Your site takes all of them'
-                      : `Get the site ready ${takes.routes ? `after the first ${takes.routes === 1 ? 'one' : takes.routes}` : 'first'}`,
+                    v.full
+                      ? 'Make the site like yours'
+                      : takes.all
+                        ? 'Your site takes all of them'
+                        : `Get the site ready ${takes.routes ? `after the first ${takes.routes === 1 ? 'one' : takes.routes}` : 'first'}`,
                   ),
                   h(
                     'span',
-                    takes.all
-                      ? `A day costs ${big(Math.abs(last.k.cost - steps[0].k.cost))} ${last.k.cost > steps[0].k.cost ? 'more here, for the people who connect the trailers and check the trucks. Set that against the price of the trip' : 'less here'}.`
-                      : `With more of them it gets worse again: ${takes.why}.`,
+                    v.full
+                      ? 'Then this page can say how many routes it takes. Doors, stalls and crews are in Set up.'
+                      : takes.all
+                        ? `A day costs ${big(Math.abs(last.k.cost - steps[0].k.cost))} ${last.k.cost > steps[0].k.cost ? 'more here, for the people who connect the trailers and check the trucks. Set that against the price of the trip' : 'less here'}.`
+                        : `With more of them it gets worse again: ${takes.why}.`,
                   ),
-                  takes.all
-                    ? null
-                    : h(
+                  v.full
+                    ? h(
                         'div',
-                        button('What to change', () => app.answer('ready'), { cls: 'small', ico: 'target' }),
-                      ),
+                        button('Set up', () => app.mode('setup'), { cls: 'small', ico: 'tune' }),
+                      )
+                    : takes.all
+                      ? null
+                      : h(
+                          'div',
+                          button('What to change', () => app.answer('ready'), { cls: 'small', ico: 'target' }),
+                        ),
                 ),
               ),
               last.anyHour

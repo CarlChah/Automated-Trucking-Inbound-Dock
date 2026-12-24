@@ -49,11 +49,13 @@ export function dayWords(r, { target, free, slow }) {
     text: [
       calls
         ? `Too long is more than ${past(free)}. The day then costs ${money(r.saves)} less.`
-        : good
-          ? 'No call would make the day better.'
-          : r.extra
-            ? 'Moving single trucks does not help, but more hands do.'
-            : 'Moving single trucks does not help. The day is too full, or it lacks people or doors.',
+        : r.full
+          ? 'The site in Set up is too small for this day. Give it the doors, the crews and the hours of your own site first.'
+          : good
+            ? 'No call would make the day better.'
+            : r.extra
+              ? 'Moving single trucks does not help, but more hands do.'
+              : 'Moving single trucks does not help. The day is too full, or it lacks people or doors.',
       slow.length
         ? `${slow.length === 1 ? 'One truck takes' : `${WORDS[slow.length] ?? slow.length} trucks take`} that long to unload at any hour.`
         : '',
@@ -129,6 +131,23 @@ export async function dayPage(page) {
     before = h('div.dots'),
     after = h('div.dots'),
     tries = n => `${Math.round(n * r.tries)} of ${r.tries}`;
+  if (r.full)
+    other.push(
+      h(
+        'li',
+        h(
+          'div',
+          h('b', 'Make the site like yours'),
+          h('span', app.dated() ? 'Your file has real times, so Handoff can find the crews and the gate time.' : 'Doors, stalls, crews and the hours they work are in Set up.'), // prettier-ignore
+          h(
+            'div',
+            app.dated()
+              ? button('Set the model up like my site', () => app.openMatch(), { cls: 'small', ico: 'check' })
+              : button('Set up', () => app.mode('setup'), { cls: 'small', ico: 'tune' }),
+          ),
+        ),
+      ),
+    );
   if (slow.length)
     other.push(
       h(
