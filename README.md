@@ -40,6 +40,12 @@ They are made up, and typical. You find them under **Start from**.
 | **A trucking company** with 26 of its own trucks a day on a 280-mile route | Drivers have to rest, and an hour at the site is an hour off the road | 15 driverless trucks do the work of 25, if the site lets them go quickly. Getting it ready takes $2.3M and pays back in 1.6 years |
 | **A terminal operator** that handles 40 trucks a day for others | Driverless fleets ask for a price, and nobody knows what a truck costs | $235 a truck today. $134 pays for staff, fees and the whole plan |
 
+## Which loads go first
+
+It starts with a few routes, not with the whole site. A driver has to rest on a long one, a driverless truck does not. Handoff puts the routes in order, says how many your site can take, and writes the sheet that asks carriers for prices.
+
+![Eight routes in order, each with the hours on the road with a driver and without, and the trucks it takes](docs/lanes.jpg)
+
 ## Your own trucks
 
 Drop in the file your yard, dock or warehouse system exports. A plain gate log is enough, and it stays in your browser.

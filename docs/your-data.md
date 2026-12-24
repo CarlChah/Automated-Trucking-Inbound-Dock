@@ -16,6 +16,8 @@ Click **Your data** and drop in an Excel or CSV file with one row per truck. The
 | Trailer type | | `dry`, `refrigerated` or `floor-loaded` |
 | Live or drop | | `live` if the driver waits, `drop` if the trailer is left |
 | Driverless | | `yes` or `no` |
+| From | | Where the load comes from: a place, a supplier or a route |
+| Miles | | How far that is, one way. Kilometers if the header says so |
 | Status | | Bookings that were cancelled or missed are left out |
 | Site | | Which of your sites the truck came to, if there are several |
 
@@ -38,6 +40,16 @@ The other pages are about how a site is run. This one is about tomorrow. Handoff
 Then it looks for the few trucks that are in everybody's way. On the first sample day at the conventional site, four calls take the trucks that stay too long from 16 to 7 out of 40. The truck to call is not always one that waits: sometimes it is the one that holds up the others. A carrier says no? **It cannot move** looks for another truck. A driverless truck needs no call: it gets its new slot over the fleet link. Next to the calls it says what one more crew would do, from when to when, and what the day then costs. Trucks that take too long to unload at any hour are listed too, with what to ask for instead.
 
 **Day sheet** prints every truck with its time, door and unloading, and has room to write down when each one came and left. That list is the file that "Your trucks today" reads.
+
+## Which loads go first?
+
+Nobody makes a whole site driverless in one day. It starts with a few routes, and this page says which ones.
+
+![Eight routes in order, each with the hours on the road with a driver and without, and the trucks it takes](lanes.jpg)
+
+A driver has to stop for ten hours after eleven at the wheel. So a load from 780 miles away takes 25 hours with a driver and 14 without, and the route needs 10 trucks and not 18. Handoff puts the routes with the most hours at the wheel first. Routes under 150 miles keep their driver: they are mostly streets, and the driver is home at night. Then it runs your site while one route after the other changes over, and says how many it can take before something has to change.
+
+No miles in the file? Type them in on the page. **Ask for prices** makes a sheet to send to carriers that run driverless trucks: your routes, what your site offers, and eight things to ask. It says nothing about what a load should cost, because nobody publishes that yet. What it does show you is how much driver pay is in those miles today.
 
 ## Does the model behave like your site?
 
