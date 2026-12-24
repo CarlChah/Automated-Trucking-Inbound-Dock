@@ -248,10 +248,9 @@ export function dataDialog({ data, sample, cfg, use, clear }) {
           ),
         h(
           'div.row.end',
-          canMatch(r.days) &&
-            h('p.note', 'This file says when trucks came and left. The next step checks the model against that.'),
+          canMatch(r.days) && h('p.note', 'This file has real times. You see next what it says about your trucks.'),
           button(
-            canMatch(r.days) ? 'Use it and check the model' : 'Use this data',
+            'Use this data',
             () => {
               closeDialog();
               use({ table, map, name, pick, days: r.days, day: chosen, madeUp: !!table.madeUp });

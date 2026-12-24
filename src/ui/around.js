@@ -58,7 +58,7 @@ const STOPS = [
   },
   {
     title: 'Get the answer',
-    text: '"All answers" runs every question for your site and makes a report you can download. Each tab shows one of them, with what to change. One click uses the changes.',
+    text: '"All answers" runs every question for your site and makes a report you can download. Each tab shows one of them, with what to change. "Your trucks today" is what your own gate log already says.',
     at: '#improve-tabs',
     go: a => a.mode('improve'),
   },
