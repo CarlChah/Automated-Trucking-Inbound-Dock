@@ -90,3 +90,14 @@ test('doing nothing costs what the site costs today, and what is free buys nothi
     assert.equal(/trucks you no longer need/.test(words), key === 'carrier');
   }
 });
+
+test('doing nothing gets worse with more driverless trucks, because nobody drops a trailer for them yet', async () => {
+  for (const key of Object.keys(BUSINESSES)) {
+    const c = await caseOf(key),
+      held = c.asIs.map(heldIn);
+    assert.equal(BUSINESSES[key].cfg.share, 0);
+    assert.equal(c.today.avMode, 'door');
+    assert.ok(held.at(-1) > held[0] + 5, `${key}: ${held}`);
+    assert.ok(heldIn(c.steps.rows.at(-1)) < held.at(-1), key);
+  }
+});

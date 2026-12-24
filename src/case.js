@@ -477,7 +477,10 @@ export async function makeCase(
   try {
     const mine = f.start === 'mine' || (f.start === 'auto' && !automated(cfg)),
       zero = { i: -1, share: 0, volume: trucks(0) },
-      start = mine ? { ...cfg } : staffedSite(cfg, daysAt(zero.volume)),
+      // where no driverless truck comes yet, nobody drops a trailer for one either: that is a step of the plan
+      start = !mine
+        ? staffedSite(cfg, daysAt(zero.volume))
+        : { ...cfg, ...(cfg.share ? {} : { avMode: 'door', aroundClock: false }) },
       now = mine && unknown.length ? await staffed(start, zero, false, 6, unknown) : await look(start, zero),
       lean = await staffed(now.cfg, zero);
     // Start from a site with no more people than it needs, so that robots do not get the credit for what a change of shift would do.
