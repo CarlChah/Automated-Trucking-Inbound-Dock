@@ -287,7 +287,9 @@ export class Sites {
           h(
             'div.beam',
             { 'aria-hidden': 'true' },
-            h(`i${s.m.net < 0 ? '.minus' : ''}`, { style: { left: 0, width: `${(100 * Math.abs(s.m.net)) / top}%` } }),
+            h(`i${s.m.net < 0 ? '.minus' : ''}`, {
+              style: { left: 0, width: `${s.m.put ? (100 * Math.abs(s.m.net)) / top : 0}%` },
+            }),
           ),
           h(
             'span',

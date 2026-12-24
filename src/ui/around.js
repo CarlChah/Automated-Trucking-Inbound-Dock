@@ -18,6 +18,15 @@ const STOPS = [
     },
   },
   {
+    title: 'Or start with a business',
+    text: 'A grocer, a trucking company and a terminal operator. All three are made up, and each has a problem. Pick one, press "Get the answer", then see its case under "Make the case".',
+    at: '#setup-body',
+    go: a => {
+      a.mode('setup');
+      a.step('start');
+    },
+  },
+  {
     title: 'Make it your site',
     text: 'Go through the steps to change trucks, doors, robots, security and costs. The 3D view follows. With "Your data" at the top you can load your own receiving file instead.',
     at: '#setup-tabs',

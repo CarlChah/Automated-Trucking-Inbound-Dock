@@ -405,18 +405,22 @@ export async function makeCase(
   // Nothing is bought: fewer trucks in the busy hours, and each year the number of people that suits it. → rows, or null when that does not help
   const free = async () => {
     const limits = cfg.cap ? [] : limitsFor(daysAt(years[0].volume), today),
+      team = ROLES.filter(r => r !== 'yardTractors'), // those are bought
       out = [];
     let best = null;
     for (const cap of limits) {
-      const r = await staffed({ ...today, cap }, years[0], true, 3);
+      const r = await staffed({ ...today, cap }, years[0], true, 3, team);
       if (!best || r.worth < best.worth - 1000) best = r;
     }
     if (!best) return null;
     let c = best.cfg;
     for (const y of years) {
-      const same = await staffed(c, y),
-        more = c.cap < RANGES.cap[1] ? await staffed({ ...same.cfg, cap: c.cap + 1 }, y, true, 2) : null,
-        next = more && more.worth < (await look(same.cfg, y, {}, true)).worth ? await staffed(more.cfg, y) : same;
+      const same = await staffed(c, y, false, 6, team),
+        more = c.cap < RANGES.cap[1] ? await staffed({ ...same.cfg, cap: c.cap + 1 }, y, true, 2, team) : null,
+        next =
+          more && more.worth < (await look(same.cfg, y, {}, true)).worth
+            ? await staffed(more.cfg, y, false, 6, team)
+            : same;
       out.push(next.worth < same.worth ? next : same);
       c = out.at(-1).cfg;
     }
@@ -476,11 +480,13 @@ export async function makeCase(
       start = mine ? { ...cfg } : staffedSite(cfg, daysAt(zero.volume)),
       now = mine && unknown.length ? await staffed(start, zero, false, 6, unknown) : await look(start, zero),
       lean = await staffed(now.cfg, zero);
-    // Start from a site with the people it needs, no more and no less, so that robots do not get the credit for what a change of shift would do.
-    today = lean.cfg;
+    // Start from a site with no more people than it needs, so that robots do not get the credit for what a change of shift would do.
+    // A real site with too few people stays as it is: doing nothing costs what it costs today, and the plan has to pay for the people it adds.
+    const thin = mine && now.k.finished && lean.run.total > now.run.total;
+    today = thin ? now.cfg : lean.cfg;
     rows.clear();
     const other = lean.run.total < now.run.total * 0.98 || off(now.miss) > off(lean.miss) + 0.05,
-      first = mine && now.k.finished && other ? { before: now, after: lean, found: unknown.length > 0 } : null;
+      first = mine && now.k.finished && other && !thin ? { before: now, after: lean, found: unknown.length > 0 } : null;
     for (const y of years) {
       const r = await look(today, y);
       asIs.push(r.k.finished ? r : await staffed(today, y)); // a dock that cannot finish its day has to hire
@@ -513,7 +519,7 @@ export async function makeCase(
     for (const kind of Object.keys(MACHINES)) if (kinds.has(kind)) limits[kind] = await limit(kind, last);
     part(0.94, 1, 60);
     const risks = await troubles();
-    return { today, mine, free: first, years, asIs, steps, once, people, booked, yours, risks, limits, f };
+    return { today, mine, free: first, years, asIs, steps, once, people, booked, yours, risks, limits, targets, f };
 
     // What the plan is worth when the world turns out differently.
     async function troubles() {

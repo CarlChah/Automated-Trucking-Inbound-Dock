@@ -211,12 +211,12 @@ export const SETUPS = {
   },
   lane: {
     name: 'First driverless lane',
-    text: 'Four in ten trucks come without a driver. They plan their arrival with the site and wait at a door.',
+    text: 'Four in ten trucks come without a driver, and wait at a door.',
     set: { ...STAFFED, share: 40, avMode: 'door', aroundClock: false, link: true, autoGate: true },
   },
   hub: {
     name: 'Driverless hub',
-    text: 'Most trucks drop a trailer day or night. The yard drives itself and robots work beside a small crew.',
+    text: 'Most trucks drop a trailer, the yard drives itself, and robots help a small crew.',
     set: {
       share: 80,
       avMode: 'drop',
@@ -241,7 +241,7 @@ export const SETUPS = {
   },
   dark: {
     name: 'Lights-out hub',
-    text: 'No drivers and nobody on the floor. Trucks, yard, robots and delivery vans all run themselves, day and night.',
+    text: 'No drivers and nobody on the floor. Everything runs itself, day and night.',
     set: {
       share: 100,
       avMode: 'drop',

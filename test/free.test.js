@@ -60,6 +60,24 @@ test('a limit holds in every hour as long as all trucks fit under it', () => {
   assert.ok(Math.max(...full) - Math.min(...full) <= 1, full.join());
 });
 
+test('"at most 3 trucks an hour" is true in every hour of every day', async () => {
+  for (const cfg of [
+    { ...today, volume: 52, pattern: 'twin' },
+    { ...today, volume: 58 },
+    { ...today, volume: 45, pattern: 'night', shiftHours: 24 },
+  ]) {
+    const list = days(3, cfg.volume, cfg.pattern),
+      caps = limitsFor(list, cfg),
+      { both } = await askFree(list, cfg);
+    assert.ok(caps.length && both.cfg.cap);
+    for (const site of [...caps.map(cap => ({ ...cfg, cap })), both.cfg])
+      for (const d of list) {
+        const most = Math.max(...hourly([d], site));
+        assert.ok(most <= site.cap, `${cfg.pattern}: ${most} trucks in an hour, not ${site.cap}`);
+      }
+  }
+});
+
 test('the same trucks come with and without a limit', () => {
   const { base } = days(1)[0],
     a = applyMix(base, today),

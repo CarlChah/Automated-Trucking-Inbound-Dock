@@ -14,21 +14,22 @@ Handoff simulates that site. Trucks arrive day and night, prove who they are, dr
 
 ![Make the case: five years next to doing nothing, with what to buy in each year](docs/case.jpg)
 
-The last step is called **Make the case**. You say how fast driverless trucks will come. Handoff then simulates the next five years, tries every purchase in every year, and keeps those that earn back their price.
+The last step is called **Make the case**. You say who you are and how fast driverless trucks will come. Handoff then simulates the next five years, tries every purchase in every year, and keeps those that earn back their price.
 
 With the default inputs, for a conventional site with 40 trucks a day that goes from 5% to 70% driverless:
 
 | | Keep it as it is | What is free | People and doors | **Step by step** | All at once |
 |---|---:|---:|---:|---:|---:|
 | Money to buy | $0 | $0 | $322k | **$3.3M** | $3.3M |
-| To run it for five years | $14M | $13M | $16M | **$7.0M** | $5.1M |
-| Better off after five years | | $803k | -$2.1M | **$3.8M** | $5.7M |
+| To run it for five years | $14M | $14M | $16M | **$7.0M** | $5.1M |
+| Cost of each truck it handles | $214 | $210 | $246 | **$157** | $128 |
+| Better off after five years | | $274k | -$2.1M | **$3.8M** | $5.7M |
 | Pays back in | | | Not in five years | **3.0 years** | 2.0 years |
 | Most money out at once | $0 | $0 | $2.1M | **$1.9M** | $3.3M |
 | Trucks held past free time, year 5 | 43% | 23% | 9% | **7%** | 7% |
 
 - **Doing nothing has a price.** Running costs rise from $2.7M to $3.0M a year, and by year 5 almost half of the trucks wait past their free time.
-- **It starts with what is free.** Fewer trucks in the busy hours, and the number of people that suits that, save $803,000 before anything is bought. The plan is still worth $3.0M more than a site that has done this. [More below](#what-can-you-fix-for-free).
+- **It starts with what is free.** Fewer trucks in the busy hours, and the number of people that suits that, save $274,000 before anything is bought. The plan is still worth $3.5M more than a site that has done this. [More below](#what-can-you-fix-for-free).
 - **Most of the plan does not depend on driverless trucks.** Seven of nine steps are worth it even if none ever come. The other two are marked, with the share of driverless trucks from which they pay.
 - **It says what could go wrong.** Trucks come two years late, everything costs half more, robots work a quarter slower: the plan still pays. If only half of the staff saving comes true, it ends $51,000 short.
 - **It says how wrong it can be.** For each machine it shows the slowest it may work and the most it may cost before the plan is better off without it. That is the number to get into a contract.
@@ -37,6 +38,22 @@ With the default inputs, for a conventional site with 40 trucks a day that goes 
 - **It says which site goes first.** With the trucks of several sites in one file, it makes a plan for each and shows where a limited amount of money does the most. [More below](#which-site-first).
 - **You take it to the meeting.** One click makes a business case that prints on three pages: the answer, the options, the risks, the next steps and where every figure is from. A spreadsheet has every option and year, and a link opens the same case with the same prices on somebody else's computer.
 - **You can start on Monday.** The next steps come with two drafts, filled in from the plan: a request for a price for suppliers, and terms for the handoff with the trucking company. The request leaves out what you would pay at most.
+
+### Three businesses to try it with
+
+They are made up, and typical. Each one has a problem, a site and a question. You find them under **Start from**.
+
+![The step "Start from": a grocer, a trucking company and a terminal operator, each with a problem](docs/businesses.jpg)
+
+| | The problem | The first answer | The five-year case |
+|---|---|---|---|
+| **A grocer** with 52 trucks a day, most of them cold | One truck in three is held past two hours, and the carriers send the bill | Another time for 10 trucks a day, one crew more and one sorter less take it from 33% to 7%, and save $460 a day. Nothing is bought | $3.7M in, back in 2.5 years |
+| **A trucking company** with 26 of its own trucks a day on a 280-mile route | Drivers have to rest, and an hour at the site is an hour off the road | 15 driverless trucks do the work of 25 | $2.6M in, back in 1.7 years |
+| **A terminal operator** that handles 40 trucks a day for others | Driverless fleets ask for a price, and nobody knows what a truck costs | $225 a truck as the site runs today | $145 a truck pays for staff, fees and the whole plan in five years. Rent and profit come on top |
+
+The costs follow from who you are. A shipper pays the fee when a truck is held too long. A carrier pays for every hour its trucks spend on site. A terminal operator also gets the least it should charge.
+
+![The case of the terminal operator: what a truck costs today, and what to charge at least](docs/terminal.jpg)
 
 Prices are planning figures, not quotes. Each one shows its source or says that it is an assumption, and each one can be changed.
 
@@ -70,7 +87,7 @@ The same 40 trucks a day through four sites, averaged over ten simulated days wi
 ## What you can do
 
 - **Start with a question.** Can my site take driverless trucks? What can I fix for free? Do careful trucks cause a jam? How many trucks a day can it take? Can it send loads out too? How many trucks does the route need? Does it survive a bad day? What is the cheapest way to run it?
-- **Set up the site** in short steps: trucks, how carefully they drive, security, doors and yard, last mile, robots and people, bad days, speeds and costs. Four ready-made sites get you started.
+- **Set up the site** in short steps: trucks, how carefully they drive, security, doors and yard, last mile, robots and people, bad days, speeds and costs. Three made-up businesses and four ready-made sites get you started.
 - **Watch it run.** Every truck drives a real route: through the gate, across the yard, backing into a door. Vans load and leave on the other side of the building. Go to any minute of the day.
 - **See what a truck sees.** Click any vehicle and open its camera or its laser scanner. A panel says what it is doing, why, and which risks it is watching: people on foot, vehicles close by, the weather, the fleet link.
 - **See the traffic.** Colour on the ground shows where vehicles drove, where they stopped for people and where they waited for a clear path.
@@ -84,7 +101,7 @@ The same 40 trucks a day through four sites, averaged over ten simulated days wi
 - **Share a report.** One file with a picture of your site, the answers and the numbers. It opens in any browser and prints on three pages.
 - **Pick your numbers.** The dashboard shows six at a time, with ready-made sets for the whole site, doors, last mile, yard and money.
 
-New here? **Show me around** explains the page in eight stops. The 3D view shows full detail wherever the computer keeps up. Where it cannot, it times one picture, gives up just enough detail to run smoothly, and brings it back when there is room. The gem button above the view fixes the detail at full or light.
+New here? **Show me around** explains the page in nine stops. The 3D view shows full detail wherever the computer keeps up. Where it cannot, it times one picture, gives up just enough detail to run smoothly, and brings it back when there is room. The gem button above the view fixes the detail at full or light.
 
 **The same trucks at the same minute: a conventional site on the left, a lights-out hub on the right**
 
@@ -176,6 +193,7 @@ The engine is a discrete-event simulation. It runs the day before, the day itsel
 | [`src/advisor.js`](src/advisor.js) | Finds what limits a site, the next best change, and the cheapest set-up that meets the targets |
 | [`src/free.js`](src/free.js) | What a site can fix without buying anything: booking times, shifts and people |
 | [`src/case.js`](src/case.js), [`src/figures.js`](src/figures.js) | The business case: five simulated years, what to buy in which one, payback, risks, and the prices with their sources |
+| [`src/business.js`](src/business.js) | The three made-up businesses |
 | [`src/sites.js`](src/sites.js) | Several sites: a plan for each, and the best way to spend a limited amount of money |
 | [`src/match.js`](src/match.js) | Finds the site behind the times in a file, and checks the model on days it has not used |
 | [`src/data.js`](src/data.js), [`src/xlsx.js`](src/xlsx.js) | Reads Excel and CSV files, matches columns and checks rows |
@@ -218,8 +236,8 @@ Every one of them can be changed in the tool.
 
 ## Limits
 
-- The sample trucks are generated, not taken from a real site.
-- The simulation stops at the van's exit. Delivery routes are not planned. The highway only counts in the question about fleet size, and its fuel and driver costs are left out.
+- The sample trucks are generated, not taken from a real site. The three businesses are made up too.
+- The simulation stops at the van's exit. Delivery routes are not planned. The highway only counts in the question about fleet size, and its fuel and driver costs are left out. So is what a smaller fleet saves.
 - A robot arm or a person connects every trailer at the first try, in 3 to 4 minutes. A person also needs 2 minutes to walk there.
 - Freight going out stands ready behind the doors. Bringing it there from storage is not simulated.
 - Detention is charged the same way for driverless trucks as for trucks with a driver.

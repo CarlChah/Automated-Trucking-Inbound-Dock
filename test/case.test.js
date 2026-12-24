@@ -117,7 +117,7 @@ test('saved figures that make no sense are replaced', () => {
 
 test('a link carries only what was changed, and any text gives valid figures', () => {
   assert.equal(packFigures(defaults()), '{}');
-  const f = { ...defaults(), shares: [0, 5, 10, 20, 30], ours: true, growth: 7, start: 'mine' };
+  const f = { ...defaults(), shares: [0, 5, 10, 20, 30], who: 'carrier', ours: true, growth: 7, start: 'mine' };
   f.price.robot = 123000;
   const text = packFigures(f);
   assert.ok(text.length < 110, text);
