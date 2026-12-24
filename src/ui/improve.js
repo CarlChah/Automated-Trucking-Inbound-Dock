@@ -15,6 +15,7 @@ import {
 } from '../answers.js';
 import { askFree, hourly, rebooked } from '../free.js';
 import { factsPage } from './facts.js';
+import { dayPage } from './oneday.js';
 import { report } from './report.js';
 import { average, compareSetups } from '../score.js';
 import { SETUPS, cleanConfig, crewsAt, rosterOf } from '../config.js';
@@ -64,6 +65,7 @@ export class Improve {
       ...[
         ['all', 'All answers'],
         ['facts', 'Your trucks today'],
+        ['day', 'Plan one day'],
         ...Object.entries(QUESTIONS).map(([k, q]) => [k, q.short]),
         ['compare', 'Compare set-ups'],
         ['range', 'Day by day'],
@@ -85,6 +87,10 @@ export class Improve {
 
   facts() {
     factsPage(this.body, this.app, this.targets.held);
+  }
+
+  day() {
+    dayPage(this);
   }
 
   /* ---------- questions with one answer ---------- */

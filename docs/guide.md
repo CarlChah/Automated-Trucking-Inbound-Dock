@@ -15,6 +15,7 @@
 - **Test it.** Break a door, stop a robot, start a snowstorm, cut the fleet link, or send a fake truck to the gate. Snow settles while the storm lasts, and driverless trucks wait it out.
 - **Make the case.** Five years of buying step by step, next to doing nothing, with payback, risks and next steps. Watch any year of the plan in 3D.
 - **Get the answer.** One page answers all eight questions for your site. Each has a clear result, the numbers behind it, and the changes to make in order. One click puts them on your site.
+- **Plan one day.** Which trucks of tomorrow will probably stay too long, which few to call, and [a day sheet for the dock](your-data.md#plan-one-day).
 - **Share a report.** One file with a picture of your site, the answers and the numbers. It opens in any browser and prints on three pages.
 - **Pick your numbers.** The dashboard shows six at a time, with ready-made sets for the whole site, doors, last mile, yard and money.
 

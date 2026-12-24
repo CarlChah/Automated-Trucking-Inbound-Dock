@@ -149,6 +149,7 @@ export function factsPage(body, app, target) {
           h(
             'div.row',
             button('Your data', () => app.openData(), { ico: 'upload', cls: 'primary' }),
+            app.source() ? button('Plan one day', () => app.answer('day'), { ico: 'clock' }) : null,
             button('Try a made-up month', () => app.openFacts(), { ico: 'play' }),
           ),
         ),

@@ -29,6 +29,16 @@ A file with real arrivals and departures has answers in it before anything is si
 
 A carrier that always comes at ten waits longer because of ten o'clock. So each carrier is put next to the other trucks that came at the same hours, and only a difference that is almost certainly not chance is named. The page prints on one sheet, and the carriers go to a spreadsheet. **Get answers**, then **Your trucks today** has a made-up month to try it with.
 
+## Plan one day
+
+The other pages are about how a site is run. This one is about tomorrow. Handoff runs the day 24 times, with other trucks early, late or in trouble each time, and shows for every truck how often it stayed too long.
+
+![Every truck of one day as a block in the hour it is booked, before and after four calls](day.jpg)
+
+Then it looks for the few trucks that are in everybody's way. On the first sample day at the conventional site, four calls take the trucks that stay too long from 16 to 7 out of 40. The truck to call is not always one that waits: sometimes it is the one that holds up the others. A carrier says no? **It cannot move** looks for another truck. Trucks that take too long to unload at any hour are listed too, with what to ask for instead.
+
+**Day sheet** prints every truck with its time, door and unloading, and has room to write down when each one came and left. That list is the file that "Your trucks today" reads.
+
 ## Does the model behave like your site?
 
 A plan is only as good as the model behind it. When the file says when each truck really came and left, Handoff looks for the crews, their speed and the time at the gate that give the same times on site. It uses every other day for that, and then compares itself with your trucks on days it has not used.

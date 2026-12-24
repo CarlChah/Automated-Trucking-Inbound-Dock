@@ -60,6 +60,7 @@ Every one of them can be changed in the tool.
 - Sorting is modelled as a flow of pallets, not parcel by parcel.
 - A carrier may not agree to another booking time, and a store may need its freight in the morning. Handoff does not know either.
 - People may not agree to other hours either, and a late shift may cost more. Handoff pays the same wage at any hour. Only unloading crews get their own hours. Forklift drivers and sorters stay on the whole shift. The five-year plan does not look for other start times.
+- "Plan one day" counts how often a truck stays too long in 24 simulated versions of the day. The calls are found on other versions than the ones that are shown. It is as good as the site in Set up, so match that to your own times first. It has not been compared with a real site's day.
 - "Your trucks today" shows what happened, not why. A carrier that is held longer may have harder loads.
 - The check against your own times cannot tell five slow crews from four fast ones. Ask the people at the site about the numbers it found. It has only been tried on made-up files, not on a real site's.
 - In the ranking of sites, doors and stalls are estimated from the number of trucks until you enter them, and each year is simulated on one day.
