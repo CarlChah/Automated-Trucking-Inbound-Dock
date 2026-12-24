@@ -1,5 +1,5 @@
 // Small SVG charts. They stretch to their box, and every mark explains itself on hover.
-import { h, s } from './dom.js';
+import { h, minutes, s } from './dom.js';
 
 const tip = () => document.getElementById('tip');
 export function hover(el, text) {
@@ -241,6 +241,61 @@ export function bookings(box, before, after, { cap, from, hours }) {
       'aria-label': 'Trucks booked in each hour, before and after',
     },
     g,
+  );
+}
+
+// Every truck of one day as a block in the hour it is booked. The fuller the block, the likelier it stays too long.
+// span: [first, last] hour. mark: ids that get a ring.
+export function dayDots(box, trucks, [first, last], mark, tries) {
+  const { W } = frame(box),
+    list = Array.from({ length: last - first + 1 }, (_, i) =>
+      trucks.filter(t => Math.floor(t.appt / 60) === first + i).sort((a, b) => b.chance - a.chance),
+    ),
+    rows = Math.max(3, ...list.map(l => l.length)),
+    B = 18,
+    step = Math.min(20, 150 / rows),
+    high = step - 4,
+    H = rows * step + B + 4,
+    wide = W / list.length,
+    w = Math.min(54, wide - 6),
+    every = Math.ceil(44 / wide);
+  return s(
+    'svg.chart.daydots',
+    {
+      viewBox: `0 0 ${W} ${H}`,
+      width: W,
+      height: H,
+      role: 'img',
+      'aria-label': 'Every truck in the hour it is booked',
+    },
+    s('line.grid', { x1: 0, x2: W, y1: H - B, y2: H - B }),
+    list.map((l, i) => [
+      i % every === 0
+        ? s(
+            'text.axis',
+            { x: Math.max(19, Math.min(W - 19, (i + 0.5) * wide)), y: H - 3, 'text-anchor': 'middle' },
+            clock((first + i) * 60),
+          )
+        : null,
+      l.map((t, k) => {
+        const x = i * wide + (wide - w) / 2,
+          y = H - B - 3 - (k + 1) * step + 4,
+          kind = t.chance >= 0.6 ? 'stays' : t.chance >= 0.25 ? 'either' : 'leaves';
+        return hover(
+          s(
+            `g.${kind}${mark.has(t.id) ? '.mark' : ''}`,
+            s('rect.case', { x, y, width: w, height: high, rx: 3 }),
+            t.chance ? s('rect.part', { x, y, width: Math.max(4, w * t.chance), height: high, rx: 3 }) : null,
+          ),
+          [
+            [t.id, t.carrier].filter(Boolean).join(', '),
+            `Booked at ${clock(t.appt)}`,
+            t.chance ? `Too long in ${Math.round(t.chance * tries)} of ${tries} tries` : 'In time in every try',
+            t.stay == null ? 'It never came' : `${minutes(t.stay)} on site on average`,
+          ],
+        );
+      }),
+    ]),
   );
 }
 
