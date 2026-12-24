@@ -1,6 +1,6 @@
 // The business case in words, and the version that is printed or sent to somebody: one HTML file that stands on its own.
 import { CLOSE } from '../advisor.js';
-import { MOVES, RISKS, account, bought, invest, worthUpTo } from '../case.js';
+import { MACHINES, MOVES, RISKS, account, bought, invest, worthUpTo } from '../case.js';
 import { FIGURES, PRICES } from '../figures.js';
 import { SAME } from '../match.js';
 
@@ -124,6 +124,31 @@ export const riskWords = c => {
   ];
 };
 
+// How wrong the figures of each machine may be before the plan is better off without it.
+export function limitWords(c, cfg) {
+  return Object.entries(c.limits ?? {}).map(([key, l]) => {
+    const { rate, unit } = MACHINES[key],
+      own = c.f.price[key],
+      room = l && rate ? 1 - l.rate / cfg[rate] : null;
+    return {
+      key,
+      name: PRICES[key].name,
+      now: `${rate ? `${plain(cfg[rate])} ${unit}, ` : ''}${big(own)}`,
+      slow: !l ? null : !rate ? null : room > 0.01 ? `${plain(l.rate)} ${unit}` : `the full ${plain(cfg[rate])}`,
+      dear: !l ? null : l.price > own * 1.02 ? big(l.price) : 'no more than that',
+      needed: !!l?.needed,
+      alone: !!l, // worth it by itself
+      room,
+    };
+  });
+}
+// The one with the least room, in a sentence.
+export function thinnest(list) {
+  const x = list.filter(w => w.room != null).sort((a, b) => a.room - b.room)[0];
+  if (!x || x.room > 0.3) return null;
+  return `The thinnest margin is the ${x.name.toLowerCase()}: it has to do ${x.slow}. Get that number into the contract.`;
+}
+
 // What to do on Monday. act: something the page can open.
 export function nextSteps(c, { sample }) {
   const { steps, asIs, f } = c,
@@ -158,11 +183,12 @@ export function nextSteps(c, { sample }) {
     out.push(
       {
         title: `Ask two suppliers for a price: ${top.buys}`,
-        text: `This case counts ${big(top.cost)} with software and training.${limit > top.cost ? ` It is worth buying up to about ${big(limit)}.` : ''}`,
+        text: `This case counts ${big(top.cost)} with software and training.${limit > top.cost ? ` It is worth buying up to about ${big(limit)}.` : ''} Handoff drafts the request. It leaves out what you would pay at most and how little would still do: keep those to yourself.`,
+        act: 'supplier',
       },
       {
         title: 'Try it on one door for three months',
-        text: 'Write down two numbers before and after: staff hours a day, and trucks held past free time. Go on only if both get better.',
+        text: 'Write down two numbers before and after: staff hours a day, and trucks held past free time. Go on only if both get better, and the machine does its part. Where it stops being worth it is under "What could go wrong".',
       },
     );
   if (!top && steps.near) {
@@ -181,8 +207,8 @@ export function nextSteps(c, { sample }) {
   if (outside.length)
     out.push({
       title: 'Agree the handoff with the trucking company',
-      text: 'Who connects the air and power lines when nobody is in the cab, how a truck says when it will arrive, and what happens when it fails a check at the gate.',
-      act: 'link',
+      text: 'Who connects the air and power lines when nobody is in the cab, how a truck says when it will arrive, and what happens when it fails a check at the gate. Handoff drafts these terms from the plan.',
+      act: 'terms',
     });
   if (yard)
     out.push({
@@ -371,6 +397,7 @@ export function brief(c, { site, source, sample, match, cfg, date }) {
     f = c.f,
     words = c.steps.list.map(s => stepWords(s, f)),
     risks = riskWords(c),
+    limits = limitWords(c, cfg),
     cell = (o, [, get, show]) => (get(o) == null ? '–' : show(get(o), o)),
     price = Object.entries(PRICES).filter(
       ([k]) =>
@@ -410,6 +437,12 @@ ${paperChart(c)}
       .join('')}</tbody></table></div>${c.steps.list.length ? `<p class="note">${safe(pacing(c))}</p>` : ''}
 <h2 class="next">What could go wrong with the plan</h2>
 <div class="box"><table><thead><tr><th></th><th>Better off after five years</th><th>Pays back in</th></tr></thead><tbody>${risks.map(r => `<tr><th>${safe(r.name)}</th><td>${big(r.net, true)}</td><td>${r.back == null ? 'Not in five years' : span(r.back)}</td></tr>`).join('')}</tbody></table></div>
+${
+  limits.length
+    ? `<h2>How wrong can the figures be?</h2>
+<div class="box"><table><thead><tr><th></th><th>Counted with</th><th>Still worth it when it does</th><th>Or when one costs</th></tr></thead><tbody>${limits.map(w => `<tr><th>${safe(w.name)}</th><td>${safe(w.now)}</td><td>${safe(w.slow ? `${w.slow} or more` : '–')}</td><td>${safe(w.dear ? (w.needed ? 'needed for the targets' : `up to ${w.dear}`.replace('up to no', 'no')) : '–')}</td></tr>`).join('')}</tbody></table></div>`
+    : ''
+}
 <h2>Next steps</h2>
 <ol>${nextSteps(c, { sample })
       .map(s => `<li><b>${safe(s.title)}.</b> ${safe(s.text)}${s.url ? ` Source: ${link(s.from, s.url)}.` : ''}</li>`)

@@ -35,6 +35,6 @@ ${table(['', 'This site', 'A conventional site'], numbers)}
         `<li><span>${safe(l.name)}</span><b>${safe(k === 'level' ? (cfg[k] ? 'Spread evenly' : 'Chosen by carriers') : cfg[k] === true ? 'Yes' : cfg[k] === false ? 'No' : k === 'shiftHours' ? `${cfg[k]} h` : cfg[k])}</b></li>`,
     )
     .join('')}</ul>
-<p class="note">Made with Handoff from simulated days. Costs for robots, robot arms, tractors, gates, doors and van bays are placeholders, not quotes, and how carefully trucks drive is an assumption. Use it to compare sites, not to forecast cost.</p>
+<p class="note">Made with Handoff from simulated days. Costs for robots, robot arms, tractors, gates, doors and van bays are planning figures, not quotes, and how carefully trucks drive is an assumption. Use it to compare sites, not to forecast cost.</p>
 </main></body></html>`;
 }

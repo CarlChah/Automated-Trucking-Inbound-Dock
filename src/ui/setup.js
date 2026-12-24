@@ -90,6 +90,7 @@ const CONTROLS = {
   benefits: ['Benefits on top', pct],
   robotDay: ['Robot, per day', dollars],
   cartDay: ['Cart, per day', dollars],
+  tractorDay: ['Yard tractor, per day', dollars],
   yardDay: ['Self-driving yard tractor, per day', dollars],
   armDay: ['Robot arm on it, per day', dollars],
   gateDay: ['Automated gate, per day', dollars],
@@ -118,6 +119,7 @@ const COSTS = [
   'detRate',
   'robotDay',
   'cartDay',
+  'tractorDay',
   'yardDay',
   'armDay',
   'gateDay',
@@ -677,7 +679,10 @@ export class Setup {
 
   costs() {
     return [
-      this.group('Placeholders, not quotes. Put in your own.', ...COSTS.map(k => this.dial(k))),
+      this.group(
+        'From the prices under "Make the case", spread over the years. Put in your own.',
+        ...COSTS.map(k => this.dial(k)),
+      ),
       this.reset(COSTS),
     ];
   }

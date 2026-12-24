@@ -10,6 +10,7 @@ import {
   firstThing,
   headroom,
   heldIn,
+  limitWords,
   matchWords,
   nextSteps,
   optionTable,
@@ -18,10 +19,12 @@ import {
   sheet,
   span,
   stepWords,
+  thinnest,
   verdict,
 } from './brief.js';
 import { hover, payback } from './charts.js';
 import { button, h, icon, put, saveFile } from './dom.js';
+import { handoffTerms, supplierRequest } from './papers.js';
 import { Sites } from './sites.js';
 
 const TABS = [
@@ -565,7 +568,67 @@ export class Case {
         'p.note',
         'Each line changes one thing and leaves the rest. Except for the first two and the staff saving, the five years are simulated again.',
       ),
+      this.limits(c),
     );
+  }
+
+  // For each machine: what the case counts with, and where it stops being worth it.
+  limits(c) {
+    const list = limitWords(c, c.cfg ?? this.app.config());
+    if (!list.length) return null;
+    const thin = thinnest(list);
+    return h(
+      'div.tablebox',
+      h('h3', 'How wrong can the figures be?'),
+      h('p.note', `In year 5, each kind of machine next to the same site without it. ${thin ?? ''}`),
+      h(
+        'table.compare.small.limits',
+        h(
+          'thead',
+          h(
+            'tr',
+            ['', 'Counted with', 'Still worth it when it does', 'Or when one costs'].map(x => h('th', x)),
+          ),
+        ),
+        h(
+          'tbody',
+          list.map(w =>
+            h(
+              'tr',
+              h('th', w.name),
+              h('td', w.now),
+              h('td', w.slow ? h('b', `${w.slow} or more`) : w.alone ? '–' : 'Only pays together with the others'),
+              h(
+                'td',
+                w.dear
+                  ? h(
+                      'b',
+                      w.needed ? 'Needed to meet the targets' : w.dear.startsWith('no') ? w.dear : `up to ${w.dear}`,
+                    )
+                  : '–',
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // A draft to send to somebody outside.
+  paper(kind) {
+    const c = this.ready,
+      told = {
+        cfg: c.cfg,
+        date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
+      };
+    if (kind === 'supplier') saveFile('request-for-a-price.html', supplierRequest(c, told), 'text/html');
+    else
+      saveFile(
+        'handoff-terms.html',
+        handoffTerms(c, (n, v) => this.app.days(n, v), told),
+        'text/html',
+      );
+    this.app.say('Saved. It is a draft, so read it before you send it.', 'good');
   }
 
   next(c) {
@@ -573,7 +636,8 @@ export class Case {
       acts = {
         data: ['Your data', 'upload', () => app.openData()],
         figures: ['Every figure', 'tune', () => this.show('figures')],
-        link: ['Fleet link', 'shield', () => app.openLink()],
+        supplier: ['Supplier request', 'download', () => this.paper('supplier')],
+        terms: ['Handoff terms', 'download', () => this.paper('terms')],
       };
     put(
       this.main,

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MOVES, account, bought, invest, makeCase, staffedSite } from '../src/case.js';
 import { DEFAULTS, SETUPS } from '../src/config.js';
-import { FIGURES, PRICES, RAMPS, cleanFigures, defaults, packFigures, unpackFigures } from '../src/figures.js';
+import { FIGURES, PRICES, RAMPS, cleanFigures, defaults, packFigures, perDay, unpackFigures } from '../src/figures.js';
 import { sampleDay } from '../src/schedule.js';
 import { brief, curve, headroom, nextSteps, optionTable, riskWords, sheet, verdict } from '../src/ui/brief.js';
 
@@ -246,4 +246,20 @@ test('the printed business case holds the plan, the risks and the sources, and s
     lines = sheet(c).split('\n');
   assert.equal(lines.length, 1 + 5 * list.length);
   assert.ok(lines.every(l => l.split(',').length === 13));
+});
+
+test('a day and a business case are counted with the same prices', () => {
+  const near = (value, name) =>
+    assert.ok(Math.abs(DEFAULTS[name] - value) <= 0.07 * value, `${name} is ${DEFAULTS[name]}, not ${value}`);
+  near(perDay('gate'), 'gateDay');
+  near(perDay('tractor'), 'yardDay');
+  near(perDay('arm'), 'armDay');
+  near(perDay('yardTruck'), 'tractorDay');
+  near(perDay('cart'), 'cartDay');
+  near(perDay('sortRobot'), 'sortDay');
+  near(perDay('door'), 'doorDay');
+  near(perDay('stall'), 'stallDay');
+  near(perDay('bay'), 'bayDay');
+  // two pallet robots and a case robot, as at the driverless hub
+  near((2 * perDay('robot') + perDay('caseRobot')) / 3, 'robotDay');
 });
