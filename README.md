@@ -102,7 +102,7 @@ npm run demo   # one simulated truck books, shares its arrival time, arrives and
 
 ## How it works
 
-The engine is a discrete-event simulation. It runs the day before, the day itself and the day after, so the site starts with trailers already in the yard, and only the middle day is scored. The 3D view reads the engine's state at any moment, so what you see is what is measured.
+The engine is a discrete-event simulation. It runs the day before, the day itself and the day after, so the site starts with trailers already in the yard, and only the middle day is scored. The 3D view reads the engine's state at any moment, so what you see is what is measured. On sites simple enough for queueing theory, its waiting times are [within 7% of the formula](docs/numbers.md#is-the-engine-right).
 
 | File | Contents |
 |---|---|
@@ -116,6 +116,7 @@ The engine is a discrete-event simulation. It runs the day before, the day itsel
 | [`src/advisor.js`](src/advisor.js) | Finds what limits a site, the next best change, and the cheapest set-up that meets the targets |
 | [`src/free.js`](src/free.js) | What a site can fix without buying anything: booking times, shifts and people |
 | [`src/case.js`](src/case.js), [`src/figures.js`](src/figures.js) | The business case: five simulated years, what to buy in which one, payback, risks, and the prices with their sources |
+| [`src/lanes.js`](src/lanes.js), [`src/dayplan.js`](src/dayplan.js) | Which routes go driverless first, and who to call the evening before a full day |
 | [`src/business.js`](src/business.js) | The three made-up businesses |
 | [`src/sites.js`](src/sites.js) | Several sites: a plan for each, and the best way to spend a limited amount of money |
 | [`src/trial.js`](src/trial.js) | Did a change work? Days before and since, without what more or fewer trucks did, and how long a trial has to run |
@@ -128,7 +129,7 @@ The engine is a discrete-event simulation. It runs the day before, the day itsel
 | `build.js` | Bundles everything into the single file `index.html` |
 
 ```bash
-npm test        # hand-checked cases, plus hundreds of random sites checked for collisions, lost freight, double bookings and deadlocks
+npm test        # hand-checked cases, queueing theory, plus hundreds of random sites checked for collisions, lost freight, double bookings and deadlocks
 npm run build   # writes index.html
 npm run format  # keeps the code tidy
 ```

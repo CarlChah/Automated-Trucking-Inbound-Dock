@@ -24,6 +24,22 @@ The same 40 trucks a day through four sites, averaged over ten simulated days wi
 - **A quick site means fewer trucks.** On a 240-mile route, 19 driverless trucks do the work of 34 with one driver each. They can run around the clock, and an extra hour at each end costs almost four more trucks.
 - **The best set-up is often smaller, not bigger.** For the driverless hub, the built-in search meets every target with 4 doors instead of 6 and cuts the daily cost by about half.
 
+## Is the engine right?
+
+Some sites are so simple that the answer has been known since the 1930s. The [tests](../test/theory.test.js) strip Handoff down to such a site, let trucks come at random, and compare. The formula is Crommelin's from 1932, for a line in front of several servers that take equally long for everybody.
+
+| Mean wait | Handoff | Theory |
+|---|---:|---:|
+| At a gate that is busy 30% of the time | 2.0 min | 2.0 min |
+| At a gate that is busy 50% of the time | 5.0 min | 4.7 min |
+| For one of 2 crews, busy 60% of the time | 19.6 min | 19.1 min |
+| For one of 4 crews, busy 70% of the time | 13.2 min | 12.3 min |
+| For one of 6 crews, busy 80% of the time | 15.3 min | 14.7 min |
+
+Handoff is a little higher because its trucks also have to drive around each other. On the four full sites, counting the trucks on site minute by minute gives the same average as Little's law, within 1%.
+
+This says that the arithmetic holds. Whether the model fits your site is another question, and that is what the check against your own arrival and departure times is for.
+
 ## Where the defaults come from
 
 | Input | Default | Basis |
