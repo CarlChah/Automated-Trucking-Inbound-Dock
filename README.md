@@ -30,14 +30,19 @@ With the default inputs, for a conventional site with 40 trucks a day that goes 
 - **Doing nothing has a price.** Running costs rise from $2.7M to $3.0M a year, and by year 5 almost half of the trucks wait past their free time.
 - **Most of the plan does not depend on driverless trucks.** Seven of nine steps are worth it even if none ever come. The other two are marked, with the share of driverless trucks from which they pay.
 - **It says what could go wrong.** Trucks come two years late, everything costs half more, robots work a quarter slower: the plan still pays. If only half of the staff saving comes true, it ends $51,000 short.
+- **It says how wrong it can be.** For each machine it shows the slowest it may work and the most it may cost before the plan is better off without it. That is the number to get into a contract.
 - **It also says no.** When nothing earns back its price, the answer is "Do not buy anything yet", with the purchase that comes closest and the price at which it would be worth it.
 - **You can check it before you believe it.** Upload when your trucks came and left, and Handoff shows whether its trucks take as long as yours did. [More below](#does-the-model-behave-like-your-site).
 - **It says which site goes first.** With the trucks of several sites in one file, it makes a plan for each and shows where a limited amount of money does the most. [More below](#which-site-first).
 - **You take it to the meeting.** One click makes a business case that prints on three pages: the answer, the options, the risks, the next steps and where every figure is from. A spreadsheet has every option and year, and a link opens the same case with the same prices on somebody else's computer.
+- **You can start on Monday.** The next steps come with two drafts, filled in from the plan: a request for a price for suppliers, and terms for the handoff with the trucking company. The request leaves out what you would pay at most.
 
 Prices are planning figures, not quotes. Each one shows its source or says that it is an assumption, and each one can be changed.
 
-<p align="center"><img src="docs/business-case.jpg" width="560" alt="The first page of a printed business case"></p>
+| | |
+|---|---|
+| ![The first page of a printed business case](docs/business-case.jpg) | ![A request for a price and the terms for the handoff, side by side](docs/papers.jpg) |
+| **The business case** for your boss | **Two drafts** for the first calls: one to suppliers, one to the trucking company |
 
 ## What it answers
 
@@ -51,15 +56,15 @@ The same 40 trucks a day through four sites, averaged over ten simulated days wi
 | From truck gate to a leaving van | 2 h 51 | 2 h 35 | 2 h 51 | 3 h 05 |
 | Vans leaving on time | 89% | 88% | 95% | 93% |
 | Staff hours a day | 208 | 200 | 96 | 20 |
-| Cost a day | $9,190 | $9,190 | $7,061 | $5,055 |
+| Cost a day | $9,190 | $9,250 | $6,800 | $4,620 |
 
 - **Driverless trucks make an unchanged site slower.** They wait at a door like any other truck, then need an inspection before they can leave.
 - **Dropping the trailer is what frees the truck.** Time on site falls by half, and arrivals can spread over the night.
-- **Somebody or something has to connect the trailer.** With nobody in the cab, the air and power lines need a robot arm or a person. If the driverless hub sends that person home at night, trucks wait up to 8 hours and the average visit grows from 49 minutes to over 4 hours. A person day and night fixes it for about $820 a day more than robot arms, with placeholder costs.
+- **Somebody or something has to connect the trailer.** With nobody in the cab, the air and power lines need a robot arm or a person. If the driverless hub sends that person home at night, trucks wait up to 8 hours and the average visit grows from 49 minutes to over 4 hours. A person day and night fixes it for about $800 a day more than robot arms.
 - **Careful driving is not what slows a site down.** Self-driving trucks that move slower, keep more room and stop for people add about a minute to a 49-minute visit. The inspection before they leave takes 30.
 - **Loads going out need dropped trailers.** Loading 40% of the emptied trailers again adds an hour to every visit at the conventional site. At the lights-out hub it adds nothing, because a truck leaves with a trailer that was loaded before it came.
 - **A quick site means fewer trucks.** On a 240-mile route, 19 driverless trucks do the work of 34 with one driver each. They can run around the clock, and an extra hour at each end costs almost four more trucks.
-- **The best set-up is often smaller, not bigger.** For the driverless hub, the built-in search meets every target with 4 doors instead of 6 and cuts the daily cost by almost half. Equipment costs here are placeholders, so put in your own.
+- **The best set-up is often smaller, not bigger.** For the driverless hub, the built-in search meets every target with 4 doors instead of 6 and cuts the daily cost by about half.
 
 ## What you can do
 
@@ -165,7 +170,7 @@ The engine is a discrete-event simulation. It runs the day before, the day itsel
 | [`src/match.js`](src/match.js) | Finds the site behind the times in a file, and checks the model on days it has not used |
 | [`src/data.js`](src/data.js), [`src/xlsx.js`](src/xlsx.js) | Reads Excel and CSV files, matches columns and checks rows |
 | [`src/view/`](src/view) | The 3D site, drawn with [three.js](https://threejs.org). The laser scan is measured from the scene itself, not drawn by hand |
-| [`src/ui/`](src/ui) | Set-up, dashboard, answers, the business case, tours, charts and dialogs |
+| [`src/ui/`](src/ui) | Set-up, dashboard, answers, the business case, the drafts to send, tours, charts and dialogs |
 | [`server/`](server) | Reference server for a fleet connection, without dependencies |
 | `build.js` | Bundles everything into the single file `index.html` |
 
@@ -191,7 +196,7 @@ npm run format  # keeps the code tidy
 | Hours for a driver | 11 h driving within 14 h | [US hours-of-service rules](https://www.fmcsa.dot.gov/regulations/hours-service/summary-hours-service-regulations). The weekly limit is left out |
 | Route length, average speed, part of the day a truck can work | 240 miles, 55 mph, 90% | Planning assumptions |
 | Remote help, arrival spread, faults, no-shows, share of trucks with a problem at the gate | See the tool | Planning assumptions |
-| Robots, carts, tractors, gate, doors, stalls and van bays, cost a day | See the tool | Placeholders, not quotes |
+| Robots, carts, tractors, gate, doors, stalls and van bays, cost a day | See the tool | The prices below, spread over 8 years for equipment and 20 for buildings, with 8% interest, 12% service a year and 300 working days |
 | Pallet robot, put-away cart | $200,000, $85,000 | The top of the [ranges for automated forklifts and tow vehicles](https://qviro.com/blog/agv-robot-price/) |
 | Case robot | $300,000 | [A reported order](https://www.kronarobot.com/insights/container-unloading-robots-comparison/) of about 400 for $120 million, not confirmed by either company |
 | Dock door | $115,000 | [$80,000 to $150,000](https://terrapincg.com/news/loading-dock-equipment-cost-per-door-2026) in a finished building |
