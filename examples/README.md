@@ -15,5 +15,5 @@ The same from the command line, for a job that runs every evening. [Node.js](htt
 
 ```bash
 node cli.js today examples/gate-log.csv
-node cli.js tonight examples/tomorrow.csv --like examples/gate-log.csv
+node cli.js tonight examples/tomorrow.csv --like examples/gate-log.csv --print day-sheet.html
 ```

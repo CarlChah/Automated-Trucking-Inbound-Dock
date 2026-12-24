@@ -64,7 +64,7 @@ unload at any hour.
 A site that fits the times in gate-log.csv: 6 doors, 5 crews, open 06:00 to 22:00.
 ```
 
-`--like` learns the crews and the time at the gate from last month's gate log, so the plan is for your site and not for a sample. `--site` takes the link from **Share** in the tool, or a few settings such as `"doors=9"`. `--json` gives the calls and the door of every truck to another program. `today`, `routes` and `case` answer three more questions the same way, and `node cli.js --help` lists everything.
+`--like` learns the crews and the time at the gate from last month's gate log, so the plan is for your site and not for a sample. `--site` takes the link from **Share** in the tool, or a few settings such as `"doors=9"`. `--print day-sheet.html` also writes the day sheet for the dock, ready to print or to mail. `--json` gives the calls and the door of every truck to another program. `today`, `routes` and `case` answer three more questions the same way, each with its own page to print, and `node cli.js --help` lists everything.
 
 ## Which loads go first?
 

@@ -55,6 +55,36 @@ test('the example files work, and the evening plan learns the site from the gate
   );
 });
 
+test('--print writes the page for the dock, the meeting or the carriers', async () => {
+  const at = name => fileURLToPath(new URL(`../examples/${name}`, import.meta.url)),
+    print = async (...args) => {
+      let page = null;
+      const said = await answer([...args, '--print', 'out.html'], { write: async (to, html) => (page = [to, html]) });
+      return { said, page };
+    };
+  for (const [args, words] of [
+    [['today', at('gate-log.csv')], '36 of every 100 trucks stay longer than 2 hours'],
+    [['tonight', at('tomorrow.csv'), '--site', TODAY], 'Monday, November 2, 2026'],
+    [['routes', at('gate-log.csv'), '--site', TODAY], 'loads a week for trucks without a driver'],
+  ]) {
+    const { said, page } = await print(...args);
+    assert.match(said, /The page to print is in out\.html\.$/);
+    assert.equal(page[0], 'out.html');
+    assert.ok(page[1].includes(words), words);
+    assert.doesNotMatch(page[1], /undefined|NaN|\[object/);
+  }
+  const none = await answer(['routes', 'a.csv', '--site', TODAY, '--print', 'out.html'], bookings(40));
+  assert.match(none, /There is nothing to print/);
+  await assert.rejects(
+    answer(['today', at('gate-log.csv'), '--print', 'x.html'], {
+      write: async () => {
+        throw new Error('EACCES');
+      },
+    }),
+    /x\.html cannot be written/,
+  );
+});
+
 test('what the file says comes without a site', async () => {
   const text = await answer(['today', 'log.csv'], month);
   assert.match(text, /^\d+ of every 100 trucks stay longer than 2 hours/);
