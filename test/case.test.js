@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MOVES, account, bought, invest, makeCase, staffedSite } from '../src/case.js';
-import { DEFAULTS, SETUPS } from '../src/config.js';
+import { DEFAULTS, SETUPS, rosterOf } from '../src/config.js';
 import { FIGURES, PRICES, RAMPS, cleanFigures, defaults, packFigures, perDay, unpackFigures } from '../src/figures.js';
 import { sampleDay } from '../src/schedule.js';
 import { brief, curve, headroom, nextSteps, optionTable, riskWords, sheet, verdict } from '../src/ui/brief.js';
@@ -199,6 +199,21 @@ test('when every year is the same, waiting never pays: all is bought in year 1',
   }
 });
 
+test('people get the best hours too, not only the plan', async () => {
+  const c = await makeCase(days, { ...small, volume: 45 }, { ...defaults(), shares: [0, 0, 0, 0, 0], growth: 0 });
+  assert.ok(
+    c.people.rows.some(r => rosterOf(r.cfg)),
+    'crews that start at different times',
+  );
+  for (const rows of [c.steps.rows, c.people.rows, c.once])
+    for (const r of rows) assert.ok(!r.cfg.roster || rosterOf(r.cfg), 'the hours fit the shift and the crews');
+  const { list, rows } = optionTable(c),
+    [, get, show] = rows.find(r => r[0].startsWith('Unloading crews')),
+    words = list.map(o => show(get(o), o));
+  assert.match(words[0], /^\d all day$/, 'the site as it is keeps its shift');
+  assert.match(words.join(), /\d from \d\d:00/);
+});
+
 test('machines that are there already need service and somebody to look after them', async () => {
   const f = { ...defaults(), shares: [50, 50, 50, 50, 50], growth: 0, start: 'mine' },
     c = await makeCase(days, { ...small, ...SETUPS.dark.set }, f),
@@ -245,7 +260,7 @@ test('the printed business case holds the plan, the risks and the sources, and s
   const { list } = optionTable(c),
     lines = sheet(c).split('\n');
   assert.equal(lines.length, 1 + 5 * list.length);
-  assert.ok(lines.every(l => l.split(',').length === 13));
+  assert.ok(lines.every(l => l.split(',').length === 14));
 });
 
 test('a day and a business case are counted with the same prices', () => {

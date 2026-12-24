@@ -49,12 +49,14 @@ export function limitsFor(days, cfg) {
 
 // Crews that start when the work is there, for eight hours each, and not all of them for the whole shift.
 // from: a site that look(cfg) → { cfg, worth } has judged. small: a gain in worth that is not worth the change.
-export async function spreadCrews(from, look, small = 10) {
+// coarse: only how many come early and how many late, in a quarter of the time.
+export async function spreadCrews(from, look, { small = 10, coarse = false } = {}) {
   const { crews, shiftStart, shiftHours } = from.cfg,
     room = shiftHours - TEAM / 60, // how much later than the shift the last crew can start
     late = h => since(h, shiftStart),
     site = starts => ({ ...from.cfg, ...startsAt(from.cfg, starts) });
   if (!crews || room <= 0) return from;
+  const blocks = [...new Set(wholeShift(from.cfg))];
   let starts = rosterOf(from.cfg) ?? wholeShift(from.cfg),
     here = await look(site(starts));
   for (let round = 0; round < 12; round++) {
@@ -62,11 +64,14 @@ export async function spreadCrews(from, look, small = 10) {
     for (const h of new Set(starts)) {
       const others = starts.toSpliced(starts.indexOf(h), 1);
       if (others.length) tries.push(others);
-      for (const by of [-4, -2, -1, 1, 2, 4])
-        if (shiftHours === 24 || (late(h) + by >= 0 && late(h) + by <= room))
-          tries.push([...others, (h + by + 24) % 24]);
+      if (coarse) for (const to of blocks) if (to !== h) tries.push([...others, to]);
+      if (!coarse)
+        for (const by of [-4, -2, -1, 1, 2, 4])
+          if (shiftHours === 24 || (late(h) + by >= 0 && late(h) + by <= room))
+            tries.push([...others, (h + by + 24) % 24]);
     }
-    for (let h = 0; h <= room; h += 4) tries.push([...starts, (shiftStart + h) % 24]);
+    if (coarse) for (const h of blocks) tries.push([...starts, h]);
+    else for (let h = 0; h <= room; h += 4) tries.push([...starts, (shiftStart + h) % 24]);
     let best = null;
     for (const t of tries) {
       if (atOnce(t) > RANGES.crews[1]) continue;
