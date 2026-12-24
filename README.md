@@ -49,7 +49,8 @@ Drop in the file your yard, dock or warehouse system exports. A plain gate log i
 1. **Your trucks today.** When trucks wait, what that costs, and which carriers are slower than their hours explain. Nothing is simulated yet.
 2. **The model learns your site.** It finds the crews and the gate time that give your times, and checks itself on days it has not seen.
 3. **Every answer is about your site,** and with several sites in the file, about which one to get ready first.
-4. **Did it work?** After a trial it says if the change helped, or if it was chance or just fewer trucks.
+4. **Plan tomorrow.** Which trucks will probably stay too long, who to call tonight, and a day sheet to print for the dock.
+5. **Did it work?** After a trial it says if the change helped, or if it was chance or just fewer trucks.
 
 [What the file needs, and how each step works](docs/your-data.md)
 
