@@ -38,7 +38,7 @@ With the default inputs, for a conventional site with 40 trucks a day that goes 
 - **It says which site goes first.** With the trucks of several sites in one file, it makes a plan for each and shows where a limited amount of money does the most. [More below](#which-site-first).
 - **It checks if the trial worked.** After the first purchase, load the days before and since. Handoff says if it helped, or if it was chance or just fewer trucks. [More below](#did-it-work).
 - **You take it to the meeting.** One click makes a business case that prints on three pages: the answer, the options, the risks, the next steps and where every figure is from. A spreadsheet has every option and year, and a link opens the same case with the same prices on somebody else's computer.
-- **You can start on Monday.** The next steps come with two drafts, filled in from the plan: a request for a price for suppliers, and terms for the handoff with the trucking company. The request leaves out what you would pay at most.
+- **You can start on Monday.** The next steps come with three papers, filled in from the plan. A list to walk your yard with, for what no simulation can see. A request for a price for suppliers, which leaves out what you would pay at most. And terms for the handoff with the trucking company.
 
 ### Three businesses to try it with
 
@@ -46,11 +46,13 @@ They are made up, and typical. Each one has a problem, a site and a question. Yo
 
 ![The step "Start from": a grocer, a trucking company and a terminal operator, each with a problem](docs/businesses.jpg)
 
-| | The problem | The first answer | The five-year case |
-|---|---|---|---|
-| **A grocer** with 52 trucks a day, most of them cold | One truck in three is held past two hours, and the carriers send the bill | Another time for 10 trucks a day, one crew more and one sorter less take it from 33% to 7%, and save $460 a day. Nothing is bought | $3.7M in, back in 2.5 years |
-| **A trucking company** with 26 of its own trucks a day on a 280-mile route | Drivers have to rest, and an hour at the site is an hour off the road | 15 driverless trucks do the work of 25 | $2.6M in, back in 1.7 years |
-| **A terminal operator** that handles 40 trucks a day for others | Driverless fleets ask for a price, and nobody knows what a truck costs | $225 a truck as the site runs today | $145 a truck pays for staff, fees and the whole plan in five years. Rent and profit come on top |
+| | The problem | The first answer | If nothing changes | The five-year case |
+|---|---|---|---|---|
+| **A grocer** with 52 trucks a day, most of them cold | One truck in three is held past two hours, and the carriers send the bill | Another time for 10 trucks a day, one crew more and one sorter less take it from 33% to 7%, and save $460 a day. Nothing is bought | 58% of trucks held by year 5 | $3.4M in, back in 2.7 years |
+| **A trucking company** with 26 of its own trucks a day on a 280-mile route | Drivers have to rest, and an hour at the site is an hour off the road | 15 driverless trucks do the work of 25 | 41% of trucks held by year 5 | $2.3M in, back in 1.7 years |
+| **A terminal operator** that handles 40 trucks a day for others | Driverless fleets ask for a price, and nobody knows what a truck costs | $235 a truck as the site runs today | 72% of trucks held by year 5 | $141 a truck pays for staff, fees and the whole plan in five years. Rent and profit come on top |
+
+Doing nothing gets worse every year in all three. Careful trucks without a driver wait at a door like any other truck, and need an inspection before they leave.
 
 The costs follow from who you are. A shipper pays the fee when a truck is held too long. A carrier pays for every hour its trucks spend on site. A terminal operator also gets the least it should charge.
 
@@ -60,8 +62,8 @@ Prices are planning figures, not quotes. Each one shows its source or says that 
 
 | | |
 |---|---|
-| ![The first page of a printed business case](docs/business-case.jpg) | ![A request for a price and the terms for the handoff, side by side](docs/papers.jpg) |
-| **The business case** for your boss | **Two drafts** for the first calls: one to suppliers, one to the trucking company |
+| ![The first page of a printed business case](docs/business-case.jpg) | ![A list to walk the yard with, a request for a price and the terms for the handoff](docs/papers.jpg) |
+| **The business case** for your boss | **Three papers** to start with: a list for the yard, and drafts for suppliers and for the trucking company |
 
 ## What it answers
 
