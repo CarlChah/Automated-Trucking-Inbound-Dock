@@ -129,9 +129,35 @@ export const FIELDS = [
     what: 'yes or no. Leave it out and the share you choose is applied.',
     names: ['driverless', 'autonomous', 'av', 'automated'],
   },
+  {
+    key: 'site',
+    label: 'Site',
+    example: 'North hub',
+    what: 'Which of your sites the truck came to. With two or more, Handoff says which one to get ready first.',
+    whole: true, // "minutes on site" is not the name of a site
+    names: [
+      'site',
+      'site name',
+      'site id',
+      'facility',
+      'facility name',
+      'location',
+      'warehouse',
+      'warehouse name',
+      'dc',
+      'distribution center',
+      'terminal',
+      'building',
+      'plant',
+      'destination',
+      'receiving site',
+      'ship to',
+    ],
+  },
 ];
 const MAX_TRUCKS = 150,
   MAX_DAYS = 90;
+export const MAX_SITES = 12;
 
 /* ---------- reading files ---------- */
 export function parseCsv(text) {
@@ -219,7 +245,7 @@ export function guessColumns(headers) {
       }
   };
   claim((h, f) => f.names.some(n => tidy(n) === h));
-  claim((h, f) => f.names.some(n => tidy(n).length > 3 && h.includes(tidy(n))));
+  claim((h, f) => !f.whole && f.names.some(n => tidy(n).length > 3 && h.includes(tidy(n))));
   return map;
 }
 
@@ -260,8 +286,17 @@ export function readDate(v, dayFirst = false) {
 const blank = v => v == null || String(v).trim() === '';
 
 /* ---------- checking and building ---------- */
-// → { days: [{ date, trucks, pallets }], problems, notes, used, skipped }
-export function buildDays({ headers, rows, line }, map) {
+const siteOf = (r, map) => (blank(r[map.site]) ? 'No site name' : String(r[map.site]).trim());
+// The sites in a file, the busiest first: [{ name, rows }]. Empty when the file is about one site.
+export function sitesIn({ rows }, map) {
+  if (map.site == null) return [];
+  const count = new Map();
+  for (const r of rows) if (r.some(v => !blank(v))) count.set(siteOf(r, map), (count.get(siteOf(r, map)) ?? 0) + 1);
+  return count.size < 2 ? [] : [...count].map(([name, rows]) => ({ name, rows })).sort((a, b) => b.rows - a.rows);
+}
+
+// → { days: [{ date, trucks, pallets }], problems, notes, used, skipped }. site: only the rows of that one.
+export function buildDays({ headers, rows, line }, map, site = null) {
   const missing = FIELDS.filter(f => f.required && map[f.key] == null);
   if (missing.length)
     return {
@@ -272,7 +307,9 @@ export function buildDays({ headers, rows, line }, map) {
       skipped: 0,
     };
   const get = (r, key) => (map[key] == null ? null : r[map[key]]),
-    full = rows.map((r, i) => ({ r, n: line + i })).filter(({ r }) => r.some(v => !blank(v)));
+    full = rows
+      .map((r, i) => ({ r, n: line + i }))
+      .filter(({ r }) => r.some(v => !blank(v)) && (site == null || siteOf(r, map) === site));
   const problems = [],
     notes = [],
     dateCells = full.map(({ r }) => (map.date != null ? get(r, 'date') : get(r, 'appt')));
@@ -413,6 +450,18 @@ export function buildDays({ headers, rows, line }, map) {
   return { days, problems, notes, used: full.length - skipped, skipped };
 }
 
+// Every site in a file with its days, and the first one to look at. → { sites: [{ name, days, problems }], site, days, day, pick }, or null
+export function companyIn(table, map) {
+  const sites = sitesIn(table, map)
+    .slice(0, MAX_SITES)
+    .map(({ name }) => ({ name, ...buildDays(table, map, name) }))
+    .filter(s => s.days.length)
+    .map(({ name, days, problems, skipped }) => ({ name, days, problems, skipped }));
+  if (sites.length < 2) return null;
+  const [{ name, days }] = sites;
+  return { sites, site: name, days, day: typicalDay(days), pick: 'typical' };
+}
+
 export const typicalDay = days => {
   const mean = days.reduce((a, d) => a + d.pallets, 0) / days.length;
   return days.reduce((b, d) => (Math.abs(d.pallets - mean) < Math.abs(b.pallets - mean) ? d : b));
@@ -434,6 +483,7 @@ const sampleRows = days =>
       { dry: 'dry', reefer: 'refrigerated', floor: 'floor-loaded' }[t.type],
       t.mode,
       t.driverless ? 'yes' : 'no',
+      'North hub',
     ]),
   );
 const HEAD = [
@@ -447,10 +497,11 @@ const HEAD = [
   'Trailer type',
   'Live or drop',
   'Driverless',
+  'Site',
 ];
 export const templateXlsx = days =>
   writeXlsx([
-    { name: 'Receiving', headers: HEAD, widths: [18, 24, 13, 14, 15, 12, 10, 14, 14, 12], rows: sampleRows(days) },
+    { name: 'Receiving', headers: HEAD, widths: [18, 24, 13, 14, 15, 12, 10, 14, 14, 12, 14], rows: sampleRows(days) },
     {
       name: 'What to enter',
       headers: ['Column', 'Needed?', 'What to enter', 'Example'],

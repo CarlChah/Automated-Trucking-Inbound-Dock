@@ -6,6 +6,8 @@ import { DemoFleet } from '../link/fleet.js';
 import { resizeDay, sampleDay } from '../schedule.js';
 import { average, buildDay } from '../score.js';
 import { canMatch, matchSite, withTimes } from '../match.js';
+import { companyIn, guessColumns, typicalDay } from '../data.js';
+import { sampleCompany } from '../sites.js';
 import { DockSim } from '../sim.js';
 import { clock } from '../time.js';
 import { Pace, density } from '../view/pace.js';
@@ -63,17 +65,20 @@ function days(n, volume) {
       base: sampleDay(SEED + i, volume ?? state.cfg.volume, state.cfg.pattern),
       seed: SEED + i,
     }));
-  const all = state.data.pick === 'typical' ? state.data.days : [state.data.day];
+  const all = state.data.pick === 'typical' && n > 1 ? state.data.days : [state.data.day];
   return Array.from({ length: n }, (_, i) => ({
     base: volume ? resizeDay(all[i % all.length].trucks, volume, SEED + i) : all[i % all.length].trucks,
     seed: SEED + i,
   }));
 }
 
+// trucks a day, on average
+const usual = list => Math.max(1, Math.round(list.reduce((a, d) => a + d.trucks.length, 0) / list.length));
+
 function volumes() {
   // the numbers of trucks a day to try, from a quiet site to more than twice the plan
   if (!state.data) return { from: state.cfg.volume, values: Array.from({ length: 17 }, (_, i) => 10 + i * 5) };
-  const n = Math.max(1, Math.round(days(5).reduce((a, d) => a + d.base.length, 0) / 5)),
+  const n = usual(state.data.pick === 'typical' ? state.data.days : [state.data.day]),
     step = Math.ceil(Math.max(60, n * 2.4) / 16),
     low = ((n - 1) % step) + 1;
   return { from: n, values: Array.from({ length: 17 }, (_, i) => low + i * step) };
@@ -459,8 +464,16 @@ function openData() {
     ],
     cfg: () => state.cfg,
     use: d => {
-      state.data = d;
+      state.data = { ...d, basis: { ...state.cfg } };
+      if (d.compare) {
+        toast(`Your data is loaded: ${d.sites.length} sites.`, 'good');
+        worth.tab = 'sites';
+        if (state.mode === 'case') worth.show();
+        else mode('case');
+        return;
+      }
       toast(`Your data is loaded: ${d.day.trucks.length} trucks.`, 'good');
+      if (worth.tab === 'sites') worth.tab = 'plan';
       reload();
       if (canMatch(d.days)) openMatch();
     },
@@ -469,6 +482,15 @@ function openData() {
       reload();
     },
   });
+}
+
+// One site out of several, with the whole tool on it. r: what the ranking found.
+function openSite({ name, cfg, match }, list) {
+  state.data = { ...state.data, site: name, days: list, day: typicalDay(list), pick: 'typical', match };
+  worth.set({ start: 'mine' }, false);
+  apply(cfg, true);
+  worth.show('plan');
+  toast(`This is ${name}. "Which site first?" takes you back to all of them.`, 'good');
 }
 
 // The site as it is today, found from the times in the client's file.
@@ -1199,11 +1221,26 @@ const app = {
   config: () => ({ ...state.cfg }),
   name: () => mixName(),
   source: () =>
-    state.data ? `${state.data.name}|${state.data.day.date}|${state.data.pick}|${state.data.day.trucks.length}` : '',
+    state.data
+      ? `${state.data.name}|${state.data.site ?? ''}|${state.data.day.date}|${state.data.pick}|${state.data.day.trucks.length}`
+      : '',
   picture,
   matched,
   madeUp: () => !!state.data?.madeUp,
   openData,
+  // several sites in one file, or null
+  company: () => (state.data?.sites?.length > 1 ? state.data : null),
+  daysOf: site => {
+    const day = typicalDay(site.days);
+    return { from: usual(site.days), days: (n, volume) => [{ base: resizeDay(day.trucks, volume, SEED), seed: SEED }] };
+  },
+  openSite,
+  openCompany: () => {
+    const table = sampleCompany(state.cfg),
+      map = guessColumns(table.headers);
+    state.data = { ...companyIn(table, map), table, map, name: table.name, madeUp: true, basis: { ...state.cfg } };
+    worth.show('sites');
+  },
   openLink: linkDialog,
   checksInUse: () => SECURITY[state.cfg.security].checks,
   message: u => verify(u).then(r => messageDialog(u, r)),

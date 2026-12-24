@@ -1,6 +1,7 @@
 // "Make the case": what to buy, when, and what it pays back. It works the plan out year by year and shows each part as soon as it is known.
 import { cleanConfig } from '../config.js';
 import { account, automated, makeCase } from '../case.js';
+import { UNSEEN } from '../match.js';
 import { FIGURES, PRICES, RAMPS, cleanFigures, defaults } from '../figures.js';
 import {
   big,
@@ -21,12 +22,14 @@ import {
 } from './brief.js';
 import { hover, payback } from './charts.js';
 import { button, h, icon, put, saveFile } from './dom.js';
+import { Sites } from './sites.js';
 
 const TABS = [
   ['plan', 'The plan'],
   ['options', 'The options'],
   ['risks', 'What could go wrong'],
   ['next', 'Next steps'],
+  ['sites', 'Which site first?'],
   ['figures', 'Every figure'],
 ];
 const LINES = {
@@ -43,17 +46,19 @@ export class Case {
     this.f = cleanFigures(store.get('case'));
     this.sims = new Map();
     this.now = {};
+    this.several = new Sites({ app, page: this });
   }
 
   mount(tabs, body) {
     this.tabs = tabs;
+    this.body = body;
     this.head = h('div.case-head');
     this.main = h('div.case-main');
     this.side = h('aside.case-side');
     this.bar = h('i');
     this.line = h('div.progress.case-bar', this.bar);
     put(body, this.line, this.head, h('div.case-grid', this.side, this.main));
-    new ResizeObserver(() => this.chart()).observe(this.main);
+    new ResizeObserver(() => (this.tab === 'sites' ? this.several.chart() : this.chart())).observe(this.main);
   }
 
   show(tab = this.tab) {
@@ -61,6 +66,7 @@ export class Case {
     const { away } = this;
     this.away = null;
     if (away && JSON.stringify(this.app.config()) === away.seen) this.app.apply(away.own, true);
+    if (tab !== this.tab) this.body.scrollTop = 0;
     this.tab = tab;
     put(
       this.tabs,
@@ -79,6 +85,7 @@ export class Case {
 
   stop() {
     this.run = null;
+    this.several.stop();
   }
 
   // Called when a setting of the site changed from inside this page.
@@ -102,12 +109,18 @@ export class Case {
 
   /* ---------- working it out ---------- */
   async work() {
+    if (this.tab === 'sites') {
+      this.run = null; // one thing at a time
+      return this.several.work();
+    }
+    this.several.stop();
     const app = this.app,
       cfg = app.config(),
       source = app.source(),
       id = JSON.stringify([cfg, this.f, this.targets(), source]);
     if (this.id === id && (this.run || this.now.risks)) return;
-    if (this.source !== source) this.sims.clear();
+    // a site out of several was simulated for the ranking already
+    if (this.source !== source) this.sims = this.several.sims.get(app.company()?.site) ?? new Map();
     this.source = source;
     this.id = id;
     const run = (this.run = Symbol('run')),
@@ -120,10 +133,11 @@ export class Case {
     this.draw();
     await rest();
     let last = performance.now();
-    // a big site takes longer, so it is sampled on fewer days
-    const found = await makeCase(v => app.days(v > 55 ? 1 : 2, v), cfg, this.f, {
+    // a big site takes longer, so it is sampled on fewer days. So is one of several, for the same numbers as in the ranking
+    const found = await makeCase(v => app.days(v > 55 || app.company() ? 1 : 2, v), cfg, this.f, {
       from,
       targets: this.targets(),
+      unknown: app.matched() ? UNSEEN : [],
       sims: this.sims,
       onStep: ({ part }) => {
         this.bar.style.width = `${Math.max(2, part * 100)}%`;
@@ -156,8 +170,14 @@ export class Case {
 
   /* ---------- the page ---------- */
   draw() {
-    this.drawHead();
     this.main.dataset.tab = this.tab;
+    if (this.tab === 'sites') {
+      this.main.classList.remove('old');
+      put(this.head, ...this.several.head());
+      this.several.draw(this.main);
+      return;
+    }
+    this.drawHead();
     this.main.classList.toggle('old', !this.ready && !!this.stale && this.tab !== 'figures');
     const c = this.ready ?? this.stale;
     this.drawToday(this.now);
@@ -224,6 +244,7 @@ export class Case {
   // What the visitor decides: how fast it goes, whose trucks they are, and where the site starts.
   drawSide() {
     const f = this.f,
+      several = this.tab === 'sites', // each site has its own start
       cfg = this.app.config(),
       pick = (list, value, on) =>
         h(
@@ -278,19 +299,21 @@ export class Case {
         f.ours,
         ours => redo({ ours }),
       ),
-      h('h3', 'What is there today?'),
-      pick(
-        [
-          [
-            'staffed',
-            'Conventional site',
-            'People at the gate, in the yard and on the floor, with your trucks, freight and doors',
-          ],
-          ['mine', 'My set-up', 'The site you made in the first step'],
-        ],
-        f.start === 'auto' ? (automated(cfg) ? 'staffed' : 'mine') : f.start,
-        start => redo({ start }),
-      ),
+      several ? null : h('h3', 'What is there today?'),
+      several
+        ? null
+        : pick(
+            [
+              [
+                'staffed',
+                'Conventional site',
+                'People at the gate, in the yard and on the floor, with your trucks, freight and doors',
+              ],
+              ['mine', 'My set-up', 'The site you made in the first step'],
+            ],
+            f.start === 'auto' ? (automated(cfg) ? 'staffed' : 'mine') : f.start,
+            start => redo({ start }),
+          ),
       (this.today = h('div.today')),
       h('div.knobs', this.knob('growth'), this.knob('pace')),
     );

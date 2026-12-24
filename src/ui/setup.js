@@ -300,7 +300,7 @@ export class Setup {
         h('b', 'Is it worth the money?'),
         h(
           'small',
-          'What to buy in which year, what it costs, when it pays back and what could go wrong. Ready to print.',
+          'What to buy in which year, when it pays back, what could go wrong, and which of your sites goes first. Ready to print.',
         ),
       ),
       Object.entries(QUESTIONS).map(([k, q]) =>
