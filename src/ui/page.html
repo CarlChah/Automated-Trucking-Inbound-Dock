@@ -1,46 +1,87 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Handoff</title>
-<meta name="description" content="A live 3D site where driverless long-haul trucks arrive and last-mile delivery starts. Plan arrivals, check every truck at the gate, and find the cheapest set-up that keeps up.">
-<meta name="theme-color" content="#0a0c10">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f141b'/%3E%3Crect x='5' y='11' width='14' height='10' rx='2' fill='%23eef0f2'/%3E%3Cpath d='M20.500 13h3.500l3.500 4v4h-7z' fill='%232ff0b0'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<style>/*@@STYLES@@*/</style>
-</head>
-<body data-mode="setup">
-<header class="top">
-  <div class="brand"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#161c25"/><rect x="5" y="11" width="14" height="10" rx="2" fill="#eef0f2"/><path d="M20.500 13h3.500l3.500 4v4h-7z" fill="#2ff0b0"/></svg><h1>Handoff</h1><span>Where driverless freight meets the last mile</span></div>
-  <nav class="modes" id="modes" aria-label="Steps"></nav>
-  <div class="tools" id="tools"></div>
-</header>
-<main class="stage" id="stage">
-  <canvas id="scene" aria-label="Live 3D view of the site"></canvas>
-  <div class="hud">
-    <div class="time" id="time"></div>
-    <div class="expect" id="expect"></div>
-    <section class="flow" id="flow" aria-label="Traffic so far" hidden></section>
-  </div>
-  <div class="views" id="views" role="group" aria-label="Camera"></div>
-  <div class="throw" id="throw" hidden></div>
-  <div class="tracks" id="tracks" aria-hidden="true"></div>
-  <div class="label" id="label" hidden></div>
-  <div class="ride" id="ride" hidden></div>
-  <aside class="mind" id="mind" aria-label="What the vehicle is doing and why" hidden></aside>
-  <section class="tour" id="tour" aria-live="polite"></section>
-  <aside class="truck" id="truck" hidden><div id="truck-info"></div><div id="truck-acts"></div></aside>
-  <div class="feed" id="feed" aria-live="polite"></div>
-  <div class="player" id="player"></div>
-</main>
-<section class="deck setup" id="setup"><div class="tabs" id="setup-tabs" role="tablist"></div><div class="deck-body" id="setup-body"></div></section>
-<section class="deck dash" id="dash"><div class="cards" id="cards"></div><div class="panel"><div class="tabs" id="dash-tabs" role="tablist"></div><div class="panel-body" id="panel"></div></div></section>
-<section class="improve" id="improve"><div class="tabs big" id="improve-tabs" role="tablist"></div><div class="improve-body" id="improve-body"></div></section>
-<dialog id="dialog"></dialog>
-<div id="toasts"></div>
-<div id="tip" hidden></div>
-<script>/*@@SCRIPT@@*/</script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Handoff</title>
+    <meta
+      name="description"
+      content="A live 3D site where driverless long-haul trucks arrive and last-mile delivery starts. Plan arrivals, check every truck at the gate, and find the cheapest set-up that keeps up."
+    />
+    <meta name="theme-color" content="#0a0c10" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f141b'/%3E%3Crect x='5' y='11' width='14' height='10' rx='2' fill='%23eef0f2'/%3E%3Cpath d='M20.500 13h3.500l3.500 4v4h-7z' fill='%232ff0b0'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      /*@@STYLES@@*/
+    </style>
+  </head>
+  <body data-mode="setup">
+    <header class="top">
+      <div class="brand">
+        <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#161c25" />
+          <rect x="5" y="11" width="14" height="10" rx="2" fill="#eef0f2" />
+          <path d="M20.500 13h3.500l3.500 4v4h-7z" fill="#2ff0b0" />
+        </svg>
+        <h1>Handoff</h1>
+        <span>Where driverless freight meets the last mile</span>
+      </div>
+      <nav class="modes" id="modes" aria-label="Steps"></nav>
+      <div class="tools" id="tools"></div>
+    </header>
+    <main class="stage" id="stage">
+      <canvas id="scene" aria-label="Live 3D view of the site"></canvas>
+      <div class="hud">
+        <div class="time" id="time"></div>
+        <div class="expect" id="expect"></div>
+        <section class="flow" id="flow" aria-label="Traffic so far" hidden></section>
+      </div>
+      <div class="views" id="views" role="group" aria-label="Camera"></div>
+      <div class="throw" id="throw" hidden></div>
+      <div class="tracks" id="tracks" aria-hidden="true"></div>
+      <div class="label" id="label" hidden></div>
+      <div class="ride" id="ride" hidden></div>
+      <aside class="mind" id="mind" aria-label="What the vehicle is doing and why" hidden></aside>
+      <section class="tour" id="tour" aria-live="polite"></section>
+      <aside class="truck" id="truck" hidden>
+        <div id="truck-info"></div>
+        <div id="truck-acts"></div>
+      </aside>
+      <div class="feed" id="feed" aria-live="polite"></div>
+      <div class="player" id="player"></div>
+    </main>
+    <section class="deck setup" id="setup">
+      <div class="tabs" id="setup-tabs" role="tablist"></div>
+      <div class="deck-body" id="setup-body"></div>
+    </section>
+    <section class="deck dash" id="dash">
+      <div class="cards" id="cards"></div>
+      <div class="panel">
+        <div class="tabs" id="dash-tabs" role="tablist"></div>
+        <div class="panel-body" id="panel"></div>
+      </div>
+    </section>
+    <section class="improve" id="improve">
+      <div class="tabs big" id="improve-tabs" role="tablist"></div>
+      <div class="improve-body" id="improve-body"></div>
+    </section>
+    <section class="improve case" id="case">
+      <div class="tabs big" id="case-tabs" role="tablist"></div>
+      <div class="improve-body" id="case-body"></div>
+    </section>
+    <dialog id="dialog"></dialog>
+    <div id="toasts"></div>
+    <div id="tip" hidden></div>
+    <script>
+      /*@@SCRIPT@@*/
+    </script>
+  </body>
 </html>

@@ -112,9 +112,28 @@ function rigid(leg, s) {
 }
 export const parked = (x, y, h) => ({ x, y, h, cab: { x: x + Math.cos(h) * 9, y: y + Math.sin(h) * 9, h } });
 
-export class Route {
+// The same few hundred ways are driven day after day, so their shape is kept. A route adds its own stops to it.
+const KEEP = 5000,
+  shapes = new Map(),
+  same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+function shaped(from, pts, slot, pace, type) {
+  const id = [type.v, pace, from.x, from.y, from.h];
+  for (const p of pts) id.push(p.x, p.y);
+  if (slot) id.push(slot.x, slot.y, slot.road.x, slot.road.y);
+  let sum = 0;
+  for (const v of id) sum = sum * 1.37 + v;
+  const held = shapes.get(sum);
+  if (held && same(held.id, id)) return held;
+  if (shapes.size > KEEP) shapes.clear();
+  const shape = new Shape(from, pts, slot, pace, type);
+  shape.id = id;
+  shapes.set(sum, shape);
+  return shape;
+}
+
+class Shape {
   // from: { x, y, h }. pts: waypoints on the road. slot (optional): { x, y, road } to reverse into at the end. pace: 1 on a dry road. type: TRUCK or VAN
-  constructor(from, pts, slot, pace = 1, type = TRUCK) {
+  constructor(from, pts, slot, pace, type) {
     const forward = [from, ...pts],
       { v, rev, turn, past } = type;
     this.legs = [];
@@ -138,9 +157,26 @@ export class Route {
     } else this.legs.push(new Leg(rounded(forward, turn), 1, v * pace));
     this.legs = this.legs.filter(l => l.length > 0);
     this.time = this.legs.reduce((a, l) => a + l.time, 0);
-    this.stops = [];
     const end = this.at(this.time);
     this.end = { x: end.x, y: end.y, h: slot ? Math.atan2(slot.road.y - slot.y, slot.road.x - slot.x) : end.h };
+  }
+
+  // where it is after t minutes of driving without a stop
+  at(t) {
+    const { legs } = this,
+      last = legs.length - 1;
+    if (last < 0) return parked(this.from.x, this.from.y, this.from.h);
+    let i = 0;
+    while (i < last && t > legs[i].time) t -= legs[i++].time;
+    return this.pose(legs[i], legs[i].travelled(t));
+  }
+}
+
+export class Route {
+  constructor(from, pts, slot, pace = 1, type = TRUCK) {
+    this.shape = shaped(from, pts, slot, pace, type);
+    ({ legs: this.legs, time: this.time, end: this.end } = this.shape);
+    this.stops = [];
   }
 
   // Stand still for `min` minutes after `t` minutes of driving. It brakes before that point and pulls away again after it.
@@ -186,15 +222,7 @@ export class Route {
   }
 
   at(t) {
-    if (this.stops?.length) t = this.driven(t);
-    if (!this.legs.length) return parked(this.from.x, this.from.y, this.from.h);
-    let leg = this.legs[0];
-    for (const l of this.legs) {
-      leg = l;
-      if (t <= l.time) break;
-      if (l !== this.legs[this.legs.length - 1]) t -= l.time;
-    }
-    return this.pose(leg, leg.travelled(t));
+    return this.shape.at(this.stops.length ? this.driven(t) : t);
   }
 
   // What is still ahead at time t, for drawing the planned route.

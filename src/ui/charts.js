@@ -278,3 +278,80 @@ export function strip(values, { target, format, better = 'low' }) {
   );
   return s('svg.strip', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'xMidYMid meet' }, g);
 }
+
+// Money back since today, next to a base line. Purchases are paid when a year starts, so the lines drop there.
+// lines: [{ name, color, points: [[year, $]], main }]. columns under it can line up with PAYBACK.left and PAYBACK.right
+export const PAYBACK = { left: 58, right: 132 };
+export function payback(box, series, { years, base, back, format }) {
+  const { W, H } = frame(box, 170),
+    { left: L, right: R } = W < 560 ? { left: 46, right: 14 } : PAYBACK,
+    named = W >= 560,
+    B = 8,
+    T = 12,
+    all = series.flatMap(q => q.points.map(p => p[1])),
+    step = tidy((Math.max(1, ...all) - Math.min(0, ...all)) / 4.2),
+    top = Math.max(step, ...all) * 1.05,
+    low = Math.min(0, ...all) * 1.07,
+    lo = Math.ceil(low / step) * step,
+    x = v => L + (v / years) * (W - L - R),
+    y = v => T + ((top - v) / (top - low)) * (H - B - T),
+    path = p => p.map((q, i) => `${i ? 'L' : 'M'}${x(q[0]).toFixed(1)} ${y(q[1]).toFixed(1)}`).join(''),
+    g = [];
+  for (let v = all.length ? lo : 0; v <= (all.length ? top : 0); v += step)
+    g.push(
+      s(Math.abs(v) < 1 ? 'line.base' : 'line.grid', { x1: L, x2: W - R, y1: y(v), y2: y(v) }),
+      s('text.axis', { x: L - 7, y: y(v) + 3.5, 'text-anchor': 'end' }, Math.abs(v) < 1 ? '$0' : format(v)),
+    );
+  for (let i = 1; i < years; i++) g.push(s('line.grid', { x1: x(i), x2: x(i), y1: T, y2: H - B }));
+  const main = series.find(q => q.main);
+  if (main?.points.length > 1)
+    g.push(
+      s('path.gain', {
+        d: `${path(main.points)}L${x(main.points.at(-1)[0])} ${y(0)}L${x(0)} ${y(0)}Z`,
+        fill: main.color,
+      }),
+    );
+  const ends = [{ name: base, y: y(0) }, ...series.map(q => ({ ...q, y: y(q.points.at(-1)[1]) }))].sort(
+    (a, b) => a.y - b.y,
+  );
+  // names that would touch move apart, away from the edges
+  for (let n = 0; n < 40; n++)
+    ends.forEach((e, i) => {
+      const next = ends[i + 1];
+      e.at ??= e.y;
+      if (next && (next.at ?? next.y) - e.at < 15) {
+        e.at -= 1;
+        next.at = (next.at ?? next.y) + 1;
+      }
+      e.at = Math.max(T, Math.min(H - B, e.at));
+    });
+  for (const q of [...series].sort((a, b) => !!a.main - !!b.main))
+    g.push(
+      s(`path.line${q.main ? '.main' : ''}`, { d: path(q.points), stroke: q.color }),
+      s('circle', { cx: x(q.points.at(-1)[0]), cy: y(q.points.at(-1)[1]), r: q.main ? 4.5 : 3.5, fill: q.color }),
+    );
+  if (named)
+    for (const e of ends) g.push(s(`text.name${e.main ? '.main' : ''}`, { x: W - R + 10, y: e.at + 4 }, e.name));
+  if (back > 0) {
+    g.push(
+      s('circle.back', { cx: x(back), cy: y(0), r: 6 }),
+      s('text.name.main', { x: x(back) + 11, y: y(0) + 17 }, 'Paid back'),
+    );
+  }
+  const at = (q, i) => q.points.filter(p => p[0] <= i).at(-1)?.[1];
+  for (let i = 0; i < years; i++) {
+    const seen = series.filter(q => q.points.at(-1)[0] > i);
+    if (seen.length)
+      g.push(
+        hover(s('rect', { x: x(i), y: 0, width: x(i + 1) - x(i), height: H - B, fill: 'transparent' }), [
+          `At the end of year ${i + 1}`,
+          ...seen.map(q => `${q.name}: ${format(at(q, i + 1 - 1e-9 + 1e-6) ?? 0)}`),
+        ]),
+      );
+  }
+  return s(
+    'svg.chart',
+    { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img', 'aria-label': box.title || null },
+    g,
+  );
+}

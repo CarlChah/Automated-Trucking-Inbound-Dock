@@ -2,11 +2,40 @@
 
 **[Try it](https://claude.ai/artifact/6C8qvSuCPYsnWWddurBeCa)** · or download this repository and open `index.html`
 
-Driverless trucks are starting to run freight between cities. Handoff simulates the place where that trip ends and last-mile delivery begins: trucks arrive day and night, prove who they are, drop a trailer and leave, and the freight is sorted and out on a van a few hours later.
+**Handoff tells a shipper, a carrier or a terminal operator how many driverless trucks their site can take, what to change first, and when it pays back, before they spend a dollar on gates, yards or robots.**
 
-It answers one question: **can a site handle trucks that drive themselves, and what has to change first?** You choose the site, watch a full day of it in live 3D, and get an answer with a list of what to change. You can also load your own receiving data.
+Driverless trucks are starting to run freight between cities. In the US they are [expected to cost the same per mile as trucks with a driver by 2028](https://www.freightwaves.com/news/kearney-mit-driverless-truck-cost-parity-2028). The site where the trip ends takes longer to get ready: [trials of self-driving yards run 12 to 18 months, and another 6 to 12 pass before one works](https://www.freightwaves.com/news/yard-automation-is-here-whats-blocking-adoption). So the decision about the site comes before the trucks do.
+
+Handoff simulates that site. Trucks arrive day and night, prove who they are, drop a trailer and leave, and the freight is sorted and out on a van a few hours later. You choose the site or load your own receiving data, watch a full day in live 3D, and leave with a plan for five years that you can print.
 
 ![One load, from the highway through the gate and a door to its delivery van](docs/tour.webp)
+
+## From a problem to a decision
+
+![Make the case: five years next to doing nothing, with what to buy in each year](docs/case.jpg)
+
+The last step is called **Make the case**. You say how fast driverless trucks will come. Handoff then simulates the next five years, tries every purchase in every year, and keeps those that earn back their price.
+
+With the default inputs, for a conventional site with 40 trucks a day that goes from 5% to 70% driverless:
+
+| | Keep it as it is | People and doors | **Step by step** | All at once |
+|---|---:|---:|---:|---:|
+| Money to buy | $0 | $322k | **$3.3M** | $3.3M |
+| To run it for five years | $14M | $16M | **$7.0M** | $5.1M |
+| Better off after five years | | -$2.1M | **$3.8M** | $5.7M |
+| Pays back in | | Not in five years | **3.0 years** | 2.0 years |
+| Most money out at once | $0 | $2.1M | **$1.9M** | $3.3M |
+| Trucks held past free time, year 5 | 43% | 9% | **7%** | 7% |
+
+- **Doing nothing has a price.** Running costs rise from $2.7M to $3.0M a year, and by year 5 almost half of the trucks wait past their free time.
+- **Most of the plan does not depend on driverless trucks.** Seven of nine steps are worth it even if none ever come. The other two are marked, with the share of driverless trucks from which they pay.
+- **It says what could go wrong.** Trucks come two years late, everything costs half more, robots work a quarter slower: the plan still pays. If only half of the staff saving comes true, it ends $51,000 short.
+- **It also says no.** When nothing earns back its price, the answer is "Do not buy anything yet", with the purchase that comes closest and the price at which it would be worth it.
+- **You take it to the meeting.** One click makes a business case that prints on three pages: the answer, the options, the risks, the next steps and where every figure is from. A spreadsheet has every option and year.
+
+Prices are planning figures, not quotes. Each one shows its source or says that it is an assumption, and each one can be changed.
+
+<p align="center"><img src="docs/business-case.jpg" width="560" alt="The first page of a printed business case"></p>
 
 ## What it answers
 
@@ -42,11 +71,12 @@ The same 40 trucks a day through four sites, averaged over ten simulated days wi
 - **Follow one load.** A short tour plays one truck's day in about ten steps, from the highway to the van that delivers its parcels.
 - **Decide who connects trailers** when a truck comes without a driver: its own robot arm, a person on shift, or a person day and night.
 - **Test it.** Break a door, stop a robot, start a snowstorm, cut the fleet link, or send a fake truck to the gate. Snow settles while the storm lasts, and driverless trucks wait it out.
+- **Make the case.** Five years of buying step by step, next to doing nothing, with payback, risks and next steps. Watch any year of the plan in 3D.
 - **Get the answer.** One page answers all seven questions for your site. Each has a clear result, the numbers behind it, and the changes to make in order. One click puts them on your site.
 - **Share a report.** One file with a picture of your site, the answers and the numbers. It opens in any browser and prints on three pages.
 - **Pick your numbers.** The dashboard shows six at a time, with ready-made sets for the whole site, doors, last mile, yard and money.
 
-New here? **Show me around** explains the page in seven stops. The 3D view shows full detail wherever the computer keeps up. Where it cannot, it times one picture, gives up just enough detail to run smoothly, and brings it back when there is room. The gem button above the view fixes the detail at full or light.
+New here? **Show me around** explains the page in eight stops. The 3D view shows full detail wherever the computer keeps up. Where it cannot, it times one picture, gives up just enough detail to run smoothly, and brings it back when there is room. The gem button above the view fixes the detail at full or light.
 
 **The same trucks at the same minute: a conventional site on the left, a lights-out hub on the right**
 
@@ -108,9 +138,10 @@ The engine is a discrete-event simulation. It runs the day before, the day itsel
 | [`src/answers.js`](src/answers.js) | The questions and their answers |
 | [`src/traffic.js`](src/traffic.js), [`src/fleet.js`](src/fleet.js) | The traffic map, and how many trucks a route needs |
 | [`src/advisor.js`](src/advisor.js) | Finds what limits a site, the next best change, and the cheapest set-up that meets the targets |
+| [`src/case.js`](src/case.js), [`src/figures.js`](src/figures.js) | The business case: five simulated years, what to buy in which one, payback, risks, and the prices with their sources |
 | [`src/data.js`](src/data.js), [`src/xlsx.js`](src/xlsx.js) | Reads Excel and CSV files, matches columns and checks rows |
 | [`src/view/`](src/view) | The 3D site, drawn with [three.js](https://threejs.org). The laser scan is measured from the scene itself, not drawn by hand |
-| [`src/ui/`](src/ui) | Set-up, dashboard, answers, tours, charts and dialogs |
+| [`src/ui/`](src/ui) | Set-up, dashboard, answers, the business case, tours, charts and dialogs |
 | [`server/`](server) | Reference server for a fleet connection, without dependencies |
 | `build.js` | Bundles everything into the single file `index.html` |
 
@@ -136,7 +167,13 @@ npm run format  # keeps the code tidy
 | Hours for a driver | 11 h driving within 14 h | [US hours-of-service rules](https://www.fmcsa.dot.gov/regulations/hours-service/summary-hours-service-regulations). The weekly limit is left out |
 | Route length, average speed, part of the day a truck can work | 240 miles, 55 mph, 90% | Planning assumptions |
 | Remote help, arrival spread, faults, no-shows, share of trucks with a problem at the gate | See the tool | Planning assumptions |
-| Robots, carts, tractors, gate, doors, stalls and van bays | See the tool | Placeholders, not quotes |
+| Robots, carts, tractors, gate, doors, stalls and van bays, cost a day | See the tool | Placeholders, not quotes |
+| Pallet robot, put-away cart | $200,000, $85,000 | The top of the [ranges for automated forklifts and tow vehicles](https://qviro.com/blog/agv-robot-price/) |
+| Case robot | $300,000 | [A reported order](https://www.kronarobot.com/insights/container-unloading-robots-comparison/) of about 400 for $120 million, not confirmed by either company |
+| Dock door | $115,000 | [$80,000 to $150,000](https://terrapincg.com/news/loading-dock-equipment-cost-per-door-2026) in a finished building |
+| Self-driving yard tractor | $400,000 | Assumption, on top of [$300,000 to $350,000 for an electric one](https://www.ttnews.com/articles/electric-yard-tractors-cost) with a driver |
+| An hour of a truck, for your own fleet | $106.69, of which 44% the driver | [ATRI, for 2025](https://www.trucknews.com/transportation/cost-to-operate-a-truck-hit-record-2-34-per-mile-in-2025-atri-says/1003218450/) |
+| Automated gate, sorting robot, robot arm, stall, van bay, service, training, cost of money | Under "Every figure" | Planning assumptions |
 
 Every one of them can be changed in the tool.
 
@@ -148,4 +185,5 @@ Every one of them can be changed in the tool.
 - Freight going out stands ready behind the doors. Bringing it there from storage is not simulated.
 - Detention is charged the same way for driverless trucks as for trucks with a driver.
 - Sorting is modelled as a flow of pallets, not parcel by parcel.
-- Use it to compare sites, not to forecast cost.
+- The business case leaves out taxes, subsidies and what equipment is still worth after five years. How fast driverless trucks come is your choice, not a forecast.
+- Each year is simulated on one or two sample days. Use it to compare plans and to know which quotes to ask for, not as a budget.

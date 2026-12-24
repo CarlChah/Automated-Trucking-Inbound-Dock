@@ -129,8 +129,8 @@ const COSTS = [
 export const LIVERY = ['#17a673', '#2f7df6', '#e4572e', '#8b5cf6', '#f2b705', '#eef0f2'];
 
 export class Setup {
-  constructor({ cfg, change, hasData, openData, livery, goal }) {
-    Object.assign(this, { cfg, change, hasData, openData, livery, goal });
+  constructor({ cfg, change, hasData, openData, livery, goal, worth }) {
+    Object.assign(this, { cfg, change, hasData, openData, livery, goal, worth });
     this.step = 'ask';
     this.parts = new Map();
   }
@@ -293,6 +293,16 @@ export class Setup {
     };
     return h(
       'div.starts.seven',
+      h(
+        'button.start.worth',
+        { type: 'button', onclick: () => this.worth() },
+        h('span.art', icon('target', 26), icon('route', 26)),
+        h('b', 'Is it worth the money?'),
+        h(
+          'small',
+          'What to buy in which year, what it costs, when it pays back and what could go wrong. Ready to print.',
+        ),
+      ),
       Object.entries(QUESTIONS).map(([k, q]) =>
         h(
           `button.start.q-${k}`,

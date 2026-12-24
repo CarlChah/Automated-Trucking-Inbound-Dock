@@ -11,6 +11,7 @@ import { VIEWS, createScene } from '../view/scene.js';
 import { CARDS, Dash, stateOf } from './dash.js';
 import { dataDialog, dialog, linkDialog, messageDialog, shareDialog } from './dialogs.js';
 import { $, button, h, icon, minutes, money, percent, put, store, toast } from './dom.js';
+import { Case } from './case.js';
 import { Improve } from './improve.js';
 import { Setup } from './setup.js';
 import { QUESTIONS } from '../answers.js';
@@ -154,6 +155,7 @@ function change(set, focus) {
     rebuild();
     expect();
     refresh(true);
+    if (state.mode === 'case') worth.touch();
   }, 70);
 }
 
@@ -264,6 +266,7 @@ function expect() {
 }
 
 /* ---------- steps ---------- */
+const onPaper = () => state.mode === 'improve' || state.mode === 'case'; // pages without the 3D view
 function mode(next) {
   if (next === state.mode) return;
   if (tour) endTour();
@@ -271,6 +274,7 @@ function mode(next) {
   state.mode = next;
   document.body.dataset.mode = next;
   improve.stop();
+  worth.stop();
   select(null);
   $('throw').hidden = true;
   if (next !== 'live') {
@@ -299,6 +303,10 @@ function mode(next) {
     state.playing = false;
     improve.show(state.goal ?? 'all');
   }
+  if (next === 'case') {
+    state.playing = false;
+    worth.show();
+  }
   drawModes();
   drawPlayer();
   resize();
@@ -312,6 +320,7 @@ const drawModes = () =>
       ['setup', 'Set up'],
       ['live', 'Watch it run'],
       ['improve', 'Get answers'],
+      ['case', 'Make the case'],
     ].map(([k, n], i) =>
       h(
         'button',
@@ -476,6 +485,7 @@ function reload() {
   expect();
   setup.draw();
   if (state.mode === 'improve') improve.show();
+  if (state.mode === 'case') worth.show();
   refresh(true);
 }
 
@@ -1152,12 +1162,15 @@ const app = {
   source: () =>
     state.data ? `${state.data.name}|${state.data.day.date}|${state.data.pick}|${state.data.day.trucks.length}` : '',
   picture,
+  openData,
+  openLink: linkDialog,
   checksInUse: () => SECURITY[state.cfg.security].checks,
   message: u => verify(u).then(r => messageDialog(u, r)),
 };
 
 const dash = new Dash({ app, store }),
-  improve = new Improve({ app, store });
+  improve = new Improve({ app, store }),
+  worth = new Case({ app, store, targets: () => improve.targets });
 const setup = new Setup({
   cfg: () => state.cfg,
   change,
@@ -1173,6 +1186,7 @@ const setup = new Setup({
       scene?.colors({ av: c });
     },
   },
+  worth: () => mode('case'),
   goal: {
     get value() {
       return state.goal;
@@ -1203,7 +1217,7 @@ function refresh(force) {
   const now = performance.now();
   if (!force && now - drawn < 220) return;
   drawn = now;
-  if (state.mode === 'improve') return;
+  if (onPaper()) return;
   const k = sim.kpis(),
     t = state.t,
     wx = sim.weather(t);
@@ -1272,7 +1286,7 @@ function loop(now) {
   const took = now - last,
     dt = Math.min(0.1, took / 1000 || 0.016);
   last = now;
-  if (state.mode === 'improve' || document.hidden) {
+  if (onPaper() || document.hidden) {
     pace.restart();
     return;
   }
@@ -1377,6 +1391,7 @@ drawPlayer();
 setup.mount($('setup-tabs'), $('setup-body'));
 dash.mount($('cards'), $('dash-tabs'), $('panel'));
 improve.mount($('improve-tabs'), $('improve-body'));
+worth.mount($('case-tabs'), $('case-body'));
 expect();
 $('dash').append(
   button('', () => dialog('Your dashboard', 'Choose what you want to see while the site runs.', dash.chooser()), {
