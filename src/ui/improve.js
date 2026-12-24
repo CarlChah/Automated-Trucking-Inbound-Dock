@@ -15,7 +15,7 @@ import {
 } from '../answers.js';
 import { report } from './report.js';
 import { average, compareSetups } from '../score.js';
-import { SETUPS } from '../config.js';
+import { SETUPS, cleanConfig } from '../config.js';
 import { hover, lines, strip } from './charts.js';
 import { button, count, h, icon, minutes, put, money, percent, saveFile } from './dom.js';
 
@@ -40,8 +40,11 @@ export class Improve {
     this.tab = 'all';
     this.targets = { ...TARGETS };
     this.allowed = new Set(Object.keys(LEVERS));
-    this.saved = store.get('saved') ?? [];
-    if (!Array.isArray(this.saved)) this.saved = [];
+    const saved = store.get('saved');
+    this.saved = (Array.isArray(saved) ? saved : [])
+      .filter(x => x?.cfg)
+      .slice(-4)
+      .map((x, i) => ({ name: String(x.name ?? `Saved ${i + 1}`).slice(0, 30), cfg: cleanConfig(x.cfg) }));
   }
 
   mount(tabs, body) {
