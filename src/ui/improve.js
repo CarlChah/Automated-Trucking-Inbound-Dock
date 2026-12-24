@@ -39,6 +39,18 @@ const ROWS = [
 ];
 const rest = () => new Promise(r => setTimeout(r));
 
+// Pages that are not about the future. They work best with the client's own file.
+const ALSO = [
+  ['facts', 'clock', 'What do my trucks do today?', 'Who waits, at which hours, and what it costs. From your gate log, before anything is simulated.'], // prettier-ignore
+  [
+    'day',
+    'person',
+    'Who do I call tonight?',
+    'The few bookings to move so that tomorrow runs well, and a day sheet for the doors.',
+  ],
+  ['lanes', 'route', 'Which loads go driverless first?', 'Your routes in order, how much sooner they arrive, and a sheet to ask carriers for prices.'], // prettier-ignore
+];
+
 export class Improve {
   constructor({ app, store }) {
     this.app = app;
@@ -192,6 +204,22 @@ export class Improve {
         'div.replies',
         keys.map(k =>
           put(cards[k], h('small', QUESTIONS[k].name), h('div.progress', h('i')), h('p', QUESTIONS[k].text)),
+        ),
+      ),
+      h(
+        'section.also',
+        h('h3', 'For the trucks you have now'),
+        h(
+          'div.replies',
+          ALSO.map(([tab, ico, name, text]) =>
+            h(
+              'button.reply',
+              { type: 'button', onclick: () => this.show(tab) },
+              icon(ico, 22),
+              h('b', name),
+              h('p', text),
+            ),
+          ),
         ),
       ),
     );
