@@ -160,6 +160,21 @@ test('a plan only ever adds, year after year, and the money follows from the sit
   close(later.years[0].saves, 0);
   assert.ok(later.put <= m.put + 1 && later.net < m.net);
   assert.match(verdict(c).text, /Start a year later, and .+ is gone\./);
+  assert.doesNotMatch(verdict(c).text, /people, other hours and doors alone/); // here they bring nothing
+  // when they bring a good part of the gain, the machines do not get the credit for it
+  const helped = { ...c, people: { rows: c.steps.rows } };
+  assert.match(
+    verdict(helped).text,
+    /People, other hours and doors alone would bring as much|would also come from more people/i,
+  );
+  // a site that cannot take its own trucks is not a site to save money on
+  const first = c.asIs[0],
+    swamped = {
+      ...c,
+      asIs: [{ ...first, k: { ...first.k, all: { ...first.k.all, heldPct: 90 } } }, ...c.asIs.slice(1)],
+    };
+  assert.equal(verdict(swamped).good, false);
+  assert.match(verdict(swamped).title, /like yours first/);
   const room = headroom(c);
   if (room < 10) close(account(c.steps.rows, c.asIs, c.f, { dearer: room }).net, 0, 10);
 });

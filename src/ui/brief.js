@@ -73,6 +73,8 @@ export const heldIn = r => Math.round(r.k.all.heldPct ?? 0);
 export const perTruck = (m, c) => (m.put + m.run) / (c.years.reduce((a, y) => a + y.volume, 0) * c.f.days);
 const each = v => `$${plain(v)}`;
 
+const SWAMPED = 75; // % of trucks held: a real site would have done something long ago
+
 // The answer, in a title and a few sentences.
 export function verdict(c) {
   const { steps, asIs, years, f } = c,
@@ -92,10 +94,25 @@ export function verdict(c) {
         ? ` Handling a truck costs ${each(perTruck(account(asIs, asIs, f), c))} if nothing changes, and ${each(perTruck(m, c))} with the plan.`
         : '',
     lost = m.net - (c.risks?.find(r => r.key === 'wait')?.net ?? m.net), // by starting a year later
+    // what hiring, other hours and doors would bring by themselves, when that is a good part of it
+    hire = c.people ? account(c.people.rows, asIs, f).net : 0,
+    alone =
+      hire > 0.25 * m.net
+        ? hire < m.net
+          ? ` Of that, ${big(hire)} would also come from more people, other hours and doors alone.`
+          : ' More people, other hours and doors alone would bring as much.'
+        : '',
     wait =
       lost > 0.03 * m.put
-        ? ` Start a year later, and ${lost < m.net ? `${big(lost)} of that` : 'all of that'} is gone.`
+        ? ` Start a year later, and ${lost < m.net ? `${big(lost)} of ${alone ? 'the gain' : 'that'}` : `all of ${alone ? 'the gain' : 'that'}`} is gone.`
         : '';
+  if (heldIn(asIs[0]) >= SWAMPED)
+    return {
+      good: false,
+      title: 'Make this site like yours first',
+      text: `${heldIn(asIs[0])}% of trucks are held past free time in year 1, before anything changes. No site would live with that, so the doors, crews or hours in Set up are probably not yours. Until they are, every saving here is far too high.`,
+      m,
+    };
   if (!n || !m.put) {
     const near = !n && c.steps.near,
       close = near && nearest(near, f);
@@ -116,7 +133,7 @@ export function verdict(c) {
   return {
     good: true,
     title: `Put in ${big(m.put)}, get it back in ${span(m.back)}`,
-    text: `${idle} The plan leaves ${big(m.net)} more after five years, with every purchase paid.${wait}${sure ? ` ${sure === n ? 'Every step is' : `${sure} of ${n} steps are`} worth it even if no driverless truck ever comes.` : ''}${price}${full}`,
+    text: `${idle} The plan leaves ${big(m.net)} more after five years, with every purchase paid.${alone}${wait}${sure ? ` ${sure === n ? 'Every step is' : `${sure} of ${n} steps are`} worth it even if no driverless truck ever comes.` : ''}${price}${full}`,
     m,
   };
 }
