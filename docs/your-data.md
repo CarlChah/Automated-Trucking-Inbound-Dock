@@ -23,6 +23,8 @@ Click **Your data** and drop in an Excel or CSV file with one row per truck. The
 
 A file can cover up to a year. Days with less than half of the usual trucks, such as weekends, are left out when Handoff plans, and the days it simulates come from the whole file. A template with these columns is in the tool.
 
+If nobody has set the doors and stalls yet and the file has too many trucks for them, Handoff makes the site bigger to fit and says so. The largest site it simulates has 12 doors, enough for about 100 trucks a day. For a bigger one, **Your trucks today** and **Which loads first?** still count every truck, and for the other answers you send one building or one group of doors.
+
 ## Your trucks today
 
 A file with real arrivals and departures has answers in it before anything is simulated. The first page after the upload shows how many trucks stay past free time and what that costs, at which hours of which days, how many trucks are on site at once, and what to do with it.

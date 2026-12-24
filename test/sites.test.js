@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULTS } from '../src/config.js';
+import { DEFAULTS, SETUPS, cleanConfig } from '../src/config.js';
 import { MAX_SITES, buildDays, companyIn, guessColumns, readTable, sitesIn, typicalDay } from '../src/data.js';
 import { defaults } from '../src/figures.js';
 import { resizeDay } from '../src/schedule.js';
-import { ranked, roomFor, sampleCompany, siteCase, spend } from '../src/sites.js';
+import { MOST, fitTo, ranked, roomFor, sampleCompany, siteCase, sizeFor, spend } from '../src/sites.js';
 import { curveOf, sitesBrief, sitesSheet, sitesVerdict, standing } from '../src/ui/ranking.js';
 
 const read = text => readTable('a.csv', new TextEncoder().encode(text));
@@ -122,4 +122,33 @@ test('one site of the made-up company, from its rows to its plan', async () => {
   const wide = await siteCase({ ...site, room: { doors: 9 } }, at, day.trucks.length, DEFAULTS, defaults());
   assert.equal(wide.c.today.doors, 9);
   assert.equal(await siteCase(site, at, day.trucks.length, DEFAULTS, defaults(), { onStep: () => false }), null);
+});
+
+test('a site that nobody has set up grows with the file, and one that somebody has stays as it is', () => {
+  const start = cleanConfig({ ...DEFAULTS, ...SETUPS.today.set }),
+    big = fitTo(start, 80);
+  assert.equal(fitTo(start, 40), null);
+  assert.equal(fitTo(start, 12), null); // a small file does not take doors away
+  assert.equal(big.set.doors, 12);
+  assert.equal(big.set.crews, Math.ceil(start.crews * 2));
+  assert.match(big.text, /^80 trucks a day are too many for 6 doors\. .*: 12 doors, \d+ crews/);
+  assert.equal(fitTo({ ...start, doors: 7 }, 80), null);
+  assert.equal(fitTo({ ...start, stalls: 9 }, 80), null);
+  const own = cleanConfig({ ...start, ...big.set });
+  assert.equal(own.doors, 12);
+  assert.equal(own.roster, '');
+  assert.equal(fitTo(own, 80), null);
+});
+
+test('a site bigger than the tool can take is told so, whatever the set-up', () => {
+  const over = fitTo({ ...DEFAULTS, doors: 9 }, MOST + 10);
+  assert.match(over.text, /^110 trucks a day are more than 12 doors can take/);
+  assert.equal(over.set.doors, 12);
+});
+
+test('a sized site has machines only where the old one had them', () => {
+  const set = sizeFor({ ...DEFAULTS, crews: 0, robots: 2, autoDoors: 3 }, 80);
+  assert.equal(set.crews, undefined);
+  assert.equal(set.robots, 4);
+  assert.equal(set.autoDoors, 6);
 });

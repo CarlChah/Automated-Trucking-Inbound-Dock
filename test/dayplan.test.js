@@ -95,3 +95,11 @@ test('the day sheet gives each truck a door and a time, and no door two trucks a
     for (const y of rows) if (y !== x && y.door === x.door) assert.ok(y.start >= x.end || y.end <= x.start);
   }
 });
+
+test('a day that is far too much for the site gets no list of calls, and is told so quickly', async () => {
+  const r = await askDay(sampleDay(2026, 80), site({}));
+  assert.equal(r.full, true);
+  assert.equal(r.calls.length, 0);
+  assert.equal(r.extra, null);
+  assert.ok(r.now.held > 40);
+});
