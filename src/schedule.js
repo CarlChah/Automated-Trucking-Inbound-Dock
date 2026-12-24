@@ -134,13 +134,18 @@ function levelSlots(list, cfg) {
   );
 }
 
+// The hours a truck can be moved to: while the crews are there, and not in their last hour and a half.
+export const openHours = ({ shiftStart, shiftHours }) =>
+  Array.from({ length: 24 }, (_, h) => h).filter(
+    h => (h - shiftStart + 24) % 24 < (shiftHours === 24 ? 24 : shiftHours - 1.5),
+  );
+
 // No more than so many trucks an hour: those that are too many in an hour go to the nearest hour with room while the crews are there.
 // The rest keep their time. Without enough room for all, the last ones share the hours that have the fewest.
 export function cappedSlots(list, { cap, shiftStart, shiftHours }) {
   const hours = Array.from({ length: 24 }, () => []),
     out = new Map(),
-    last = shiftHours === 24 ? 24 : shiftHours - 1.5,
-    open = [...hours.keys()].filter(h => (h - shiftStart + 24) % 24 < last);
+    open = openHours({ shiftStart, shiftHours });
   for (const t of [...list].sort((a, b) => a.appt - b.appt || a.id.localeCompare(b.id)))
     hours[Math.floor(t.appt / 60) % 24].push(t);
   const extra = [];

@@ -1,7 +1,7 @@
 // What a site can fix without buying anything: when trucks are booked, when people work, and how many of them.
 import { CLOSE, TARGETS, describe, matters, miss, weakest } from './advisor.js';
 import { DAY, RANGES } from './config.js';
-import { applyMix } from './schedule.js';
+import { applyMix, openHours } from './schedule.js';
 import { average } from './score.js';
 
 const SHORT = 5000, // $ a day a set-up is worse for missing its targets by their full size, the same as in the business case
@@ -34,12 +34,15 @@ export function hourly(days, cfg) {
   return out;
 }
 
+// The lowest limit that has room for every truck, on the fullest of the days.
+export const tightest = (days, cfg) =>
+  Math.max(1, Math.ceil(Math.max(...days.map(d => d.base.length)) / openHours(cfg).length));
+
 // The limits on trucks an hour that would change something: from just enough room for all trucks to the fullest hour.
 export function limitsFor(days, cfg) {
   if (cfg.level) return [];
-  const loads = days.reduce((a, d) => a + d.base.length, 0) / days.length,
-    most = Math.max(...days.flatMap(d => hourly([d], cfg))),
-    low = Math.max(1, Math.floor(loads / (cfg.shiftHours === 24 ? 24 : cfg.shiftHours - 1.5))),
+  const most = Math.max(...days.flatMap(d => hourly([d], cfg))),
+    low = tightest(days, cfg),
     high = Math.min(RANGES.cap[1], Math.round(most) - 1);
   return Array.from({ length: Math.max(0, high - low + 1) }, (_, i) => low + i);
 }
@@ -82,7 +85,9 @@ export async function askFree(days, cfg, { targets = TARGETS, onStep = () => tru
         const now = here.cfg[key],
           [low, high] = RANGES[key] ?? [];
         for (const v of by ? by.map(d => now + d).filter(v => v >= low && v <= high) : [!now]) {
-          const r = await look({ ...here.cfg, [key]: v });
+          const next = { ...here.cfg, [key]: v };
+          if (next.cap && next.cap < tightest(days, next)) continue; // a shorter shift has no room for all of them
+          const r = await look(next);
           if (r.worth < here.worth - 25) {
             here = r;
             more = true;
