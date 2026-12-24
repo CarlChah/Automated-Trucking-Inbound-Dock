@@ -144,23 +144,24 @@ npm run demo   # one simulated truck books, shares its arrival time, arrives and
 
 ## Use your own data
 
-Click **Your data** and drop in an Excel or CSV file with one row per truck. Column names are matched for you, and every row is checked. The file stays in your browser.
+Click **Your data** and drop in an Excel or CSV file with one row per truck. The file your yard, dock or warehouse system exports should load as it is: the usual column names are known in English, French and Spanish, times can be `7:30 AM`, `07:30`, `0730` or `7h30`, and a plain gate log works too. You see which column was taken for what, every row is checked, and what had to be assumed is said. The file stays in your browser.
 
 | Column | Needed | What it is |
 |---|---|---|
-| Appointment | Yes | Booked arrival time, such as `07:30` or `2026-11-16 07:30` |
-| Pallets | Yes | Pallets on the trailer, 1 to 30 |
+| Appointment | Yes | Booked arrival time, such as `07:30` or `2026-11-16 07:30`. Without it, the actual arrival counts as booked |
+| Pallets | Useful | Pallets on the trailer, 1 to 30. Without it, every truck counts with 22 |
 | Date | | Day of the appointment. With several days you can watch a typical day or the busiest one |
-| Actual arrival | | When the truck really checked in. It replaces the random early and late arrivals |
-| Departure | | When the truck left the site. With the actual arrival it lets Handoff check its model against your site |
+| Actual arrival | Useful | When the truck really checked in. It replaces the random early and late arrivals |
+| Departure | Useful | When the truck left the site. With the actual arrival it lets Handoff check its model against your site |
 | Truck or load ID | | Rows with the same ID on the same day are added up as one truck |
 | Carrier | | Trucking company |
 | Trailer type | | `dry`, `refrigerated` or `floor-loaded` |
 | Live or drop | | `live` if the driver waits, `drop` if the trailer is left |
 | Driverless | | `yes` or `no` |
+| Status | | Bookings that were cancelled or missed are left out |
 | Site | | Which of your sites the truck came to, if there are several |
 
-A template with these columns is in the tool.
+A file can cover up to a year. Days with less than half of the usual trucks, such as weekends, are left out when Handoff plans, and the days it simulates come from the whole file. A template with these columns is in the tool.
 
 ### Does the model behave like your site?
 

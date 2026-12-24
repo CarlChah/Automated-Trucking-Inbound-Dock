@@ -7,7 +7,7 @@ import { sampleDay } from '../src/schedule.js';
 import { buildDay } from '../src/score.js';
 import { matchWords } from '../src/ui/brief.js';
 
-const read = t => buildDays(t, guessColumns(t.headers)),
+const read = t => buildDays(t, guessColumns(t.headers, t.rows)),
   load = async text => read(await readTable('a.csv', new TextEncoder().encode(text)));
 
 test('departures become the time on site, also across midnight', async () => {

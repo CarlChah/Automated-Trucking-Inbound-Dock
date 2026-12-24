@@ -7,7 +7,7 @@ import { DemoFleet } from '../link/fleet.js';
 import { resizeDay, sampleDay } from '../schedule.js';
 import { average, buildDay } from '../score.js';
 import { canMatch, matchSite, withTimes } from '../match.js';
-import { buildDays, companyIn, guessColumns, typicalDay } from '../data.js';
+import { buildDays, companyIn, guessColumns, across, typicalDay, workdays } from '../data.js';
 import { sampleCompany } from '../sites.js';
 import { sampleTrial } from '../trial.js';
 import { DockSim } from '../sim.js';
@@ -68,7 +68,7 @@ function days(n, volume) {
       base: sampleDay(SEED + i, volume ?? state.cfg.volume, state.cfg.pattern),
       seed: SEED + i,
     }));
-  const all = state.data.pick === 'typical' && n > 1 ? state.data.days : [state.data.day];
+  const all = state.data.pick === 'typical' && n > 1 ? across(workdays(state.data.days), n) : [state.data.day];
   return Array.from({ length: n }, (_, i) => ({
     base: volume ? resizeDay(all[i % all.length].trucks, volume, SEED + i) : all[i % all.length].trucks,
     seed: SEED + i,
@@ -81,7 +81,7 @@ const usual = list => Math.max(1, Math.round(list.reduce((a, d) => a + d.trucks.
 function volumes() {
   // the numbers of trucks a day to try, from a quiet site to more than twice the plan
   if (!state.data) return { from: state.cfg.volume, values: Array.from({ length: 17 }, (_, i) => 10 + i * 5) };
-  const n = usual(state.data.pick === 'typical' ? state.data.days : [state.data.day]),
+  const n = usual(state.data.pick === 'typical' ? workdays(state.data.days) : [state.data.day]),
     step = Math.ceil(Math.max(60, n * 2.4) / 16),
     low = ((n - 1) % step) + 1;
   return { from: n, values: Array.from({ length: 17 }, (_, i) => low + i * step) };
@@ -505,7 +505,11 @@ function openData() {
         else mode('case');
         return;
       }
-      toast(`Your data is loaded: ${d.day.trucks.length} trucks.`, 'good');
+      const n = d.days.reduce((a, x) => a + x.trucks.length, 0);
+      toast(
+        `Your data is loaded: ${n.toLocaleString('en-US')} trucks${d.days.length > 1 ? ` on ${d.days.length} days` : ''}.`,
+        'good',
+      );
       if (worth.tab === 'sites') worth.tab = 'plan';
       reload();
       if (canMatch(d.days) && !(state.mode === 'case' && worth.tab === 'trial')) openMatch();
@@ -531,7 +535,7 @@ function openMatch() {
   let last = performance.now();
   matchDialog({
     find: onStep =>
-      matchSite(state.data.days, state.cfg, {
+      matchSite(workdays(state.data.days), state.cfg, {
         onStep,
         pause: async () => {
           if (performance.now() - last < 28) return;
@@ -1270,15 +1274,18 @@ const app = {
   // several sites in one file, or null
   company: () => (state.data?.sites?.length > 1 ? state.data : null),
   // every day there is, with its date: the client's, or the sample days
-  calendar: () => state.data?.days ?? days(4).map(d => ({ date: null, trucks: d.base })),
+  calendar: () => (state.data ? workdays(state.data.days) : null) ?? days(4).map(d => ({ date: null, trucks: d.base })),
   daysOf: site => {
     const day = typicalDay(site.days);
-    return { from: usual(site.days), days: (n, volume) => [{ base: resizeDay(day.trucks, volume, SEED), seed: SEED }] };
+    return {
+      from: usual(workdays(site.days)),
+      days: (n, volume) => [{ base: resizeDay(day.trucks, volume, SEED), seed: SEED }],
+    };
   },
   openSite,
   openCompany: () => {
     const table = sampleCompany(state.cfg),
-      map = guessColumns(table.headers);
+      map = guessColumns(table.headers, table.rows);
     state.data = { ...companyIn(table, map), table, map, name: table.name, madeUp: true, basis: { ...state.cfg } };
     tell(null);
     worth.show('sites');
@@ -1287,7 +1294,7 @@ const app = {
   dated: () => (state.data && canMatch(state.data.days) ? state.data.days : null),
   openTrial: () => {
     const table = sampleTrial(state.cfg),
-      map = guessColumns(table.headers),
+      map = guessColumns(table.headers, table.rows),
       list = buildDays(table, map).days;
     state.data = {
       ...{ table, map, name: table.name, madeUp: true },
