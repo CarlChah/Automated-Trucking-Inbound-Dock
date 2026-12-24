@@ -30,9 +30,12 @@ export const HELP = `Handoff: is your site ready for driverless trucks?
   node cli.js case     trucks.csv     what to buy, when, and when it pays back
 
   --site <link or code>   your site, as "Share" in the tool gives it, such as "doors=8&crews=5"
+  --like <gate-log.csv>   learn the crews and the gate from a file with the times when trucks really came and left
   --only <name>           one site, when the file has a column with several
   --day <2026-11-17>      the day to plan. Without it: the next day in the file, or the busiest when all have passed
   --json                  numbers for another program, and the site it used, ready for --site
+
+Two made-up files to try it with: node cli.js tonight examples/tomorrow.csv --like examples/gate-log.csv
 
 The file is Excel or CSV with one row per truck, the same as in the tool. Nothing leaves this computer.`;
 
@@ -40,7 +43,7 @@ class Wrong extends Error {} // something the person who typed the command can f
 
 function options(args) {
   const out = { words: [] },
-    named = { '--site': 'site', '--only': 'only', '--day': 'day' };
+    named = { '--site': 'site', '--like': 'like', '--only': 'only', '--day': 'day' };
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (a === '--json') out.json = true;
@@ -54,21 +57,33 @@ function options(args) {
   return out;
 }
 
-// The site from a link or a code. Without one: the site that gives the times in the file, or else a conventional one of the right size.
-async function siteFrom(text, days) {
+// The site from a link or a code, from the times in another file, or from both. Without them: the site that gives the times in this file, or else
+// a conventional one of the right size. like: { file, days }
+async function siteFrom(text, like, days) {
+  let given = null;
   if (text) {
     const found = Object.fromEntries(new URLSearchParams(text.trim().replace(/^.*#/, '')));
     if (!Object.keys(found).some(k => Object.hasOwn(DEFAULTS, k) || k === 'share'))
       throw new Wrong('--site is not a link or a code from "Share" in the tool.');
-    return {
+    given = {
       ...{ name: 'Your site', mine: true, cfg: cleanConfig(found) },
       figures: found.case ? unpackFigures(found.case) : defaults(),
     };
+    if (!like) return given;
   }
+  const from = workdays((like ?? { days }).days),
+    learned = (m, figures) => ({
+      ...{
+        name: `${m.fit === 'poor' ? 'The closest it came to' : 'A site that fits'} the times in ${like?.file ?? 'your file'}`,
+      },
+      ...{ mine: true, found: true, cfg: m.site, figures },
+    });
+  if (like && !canMatch(like.days))
+    throw new Wrong('--like needs a file with the times when trucks really came and left, for 30 trucks or more.');
   const plain = cleanConfig({ ...DEFAULTS, ...SETUPS.today.set }),
-    sized = { ...plain, ...fitTo(plain, usual(workdays(days)))?.set },
-    found = await matchSite(workdays(days), sized);
-  if (found) return { name: 'A site that fits the times in your file', mine: true, found: true, cfg: found.site, figures: defaults() }; // prettier-ignore
+    sized = given?.cfg ?? { ...plain, ...fitTo(plain, usual(from))?.set },
+    found = await matchSite(from, sized);
+  if (found) return learned(found, given?.figures ?? defaults());
   const cfg = staffedSite(
     sized,
     across(workdays(days), 3).map(d => ({ base: d.trucks })),
@@ -208,13 +223,8 @@ const wrap = (text, pad) =>
     .map(r => pad + r)
     .join('\n');
 
-// args: what was typed after "node cli.js". → what to print
-export async function answer(args, { read = readFile, now } = {}) {
-  const o = options(args),
-    [what, file] = o.words;
-  if (o.help || !what) return HELP;
-  if (!Object.hasOwn(ASK, what)) throw new Wrong(`"${what}" is not one of: ${Object.keys(ASK).join(', ')}.`);
-  if (!file) throw new Wrong('Which file? Give an Excel or CSV file with one row per truck.');
+// The days in a file, for one site
+async function daysIn(file, only, read) {
   const bytes = await read(file).catch(() => {
     throw new Wrong(`${file} cannot be read.`);
   });
@@ -223,13 +233,25 @@ export async function answer(args, { read = readFile, now } = {}) {
     }),
     map = guessColumns(table.headers, table.rows),
     names = sitesIn(table, map).map(s => s.name);
-  if (o.only != null && !names.includes(o.only))
+  if (only != null && !names.includes(only))
     throw new Wrong(names.length ? `--only can be: ${names.join(', ')}.` : 'This file has no column with sites.');
-  if (names.length > 1 && o.only == null)
+  if (names.length > 1 && only == null)
     throw new Wrong(`This file has ${names.length} sites. Add --only with one of: ${names.join(', ')}.`);
-  const { days, problems } = buildDays(table, map, o.only ?? null);
-  if (!days.length) throw new Wrong(problems[0] ?? 'No row in this file can be used.');
-  const site = what === 'today' && !o.site ? { cfg: DEFAULTS } : await siteFrom(o.site, days), // the file speaks for itself
+  const found = buildDays(table, map, only ?? null);
+  if (!found.days.length) throw new Wrong(found.problems[0] ?? 'No row in this file can be used.');
+  return found;
+}
+
+// args: what was typed after "node cli.js". → what to print
+export async function answer(args, { read = readFile, now } = {}) {
+  const o = options(args),
+    [what, file] = o.words;
+  if (o.help || !what) return HELP;
+  if (!Object.hasOwn(ASK, what)) throw new Wrong(`"${what}" is not one of: ${Object.keys(ASK).join(', ')}.`);
+  if (!file) throw new Wrong('Which file? Give an Excel or CSV file with one row per truck.');
+  const { days, problems } = await daysIn(file, o.only, read),
+    like = o.like && { file: basename(o.like), days: (await daysIn(o.like, null, read)).days },
+    site = what === 'today' && !o.site ? { cfg: DEFAULTS } : await siteFrom(o.site, like, days), // the file speaks for itself
     { data, text } = await ASK[what](days, site, { ...o, now }),
     skipped = problems.length;
   if (o.json) {

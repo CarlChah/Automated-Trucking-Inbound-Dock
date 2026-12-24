@@ -59,10 +59,10 @@ Drop in the file your yard, dock or warehouse system exports. A plain gate log i
 1. **Your trucks today.** When trucks wait, what that costs, and which carriers are slower than their hours explain. Nothing is simulated yet.
 2. **The model learns your site.** It finds the crews and the gate time that give your times, and checks itself on days it has not seen.
 3. **Every answer is about your site,** and with several sites in the file, about which one to get ready first.
-4. **Plan tomorrow.** Which trucks will probably stay too long, who to call tonight, and a day sheet to print for the dock. One command does the same [every evening by itself](docs/your-data.md#every-evening-by-itself).
+4. **Plan tomorrow.** Which trucks will probably stay too long, who to call tonight, and a day sheet to print for the dock. One command does the same [every evening by itself](docs/your-data.md#every-evening-by-itself), and learns your site from last month's gate log.
 5. **Did it work?** After a trial it says if the change helped, or if it was chance or just fewer trucks.
 
-[What the file needs, and how each step works](docs/your-data.md)
+No file at hand? Try the [two made-up ones](examples). [What a file needs, and how each step works](docs/your-data.md)
 
 ## What you can do
 
@@ -71,7 +71,7 @@ Drop in the file your yard, dock or warehouse system exports. A plain gate log i
 - **See what a truck sees** through its camera or laser scanner, with what it is doing, why, and what it is watching for.
 - **Test it.** Break a door, start a snowstorm, cut the fleet link, or send a fake truck to the gate.
 - **Compare two sites live,** on the same clock with the same trucks.
-- **Take it to the meeting:** a business case that prints on three pages, a spreadsheet, a link, or a two-minute film.
+- **Take it to the meeting:** a business case that prints on four pages, a spreadsheet, a link, or a two-minute film.
 
 | | |
 |---|---|

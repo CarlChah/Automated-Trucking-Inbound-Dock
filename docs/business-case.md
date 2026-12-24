@@ -31,7 +31,7 @@ With the default inputs, for a conventional site with 40 trucks a day that goes 
 - **You can check it before you believe it.** Upload when your trucks came and left, and Handoff shows whether its trucks take as long as yours did. [More below](your-data.md#does-the-model-behave-like-your-site).
 - **It says which site goes first.** With the trucks of several sites in one file, it makes a plan for each and shows where a limited amount of money does the most. [More below](#which-site-first).
 - **It checks if the trial worked.** After the first purchase, load the days before and since. Handoff says if it helped, or if it was chance or just fewer trucks. [More below](#did-it-work).
-- **You take it to the meeting.** One click makes a business case that prints on three pages: the answer, the options, the risks, the next steps and where every figure is from. A spreadsheet has every option and year, and a link opens the same case with the same prices on somebody else's computer.
+- **You take it to the meeting.** One click makes a business case that prints on four pages: the answer, the options with the risks, the next steps, and where every figure is from. A spreadsheet has every option and year, and a link opens the same case with the same prices on somebody else's computer.
 - **You can start on Monday.** The next steps come with three papers, filled in from the plan. A list to walk your yard with, for what no simulation can see. A request for a price for suppliers, which leaves out what you would pay at most. And terms for the handoff with the trucking company. A fourth one [asks carriers for prices](your-data.md#which-loads-go-first) on the routes that can go driverless first.
 
 ## Three businesses to try it with
