@@ -419,7 +419,7 @@ export class Trial {
       ),
       h(
         'p.note',
-        'What the plan expects from its first steps, one after the other, each with as many people as suit it. The time is what it takes to tell the difference from chance in eight of ten trials. It is counted twice, because real days differ more than modelled ones. If only half of the gain comes true, it takes four times as long.',
+        'What the plan expects from its first steps, one after the other, each with as many people as suit it. The time is what it takes to tell the difference from chance in eight of ten trials. It is counted twice, because real days differ more than modeled ones. If only half of the gain comes true, it takes four times as long.',
       ),
     );
   }

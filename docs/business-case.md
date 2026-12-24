@@ -19,7 +19,7 @@ With the default inputs, for a conventional site with 40 trucks a day that goes 
 | Trucks held past free time, year 5 | 43% | 18% | 9% | **7%** | 7% |
 
 - **Doing nothing has a price.** Running costs rise from $2.7M to $3.0M a year, and by year 5 almost half of the trucks wait past their free time.
-- **It starts with what is free.** Fewer trucks in the busy hours, and crews that start when the work is there, save $917,000 before anything is bought. The plan is still worth $3.4M more than a site that has done this. [More below](#what-can-you-fix-for-free).
+- **It starts with what is free.** Fewer trucks in the busy hours, and crews that start when the work is there, save $917,000 before anything is bought. The plan is still worth $3.3M more than a site that has done this. [More below](#what-can-you-fix-for-free).
 - **Most of the plan does not depend on driverless trucks.** Seven of nine steps are worth it even if none ever come. The other two are marked, with the share of driverless trucks from which they pay.
 - **It says what could go wrong.** Trucks come two years late, everything costs half more, robots work a quarter slower: the plan still pays. If only half of the staff saving comes true, $190,000 is left, so check that number first.
 - **It is fair to people.** The options without robots get the best hours for every crew too, not only the plan. Otherwise the robots would get the credit for a better roster.
