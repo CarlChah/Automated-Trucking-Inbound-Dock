@@ -68,9 +68,7 @@ export class Versus {
       });
     }
     if (!this.on) {
-      this.fancy = scene().fancy;
-      scene().plain();
-      this.scene.plain();
+      this.scene.effort(false, 2);
     }
     this.key = key;
     for (const el of [this.canvas, this.grip, this.left, this.right]) el.hidden = false;
@@ -87,7 +85,6 @@ export class Versus {
     this.app.stage.classList.remove('comparing');
     const s = this.app.scene();
     s.clip(null);
-    s.plain(!this.fancy);
     this.sim = null;
   }
 

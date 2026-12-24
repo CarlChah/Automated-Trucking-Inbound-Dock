@@ -213,7 +213,7 @@ export class Route {
 }
 
 // The room left between two moving trucks: the smallest distance between three circles along each body, less the width they need.
-const NOSE = 5,
+const NOSE = 6.8,
   TAIL = 14,
   WIDTH = 11,
   A = new Float64Array(6),

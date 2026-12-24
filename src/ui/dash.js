@@ -127,6 +127,19 @@ export const CARDS = {
     show: v => (v == null ? '–' : `${v.toFixed(1)} min`),
     note: k => `a truck, with ${count(k.care.stops)} stops for people`,
   },
+  joins: {
+    name: 'Wait to be connected',
+    value: k => (k.joins.by ? k.joins.wait : null),
+    show: minutes,
+    good: 10,
+    low: true,
+    note: k =>
+      !k.joins.by
+        ? 'nobody has to walk up to a trailer'
+        : k.joins.now
+          ? `${k.joins.now} waiting for a person now`
+          : `${count(k.joins.n)} times a person did it`,
+  },
   security: {
     name: 'Trucks verified',
     value: k => k.link.checked - k.link.reviewed - k.link.breaches,
@@ -235,7 +248,16 @@ const FULL = {
   claimed: 'Loaded, being picked up',
 };
 
+// connecting or disconnecting a trailer
+const joining = u => {
+  const on = u.home ? !u.towing : u.st === 'hooking',
+    { by, t1 } = u.join;
+  if (t1 == null) return `Waiting for somebody to ${on ? 'connect' : 'disconnect'} the trailer`;
+  if (by === 'driver') return on ? 'Connecting the trailer' : 'Disconnecting the trailer';
+  return `${by === 'arm' ? 'Its robot arm' : 'A person'} ${on ? 'connects' : 'disconnects'} the trailer`;
+};
 export const stateOf = u =>
+  (u.join && joining(u)) ||
   (u.full && FULL[u.st]) ||
   (u.home
     ? u.st === 'fetch'

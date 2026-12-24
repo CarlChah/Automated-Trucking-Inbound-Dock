@@ -12,6 +12,7 @@ import {
   clampSetting,
 } from '../config.js';
 import { QUESTIONS, STYLES } from '../answers.js';
+import { handsOff } from '../advisor.js';
 import { LAYOUTS } from '../site.js';
 import { h, icon, put, s } from './dom.js';
 
@@ -45,6 +46,7 @@ const CONTROLS = {
   stalls: ['Yard stalls', null, 'yard'],
   pads: ['Launch pads', null, 'gate'],
   yardTractors: ['Yard tractors', null, 'yard'],
+  yardHands: ['People for it', null, 'yard'],
   staging: ['Staging floor, pallets', null, 'inside'],
   crews: ['Unloading crews', null, 'inside'],
   lifts: ['Forklift drivers', null, 'inside'],
@@ -89,6 +91,7 @@ const CONTROLS = {
   robotDay: ['Robot, per day', dollars],
   cartDay: ['Cart, per day', dollars],
   yardDay: ['Self-driving yard tractor, per day', dollars],
+  armDay: ['Robot arm on it, per day', dollars],
   gateDay: ['Automated gate, per day', dollars],
   doorDay: ['Door, per day', dollars],
   stallDay: ['Stall, per day', dollars],
@@ -116,6 +119,7 @@ const COSTS = [
   'robotDay',
   'cartDay',
   'yardDay',
+  'armDay',
   'gateDay',
   'doorDay',
   'stallDay',
@@ -224,6 +228,28 @@ export class Setup {
       },
       h('i'),
       h('span', h('b', label), text && h('small', text)),
+    );
+  }
+
+  // tiles that each change several settings
+  choices(list, focus) {
+    const c = this.cfg();
+    return h(
+      'div.tiles.one',
+      list.map(([name, text, set]) =>
+        h(
+          'button.tile',
+          {
+            type: 'button',
+            'aria-pressed': String(Object.entries(set).every(([k, v]) => c[k] === v)),
+            onclick: () => {
+              this.change(set, focus);
+              this.draw();
+            },
+          },
+          h('span', h('b', name), h('small', text)),
+        ),
+      ),
     );
   }
 
@@ -397,34 +423,14 @@ export class Setup {
   }
 
   drive() {
-    const c = this.cfg(),
-      { avPace, avGap, avStop } = DEFAULTS,
+    const { avPace, avGap, avStop } = DEFAULTS,
       list = [
         ['Like a person', 'As fast and as close as a driver', STYLES.person.set],
         ['Careful', 'Slower, with room to spare', { avPace, avGap, avStop }],
         ['Extra careful', 'Half speed, and long stops for people', STYLES.extra.set],
       ];
     return [
-      this.group(
-        'How careful they are',
-        h(
-          'div.tiles.one',
-          list.map(([name, text, set]) =>
-            h(
-              'button.tile',
-              {
-                type: 'button',
-                'aria-pressed': String(Object.entries(set).every(([k, v]) => c[k] === v)),
-                onclick: () => {
-                  this.change(set, 'yard');
-                  this.draw();
-                },
-              },
-              h('span', h('b', name), h('small', text)),
-            ),
-          ),
-        ),
-      ),
+      this.group('How careful they are', this.choices(list, 'yard')),
       this.group('In the yard', this.dial('avPace'), this.dial('avGap')),
       this.group('Around people on foot', this.dial('footfall'), this.dial('avStop')),
       this.group('When a truck gets stuck', this.dial('assist'), this.dial('assistMin')),
@@ -525,6 +531,25 @@ export class Setup {
         this.dial('yardTractors'),
         this.dial('pads'),
         this.toggle('autoYard', 'Self-driving yard tractors', 'Work all 24 hours', 'yard'),
+      ),
+      this.group(
+        'Who connects a trailer when there is no driver',
+        this.choices(
+          [
+            ['A robot arm', 'Behind the cab, day and night', { arm: true }],
+            ['A person, on shift', 'At night, trucks wait for it', { arm: false, nightHands: false }],
+            ['A person, day and night', 'Short waits, but more staff', { arm: false, nightHands: true }],
+          ],
+          'yard',
+        ),
+        handsOff(this.cfg())
+          ? this.cfg().arm
+            ? null
+            : this.dial('yardHands')
+          : h(
+              'p.note',
+              'Right now every trailer that is dropped or moved has a driver with it, so this changes nothing.',
+            ),
       ),
       this.group(
         'Gate and bookings',

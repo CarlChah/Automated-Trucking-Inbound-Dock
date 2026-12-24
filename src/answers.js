@@ -1,5 +1,5 @@
 // The questions a site can be tested on. Each one runs days and comes back with an answer in words and the numbers behind it.
-import { CLOSE, TARGETS, findBest, growth, miss, weakest } from './advisor.js';
+import { CLOSE, TARGETS, findBest, growth, handsOff, miss, weakest } from './advisor.js';
 import { DEFAULTS, SETUPS } from './config.js';
 import { trucksNeeded, tripsADay } from './fleet.js';
 import { average } from './score.js';
@@ -315,6 +315,13 @@ export const TROUBLE = {
     set: { fault: 33, faultMin: 25 },
     from: 8 * 60,
   },
+  arms: {
+    name: 'Robot arms fail',
+    text: 'All day, people on shift have to connect the trailers',
+    set: { arm: false, nightHands: false },
+    from: 8 * 60,
+    only: c => c.arm && handsOff(c),
+  },
   link: {
     name: 'Fleet link lost',
     text: 'Three times, for an hour each',
@@ -339,7 +346,7 @@ export const TROUBLE = {
 export async function askBad(days, cfg, { targets = TARGETS, onStep = () => true, pause = async () => {} } = {}) {
   const normal = average(days, cfg),
     rows = [],
-    list = Object.entries(TROUBLE);
+    list = Object.entries(TROUBLE).filter(([, x]) => x.only?.(cfg) ?? true);
   for (const [i, [key, x]] of list.entries()) {
     const k = average(days, { ...cfg, ...x.set }, x.events);
     rows.push({ key, ...x, k, by: miss(k, targets), broke: weakest(k, targets) });

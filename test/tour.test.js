@@ -28,6 +28,8 @@ test('the tour runs forward in time and only follows vehicles that are on site, 
       fleet: pick(Object.keys(FLEETS)),
       waves: pick(Object.keys(WAVES)),
       dropShare: pick([0, 50, 100]),
+      arm: n % 3 > 0,
+      nightHands: n % 2 > 0,
     };
     const make = maker(c, n),
       tour = planTour(make, R() * 1440);
@@ -40,7 +42,7 @@ test('the tour runs forward in time and only follows vehicles that are on site, 
       assert.ok(s.t0 >= clock - 1e-9 && s.t1 > s.t0 && s.secs > 0, `site ${n}: ${s.title}`);
       assert.doesNotMatch(`${s.title} ${s.text}`, /undefined|NaN|null|Infinity/);
       clock = s.t1;
-      const key = s.cam.ride ?? s.cam.sensors;
+      const key = s.cam.ride ?? s.cam.sensors ?? s.cam.close;
       for (const t of [s.t0, (s.t0 + s.t1) / 2]) {
         sim.advance(t);
         if (!key) continue;

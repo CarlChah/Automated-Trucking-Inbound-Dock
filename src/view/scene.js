@@ -8,13 +8,15 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { DAY } from '../config.js';
 import { SITE, queueSpot, roadLeft } from '../site.js';
+import { groundShade, skyLight } from './ambient.js';
 import { LAYER, Lidar } from './lidar.js';
 import { buildLand, makeSky, onRoad, outOfSight } from './land.js';
 import { LANE, SORT, buildGrounds, ground, laneWidth, nightLights } from './grounds.js';
+import { WALK } from '../sim.js';
+import { makeCoupling } from './coupling.js';
 import {
+  CAB_FRONT,
   COLORS,
   TRAILER,
   beam,
@@ -61,15 +63,15 @@ export const VIEWS = {
 
 // Sky, sun and ground light through the day: [hour, sky top, horizon, sun colour, sun strength, sky-light strength]
 const SKY = [
-  [0, '#070b16', '#111a2c', '#8fa8d8', 0.4, 0.26],
-  [5, '#0b1224', '#22304a', '#8fa8d8', 0.4, 0.28],
-  [6.3, '#3c5a86', '#e8a878', '#ffb37a', 1.7, 0.4],
-  [8, '#5f93cf', '#cfe0ee', '#ffe2bd', 3.0, 0.5],
-  [12, '#4f8fd6', '#d7e6f2', '#fff4e2', 3.4, 0.6],
-  [17, '#5a8fcb', '#dfe2e2', '#ffdcae', 3.0, 0.5],
-  [19.2, '#35507f', '#ec9d68', '#ff9e5e', 1.8, 0.4],
-  [20.6, '#0f1930', '#2b3850', '#8fa8d8', 0.4, 0.3],
-  [24, '#070b16', '#111a2c', '#8fa8d8', 0.4, 0.26],
+  [0, '#070b16', '#111a2c', '#8fa8d8', 0.55, 0.4],
+  [5, '#0b1224', '#22304a', '#8fa8d8', 0.55, 0.42],
+  [6.3, '#3c5a86', '#e8a878', '#ffbd8c', 2.2, 0.5],
+  [8, '#5f93cf', '#cfe0ee', '#ffdcb4', 3.7, 0.52],
+  [12, '#4f8fd6', '#d7e6f2', '#fff0da', 4.1, 0.55],
+  [17, '#5a8fcb', '#dfe2e2', '#ffd8ac', 3.7, 0.52],
+  [19.2, '#35507f', '#ec9d68', '#ffb27e', 2.2, 0.5],
+  [20.6, '#0f1930', '#2b3850', '#8fa8d8', 0.55, 0.42],
+  [24, '#070b16', '#111a2c', '#8fa8d8', 0.55, 0.4],
 ].map(([h, top, low, sun, s, a]) => ({
   h,
   top: new THREE.Color(top),
@@ -97,20 +99,18 @@ export function createScene(canvas) {
     zoomSpeed: 0.8,
     zoomToCursor: true,
   });
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  pmrem.dispose();
   scene.fog = new THREE.Fog('#cfe0ee', 500, 1500);
   const sky = makeSky(),
-    land = buildLand(scene);
+    land = buildLand(scene),
+    mirrorSky = skyLight(renderer, sky),
+    shade = groundShade(LAYER.effects);
   const sun = new THREE.DirectionalLight('#fff', 3),
     hemi = new THREE.HemisphereLight('#dbe8ff', '#5b5a4c', 1);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -285, right: 285, top: 235, bottom: -235, near: 50, far: 950 });
+  Object.assign(sun.shadow.camera, { near: 50, far: 950 });
   sun.shadow.bias = -0.0006;
-  sun.shadow.normalBias = 0.5;
-  scene.add(sky, sun, sun.target, hemi);
+  scene.add(sky, sun, sun.target, hemi, shade.mesh);
   camera.layers.enable(LAYER.effects);
   for (const l of [sun, hemi]) l.layers.enableAll();
   const indoor = [-60, 0, 60].map(x => {
@@ -129,7 +129,9 @@ export function createScene(canvas) {
   composer.addPass(new RenderPass(scene, camera));
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
-  let fancy = true;
+  let fancy = true,
+    every = 1;
+  renderer.shadowMap.autoUpdate = false;
   let site = null,
     cfg = null,
     colors = { av: COLORS.av, driver: COLORS.driver },
@@ -255,6 +257,35 @@ export function createScene(canvas) {
     }
   }
 
+  /* ---------- shadows ---------- */
+  // Close up, the shadow map covers only what is near, so shadows get sharp. It moves in whole steps of its own grid, or edges would crawl.
+  const AIM = new THREE.Vector3(-20, 0, -36),
+    axes = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()],
+    ORIGIN = new THREE.Vector3(),
+    toSun = new THREE.Vector3(),
+    turnTo = new THREE.Matrix4();
+  let covers = 0;
+  function aimShadow(from) {
+    const far = camera.position.distanceTo(controls.target),
+      half = clamp(Math.round((far * 0.95) / 15) * 15, 120, 285),
+      k = clamp((half - 120) / 165, 0, 1),
+      at = controls.target.clone().setY(0).lerp(AIM, k);
+    if (half !== covers) {
+      covers = half;
+      Object.assign(sun.shadow.camera, { left: -half, right: half, top: half * 0.85, bottom: -half * 0.85 });
+      sun.shadow.camera.updateProjectionMatrix();
+      sun.shadow.normalBias = 0.2 + half / 900;
+    }
+    turnTo.lookAt(from, ORIGIN, THREE.Object3D.DEFAULT_UP).extractBasis(...axes);
+    const step = (2 * half) / sun.shadow.mapSize.x;
+    sun.target.position.set(0, 0, 0);
+    axes.forEach((a, i) => {
+      const v = at.dot(a);
+      sun.target.position.addScaledVector(a, i < 2 ? Math.round(v / step) * step : v);
+    });
+    sun.position.copy(sun.target.position).add(from);
+  }
+
   /* ---------- day and night ---------- */
   function light(t) {
     const h = (((t / 60) % 24) + 24) % 24;
@@ -272,20 +303,23 @@ export function createScene(canvas) {
     sky.material.uniforms.top.value.lerpColors(a.top, b.top, u).lerp(grey, dull);
     const low = sky.material.uniforms.low.value.lerpColors(a.low, b.low, u).lerp(grey, dull);
     scene.fog.color.copy(low);
-    scene.fog.near = mix(mix(520, 330, Math.max(bad.rain, bad.snow)), 110, bad.fog);
-    scene.fog.far = mix(mix(1500, 1050, Math.max(bad.rain, bad.snow)), 620, bad.fog);
+    // Fog is as thick as it can be while whatever the camera looks at can still be made out, from close by and from far away.
+    const off = clamp(camera.position.distanceTo(controls.target), 60, 620),
+      damp = Math.max(bad.rain, bad.snow);
+    scene.fog.near = mix(mix(520, 330, damp), off * 0.4, bad.fog);
+    scene.fog.far = mix(mix(1500, 1050, damp), off * 1.8 + 110, bad.fog);
     const up = clamp((h - 5.2) / 15.2, 0, 1),
       day = h > 5.2 && h < 20.4,
       el = day ? 0.22 + Math.sin(up * Math.PI) * 0.85 : 0.95,
       az = day ? mix(-2.5, -0.55, up) : -1.9;
-    sun.position.set(Math.cos(az) * Math.cos(el) * -430, Math.sin(el) * 430, -Math.sin(az) * Math.cos(el) * 430 * 0.75);
-    sun.target.position.set(-20, 0, -36);
+    toSun.set(Math.cos(az) * Math.cos(el) * -430, Math.sin(el) * 430, -Math.sin(az) * Math.cos(el) * 430 * 0.75);
+    aimShadow(toSun);
     sun.color.lerpColors(a.sun, b.sun, u);
     sun.intensity = mix(a.s, b.s, u) * (1 - dull * 0.75);
     if (lidar.on) sun.intensity = Math.min(sun.intensity, 1.3); // full sun on a white roof would outshine the laser
-    hemi.intensity = mix(a.a, b.a, u) * (1 - dull * 0.1);
+    hemi.intensity = mix(a.a, b.a, u) * (1 + dull * 0.5);
     hemi.color.copy(sky.material.uniforms.top.value).lerp(tint.set('#ffffff'), 0.55);
-    scene.environmentIntensity = mix(0.32, 0.09, night);
+    scene.environmentIntensity = mix(0.4, 0.6, night);
     const glow = Math.max(night, dull * 0.7);
     lampFront.emissiveIntensity = mix(0.15, 5, glow);
     lampRear.emissiveIntensity = mix(0.3, 2.4, glow);
@@ -294,6 +328,7 @@ export function createScene(canvas) {
     beam.opacity = glow * (fancy ? 0.32 : 0.55);
     nightLights.lampHead.emissiveIntensity = glow * 4;
     nightLights.pool.opacity = night * (fancy ? 0.17 : 0.42);
+    nightLights.wash.opacity = night * (fancy ? 0.55 : 0.7);
     nightLights.inside.opacity = night * (fancy ? 0.08 : 0.16);
     for (const l of indoor) l.intensity = night * 420;
     const wet = bad.rain;
@@ -303,11 +338,12 @@ export function createScene(canvas) {
     }
     renderer.toneMappingExposure = mix(1.02, 1.25, night);
     const w = sky.material.uniforms;
-    w.sun.value.copy(sun.position).normalize();
+    w.sun.value.copy(toSun).normalize();
     w.glow.value.copy(sun.color);
     w.night.value = night;
     w.time.value = performance.now() / 1000;
     w.cover.value = mix(0.46, 0.95, Math.max(bad.rain, bad.snow, bad.fog));
+    mirrorSky(scene, t, dull);
     land.move(performance.now() / 1000);
     bloom.threshold = mix(1.5, 1, glow);
     bloom.strength = lidar.on ? 0.55 : mix(0.12, 0.36, glow);
@@ -362,8 +398,14 @@ export function createScene(canvas) {
   const spots = new Map(); // key → where a vehicle is now, for labels, picking and the follow camera
   const OPEN = ['docked', 'unloading', 'toLoad', 'loading'],
     opened = u => OPEN.includes(u.st); // the trailer doors are open to the building
+  const coupling = makeCoupling(scene);
   function vehicles(sim, t, dt) {
+    // which vehicles carry a robot arm
+    const { arm, avMode, autoYard } = sim.cfg,
+      arms = { truck: arm && avMode === 'drop', yard: arm && autoYard };
     spots.clear();
+    shade.clear();
+    coupling.start();
     const trailers = new Set();
     for (const s of sim.stalls) if (s.unit?.trailer) trailers.add(s.unit);
     for (const d of sim.doors) if (d.unit?.trailer) trailers.add(d.unit);
@@ -375,10 +417,12 @@ export function createScene(canvas) {
         p.cab.y,
         p.cab.h,
       );
+      shade.under(p.cab, ...(kind.startsWith('yard') ? [-3.5, 7.6] : [-3.8, CAB_FRONT]), 5.4);
     };
     const box = (key, u, p, open) => {
       const g = unit(`${key}/box`, `box${u.type}${u.carrier}`, () => makeTrailer(u.type, u.carrier));
       place(g, p.x, p.y, p.h);
+      shade.under(p, TRAILER.BACK, TRAILER.FRONT, TRAILER.WIDE);
       g.userData.open(open);
     };
     for (const u of sim.trucks) {
@@ -387,6 +431,15 @@ export function createScene(canvas) {
       if (u.st !== 'gateQueue' && (u.st === 'approach' ? u.arrive - t > 0.6 : outOfSight(p))) continue;
       tractor(u.key, u.driverless ? 'av' : 'driver', u.driverless ? colors.av : colors.driver, p);
       if (!u.bare) box(u.key, u.hauls ?? u, p, opened(u));
+      // backing under a trailer in the yard, it is already in place while the lines go on
+      const job = u.join && { ...u.join, on: u.st === 'hooking' };
+      coupling.add(
+        'truck',
+        p.cab,
+        !u.bare || job ? p : null,
+        { joined: !u.bare, job, arm: arms.truck && u.driverless },
+        t,
+      );
       spots.set(u.key, { ...p, unit: u });
     }
     for (const u of trailers) {
@@ -398,8 +451,11 @@ export function createScene(canvas) {
     for (const T of sim.tractors) {
       const p = sim.posAt(T, t);
       tractor(T.id, cfg.autoYard ? 'yardRobot' : 'yard', '', p);
+      const job = T.join && { ...T.join, on: !T.towing };
+      coupling.add('yard', p.cab, T.towing || job ? p : null, { joined: !!T.towing, job, arm: arms.yard }, t);
       spots.set(T.id, { ...p, unit: T, yard: true });
     }
+    coupling.finish();
   }
 
   /* ---------- the floor: pallets, forklifts, robots ---------- */
@@ -602,6 +658,7 @@ export function createScene(canvas) {
           p.y,
           p.h,
         );
+        shade.under(p, -7.6, 7.6, 4.9);
         spots.set(v.key, { ...p, unit: v });
       }
       const work = f.unsorted > 0.05 || f.stock > 0.5,
@@ -804,10 +861,70 @@ export function createScene(canvas) {
   }
 
   /* ---------- people on foot ---------- */
+  // From one point to check to the next, around the whole truck, standing still at each.
+  function inspector(u, p, t) {
+    const back = u.bare ? -6 : TRAILER.BACK - 4,
+      front = u.bare ? 13 : 23,
+      spots = [
+        [front, -5.4],
+        [front - 12, -5.4],
+        [back + 8, -5.4],
+        [back, -3],
+        [back, 3],
+        [back + 8, 5.4],
+        [front - 12, 5.4],
+        [front, 5.4],
+      ],
+      k = t / 1.6,
+      [a, b] = [spots[Math.floor(k) % 8], spots[(Math.floor(k) + 1) % 8]],
+      f = ease(clamp((k % 1) * 3, 0, 1)),
+      along = mix(a[0], b[0], f),
+      side = mix(a[1], b[1], f),
+      c = Math.cos(p.h),
+      s = Math.sin(p.h),
+      still = f >= 1;
+    return {
+      x: p.x + c * along - s * side,
+      y: p.y + s * along + c * side,
+      h: still ? p.h - (Math.sign(side) * Math.PI) / 2 : p.h + Math.atan2(b[1] - a[1], b[0] - a[0]),
+      k: still ? 0 : f,
+      by: u.key,
+    };
+  }
+
+  // A yard hand walks up along the trailer, works between the trailer and the cab, and walks off again.
+  function yardHand(w, t) {
+    const { x, y, h, t0, t1 } = w.spot,
+      c = Math.cos(h),
+      s = Math.sin(h),
+      at = (along, side, turn, k) => ({
+        x: x + c * along - s * side,
+        y: y + s * along + c * side,
+        h: h + turn,
+        k,
+        by: w.id,
+      });
+    const near = [10.9, 3.7],
+      far = [40, 9];
+    if (t < t0 + WALK) {
+      const k = clamp((t - t0) / WALK, 0, 1);
+      return at(mix(far[0], near[0], k), mix(far[1], near[1], k), Math.PI, k);
+    }
+    if (t <= t1) return at(near[0], 3.7 - 0.25 * Math.abs(Math.sin(t * 5)), -Math.PI / 2, 0);
+    const k = (t - t1) / WALK;
+    return k < 1 ? at(mix(near[0], far[0], k), mix(near[1], far[1], k), 0, k) : null;
+  }
+
   const walkers = [];
-  let crossing = []; // somebody crosses wherever a vehicle stops for them
+  let afoot = []; // somebody crosses wherever a vehicle stops for them, and an inspector walks around each truck on a pad
   function people(sim, t) {
-    crossing = [];
+    afoot = [];
+    for (const u of sim.trucks)
+      if (u.st === 'launchCheck' && u.driverless) afoot.push(inspector(u, sim.posAt(u, t), t));
+    for (const w of sim.hands) {
+      const at = w.spot && yardHand(w, t);
+      if (at) afoot.push(at);
+    }
     const all = [
       ...sim.trucks.filter(u => u.move && u.st !== 'gone').map(u => [u, u.key]),
       ...sim.tractors.filter(T => T.move).map(T => [T, T.id]),
@@ -822,7 +939,7 @@ export function createScene(canvas) {
         side = (k - 0.5) * 26 * (hash(u.key ? u.key.length + u.arrive : t0) > 0.5 ? 1 : -1),
         dx = Math.cos(c.h),
         dy = Math.sin(c.h);
-      crossing.push({
+      afoot.push({
         x: c.x + dx * 26 - dy * side,
         y: c.y + dy * 26 + dx * side,
         h: c.h + (Math.PI / 2) * Math.sign(side || 1),
@@ -830,7 +947,7 @@ export function createScene(canvas) {
         by: key,
       });
     }
-    crossing.forEach((w, i) => {
+    afoot.forEach((w, i) => {
       const g = (walkers[i] ??= (() => {
         const m = new THREE.Mesh(personGeometry('#ff9b2e'), paint);
         m.castShadow = true;
@@ -841,7 +958,7 @@ export function createScene(canvas) {
       g.position.set(X(w.x), Math.abs(Math.sin(w.k * 40)) * 0.15, Z(w.y));
       g.rotation.y = -w.h;
     });
-    for (let i = crossing.length; i < walkers.length; i++) walkers[i].visible = false;
+    for (let i = afoot.length; i < walkers.length; i++) walkers[i].visible = false;
   }
 
   /* ---------- camera ---------- */
@@ -850,6 +967,7 @@ export function createScene(canvas) {
     follow = null,
     spin = 0,
     ride = null,
+    reel = null, // a film camera: called for every picture
     wasAt = null,
     back = 0; // ride: a camera that stays with the vehicle, instead of one the visitor turns
   const eye = new THREE.Vector3(),
@@ -862,7 +980,7 @@ export function createScene(canvas) {
       m = p.unit.move,
       rear = !!m && now > m.t0 && m.route.backing(now - m.t0),
       h = rear ? p.h + Math.PI : c.h,
-      off = rear ? (van ? 8 : bare ? 5 : 19.6) : van ? 8 : 10.6,
+      off = rear ? (van ? 8 : bare ? 5 : 19.6) : van ? 8 : p.yard ? 8.2 : CAB_FRONT + 0.6,
       from = rear && !bare ? p : c;
     const ex = from.x + Math.cos(h) * off,
       ey = from.y + Math.sin(h) * off,
@@ -903,10 +1021,22 @@ export function createScene(canvas) {
 
   const pointOf = v => new THREE.Vector3(X(v[0]), v[1], Z(v[2]));
   function fly(at, from, ms = 1100) {
-    flight = { t0: performance.now(), ms, a0: controls.target.clone(), p0: camera.position.clone(), a1: at, p1: from };
+    if (ms <= 0) {
+      controls.target.copy(at);
+      camera.position.copy(from);
+      flight = null;
+    } else
+      flight = {
+        t0: performance.now(),
+        ms,
+        a0: controls.target.clone(),
+        p0: camera.position.clone(),
+        a1: at,
+        p1: from,
+      };
   }
 
-  function view(name, instant) {
+  function view(name, instant, ms) {
     const v = VIEWS[name],
       at = pointOf(v.at),
       from = pointOf(v.from),
@@ -921,10 +1051,11 @@ export function createScene(canvas) {
       controls.target.copy(at);
       camera.position.copy(from);
       controls.update();
-    } else fly(at, from);
+    } else fly(at, from, ms);
   }
 
   const leave = () => {
+    reel = null;
     follow = null;
     ride = null;
     if (lidar.on) sense(false);
@@ -933,8 +1064,9 @@ export function createScene(canvas) {
 
   // the wide lens of a vehicle's own camera
   function lens(on) {
-    if (on === camera.fov > 40) return;
-    camera.fov = on ? 64 : 36;
+    const fov = on ? 64 : 36;
+    if (camera.fov === fov) return;
+    camera.fov = fov;
     camera.updateProjectionMatrix();
     if (on) camera.layers.enable(LAYER.sensed);
     else if (!lidar.on) camera.layers.disable(LAYER.sensed);
@@ -966,7 +1098,7 @@ export function createScene(canvas) {
   }
   const SIZES = {
     person: [-1.2, 1.2, 4.6, 2.4],
-    cab: [-4, 10.2, 9.3, 5.8],
+    cab: [-4, CAB_FRONT + 0.2, 9.3, 5.8],
     box: [-19, 11, 9.4, 6],
     van: [-7.6, 7.7, 7, 5],
   };
@@ -986,7 +1118,7 @@ export function createScene(canvas) {
         far = Math.hypot(bx - x, bz - z);
       if (far < 200) list.push({ x: bx, z: bz, h: p.h, back, front, high, wide, color, name, far });
     };
-    for (const w of crossing) add('person', w, '#ff5d73', 'Person');
+    for (const w of afoot) add('person', w, '#ff5d73', 'Person');
     for (const [key, p] of spots) {
       if (key === follow) continue;
       const u = p.unit;
@@ -1013,11 +1145,22 @@ export function createScene(canvas) {
   }
 
   // look at one place, in site units
-  function gaze(at, from) {
+  function gaze(at, from, ms) {
     leave();
-    fly(pointOf(at), pointOf(from));
+    fly(pointOf(at), pointOf(from), ms);
   }
   function cameraStep(dt) {
+    const shot = reel?.();
+    if (shot) {
+      camera.position.copy(pointOf(shot.from));
+      controls.target.copy(pointOf(shot.at));
+      if (camera.fov !== shot.fov) {
+        camera.fov = shot.fov;
+        camera.updateProjectionMatrix();
+      }
+      camera.lookAt(controls.target);
+      return;
+    }
     if (flight) {
       const k = ease(clamp((performance.now() - flight.t0) / flight.ms, 0, 1));
       controls.target.lerpVectors(flight.a0, flight.a1, k);
@@ -1102,6 +1245,7 @@ export function createScene(canvas) {
     view,
     look: gaze,
     follow(key, mode = 'follow') {
+      reel = null;
       follow = key;
       ride = key && mode !== 'follow' ? { fresh: false, own: mode === 'camera' } : null;
       wasAt = null;
@@ -1175,6 +1319,14 @@ export function createScene(canvas) {
       else camera.clearViewOffset();
     },
     has: key => spots.has(key),
+    // where a vehicle stands now, in site units
+    spot: key => spots.get(key),
+    // make: gives { at, from, fov } for every picture, or null to leave the camera where it is
+    film(make) {
+      leave();
+      flight = null;
+      reel = make;
+    },
     clip(range) {
       cut = range;
       if (!range) renderer.setScissorTest(false);
@@ -1228,12 +1380,15 @@ export function createScene(canvas) {
         renderer.setScissorTest(true);
         renderer.setScissor(cut[0] * r.x, 0, (cut[1] - cut[0]) * r.x, r.y);
       }
+      renderer.shadowMap.needsUpdate = frame % every === 0 || !dt;
       renderer.setClearColor(fancy ? '#010102' : '#04070c', 1);
       if (fancy) composer.render(dt);
       else renderer.render(scene, camera);
     },
-    plain(on = true) {
-      fancy = !on;
+    // glow: lamps that glow. shadows: draw them again every so many frames
+    effort(glow, shadows = 1) {
+      fancy = glow;
+      every = shadows;
     },
     get fancy() {
       return fancy;

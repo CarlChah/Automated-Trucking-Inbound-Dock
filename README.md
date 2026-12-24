@@ -17,13 +17,14 @@ The same 40 trucks a day through four sites, averaged over ten simulated days wi
 | Driverless trucks | 0% | 40% | 80% | 100% |
 | Truck time on site | 96 min | 1 h 48 | 49 min | 44 min |
 | Trucks held past 2 h free time | 30% | 36% | 1% | 0% |
-| From truck gate to a leaving van | 2 h 51 | 2 h 35 | 2 h 52 | 3 h 05 |
-| Vans leaving on time | 88% | 89% | 96% | 94% |
+| From truck gate to a leaving van | 2 h 51 | 2 h 35 | 2 h 51 | 3 h 05 |
+| Vans leaving on time | 89% | 88% | 95% | 93% |
 | Staff hours a day | 208 | 200 | 96 | 20 |
-| Cost a day | $9,190 | $9,184 | $6,981 | $4,975 |
+| Cost a day | $9,190 | $9,190 | $7,061 | $5,055 |
 
 - **Driverless trucks make an unchanged site slower.** They wait at a door like any other truck, then need an inspection before they can leave.
 - **Dropping the trailer is what frees the truck.** Time on site falls by half, and arrivals can spread over the night.
+- **Somebody or something has to connect the trailer.** With nobody in the cab, the air and power lines need a robot arm or a person. If the driverless hub sends that person home at night, trucks wait up to 8 hours and the average visit grows from 49 minutes to over 4 hours. A person day and night fixes it for about $820 a day more than robot arms, with placeholder costs.
 - **Careful driving is not what slows a site down.** Self-driving trucks that move slower, keep more room and stop for people add about a minute to a 49-minute visit. The inspection before they leave takes 30.
 - **Loads going out need dropped trailers.** Loading 40% of the emptied trailers again adds an hour to every visit at the conventional site. At the lights-out hub it adds nothing, because a truck leaves with a trailer that was loaded before it came.
 - **A quick site means fewer trucks.** On a 240-mile route, 19 driverless trucks do the work of 34 with one driver each. They can run around the clock, and an extra hour at each end costs almost four more trucks.
@@ -37,13 +38,15 @@ The same 40 trucks a day through four sites, averaged over ten simulated days wi
 - **See what a truck sees.** Click any vehicle and open its camera or its laser scanner. A panel says what it is doing, why, and which risks it is watching: people on foot, vehicles close by, the weather, the fleet link.
 - **See the traffic.** Colour on the ground shows where vehicles drove, where they stopped for people and where they waited for a clear path.
 - **Compare two sites live.** Drag a line across the picture to see your site and another one side by side, with the same trucks on the same clock.
+- **Watch the film.** Two minutes, full screen, and it runs by itself: one load from the highway to its van, the rest of the day in 20 seconds, and the day's numbers.
 - **Follow one load.** A short tour plays one truck's day in about ten steps, from the highway to the van that delivers its parcels.
+- **Decide who connects trailers** when a truck comes without a driver: its own robot arm, a person on shift, or a person day and night.
 - **Test it.** Break a door, stop a robot, start a snowstorm, cut the fleet link, or send a fake truck to the gate. Snow settles while the storm lasts, and driverless trucks wait it out.
 - **Get the answer.** One page answers all seven questions for your site. Each has a clear result, the numbers behind it, and the changes to make in order. One click puts them on your site.
 - **Share a report.** One file with a picture of your site, the answers and the numbers. It opens in any browser and prints on three pages.
 - **Pick your numbers.** The dashboard shows six at a time, with ready-made sets for the whole site, doors, last mile, yard and money.
 
-New here? **Show me around** explains the page in seven stops.
+New here? **Show me around** explains the page in seven stops. The picture lowers its own detail when a computer cannot keep up, and raises it again when it can.
 
 **The same trucks at the same minute: a conventional site on the left, a lights-out hub on the right**
 
@@ -51,6 +54,8 @@ New here? **Show me around** explains the page in seven stops.
 
 | | |
 |---|---|
+| ![A driverless truck on the highway, the first shot of the film](docs/film.jpg) | ![A robot arm on a self-driving yard tractor plugs the air and power lines into a trailer](docs/coupling.jpg) |
+| **The film** starts on the highway and follows one load | **Nobody in the cab**, so a robot arm connects the air and power lines |
 | ![Through the camera of a driverless truck that has stopped for a person in the yard](docs/truck-camera.jpg) | ![Colour on the ground shows where trucks drove, stopped and waited](docs/traffic.jpg) |
 | **What the truck sees**, with its reasons and the risks it watches | **Traffic so far today**, with a post wherever a truck stopped or waited |
 | ![The answer to "Can my site take driverless trucks?"](docs/answer.jpg) | ![The site at dusk, with the numbers that matter below it](docs/screenshot.jpg) |
@@ -121,6 +126,7 @@ npm run format  # keeps the code tidy
 |---|---|---|
 | Staffed gate check-in | 5 min | [3 to 10 min per truck](https://www.supplychainbrain.com/technology/all-technology/blog/15882626/whats-actually-working-in-yard-automation-and-whats-just-hype), from a gate-automation vendor |
 | Automated gate check-in | 0.5 min | [Under 20 s](https://www.supplychainbrain.com/technology/all-technology/blog/15882626/whats-actually-working-in-yard-automation-and-whats-just-hype) (vendor) and [about 3 s at a Loblaw site](https://www.freightwaves.com/news/a-look-at-how-loblaw-and-eaigle-are-bringing-automated-gates-to-a-national-distribution-network), rounded up |
+| Connecting or disconnecting a trailer | 4 or 3 min | Planning assumption for the whole step: legs, lines and a test. Robot arms that connect the air lines [have been shown on autonomous yard trucks](https://www.truckinginfo.com/10215315/isee-unveils-auto-coupling-system-for-autonomous-yard-trucks). No published time for them was found |
 | Launch inspection | 30 min | CVSA's [no-defect inspection before dispatch](https://cvsa.org/news/new-enhanced-cmv-inspection-program/); [30 to 40 min](https://smartloads.io/blog/who-loads-unloads-driverless-trucks) reported. Assumed here to apply to every departure |
 | Free time | 2 h | The usual detention threshold. Drivers were [detained at 39% of stops](https://ttnews.com/articles/atri-driver-detention-2023) in 2023, and at 56% with a refrigerated trailer |
 | Case robot, loose cases | 600/h | [600 to 800 an hour](https://www.automate.org/motion-control/industry-insights/boston-dynamics-stretch-scales-in-autonomous-truck-unloading), from a robot maker |
@@ -138,6 +144,7 @@ Every one of them can be changed in the tool.
 
 - The sample trucks are generated, not taken from a real site.
 - The simulation stops at the van's exit. Delivery routes are not planned. The highway only counts in the question about fleet size, and its fuel and driver costs are left out.
+- A robot arm or a person connects every trailer at the first try, in 3 to 4 minutes. A person also needs 2 minutes to walk there.
 - Freight going out stands ready behind the doors. Bringing it there from storage is not simulated.
 - Detention is charged the same way for driverless trucks as for trucks with a driver.
 - Sorting is modelled as a flow of pallets, not parcel by parcel.

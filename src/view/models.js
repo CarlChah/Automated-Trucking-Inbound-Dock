@@ -72,6 +72,7 @@ export const beam = new THREE.MeshBasicMaterial({
 export class Kit {
   constructor() {
     this.parts = [];
+    this.ahead = 0; // everything added from now on moves this far forward
   }
 
   add(geo, color, x = 0, y = 0, z = 0, turn = {}) {
@@ -79,7 +80,7 @@ export class Kit {
     g.deleteAttribute('uv');
     g.applyMatrix4(
       new THREE.Matrix4().compose(
-        new THREE.Vector3(x, y, z),
+        new THREE.Vector3(x + this.ahead, y, z),
         new THREE.Quaternion().setFromEuler(new THREE.Euler(turn.x ?? 0, turn.y ?? 0, turn.z ?? 0)),
         new THREE.Vector3(1, 1, 1),
       ),
@@ -148,22 +149,29 @@ const cache = new Map(),
 
 /* ---------- tractors: the origin is the coupling ---------- */
 const beamGeo = once(() => new THREE.PlaneGeometry(46, 26).rotateX(-Math.PI / 2).translate(23, 0.12, 0));
-function lights(front, rear) {
+function lights(front, rear, ahead = 0) {
   const f = new Kit(),
     r = new Kit();
+  f.ahead = ahead;
   for (const [x, y, z, w = 0.9] of front) f.box(0.16, 0.5, w, '#fff', x, y, z);
   for (const [x, y, z] of rear) r.box(0.12, 0.35, 0.7, '#f00', x, y, z);
   return [f.geometry(), r.geometry()];
 }
 
+// The cab stands this far ahead of the coupling, which leaves room for the air lines and for the front of a cooled trailer.
+const AHEAD = 2.2;
+export const CAB_BACK = 0.7 + AHEAD,
+  CAB_FRONT = 10 + AHEAD;
 function chassis(k) {
-  k.box(13, 0.5, 1.9, COLORS.dark, 2.6, 1.6, 0);
+  k.box(13 + AHEAD, 0.5, 1.9, COLORS.dark, 2.6 + AHEAD / 2, 1.6, 0);
   for (const z of [-2.35, 2.35]) {
     k.wheel(-2.1, z, 1.05, 1.2);
     k.wheel(0.4, z, 1.05, 1.2);
-    k.wheel(7.4, z);
+    k.wheel(7.4 + AHEAD, z);
   }
   k.tube(1.05, 0.3, '#4a4e55', -0.6, 2.05, 0);
+  k.box(1.7, 0.12, 4.4, '#7d838b', CAB_BACK - 0.95, 2.0, 0); // the deck behind the cab
+  k.ahead = AHEAD;
   for (const z of [-2.2, 2.2]) k.tube(0.62, 2.6, '#b7bcc2', 3.6, 1.45, z, { z: Math.PI / 2 });
   return k;
 }
@@ -205,8 +213,10 @@ const driverTractor = color =>
         [-3.85, 1.7, -0.9],
         [-3.85, 1.7, 0.9],
       ],
+      AHEAD,
     );
     const win = new Kit();
+    win.ahead = AHEAD;
     win.add(new THREE.BoxGeometry(0.12, 2.35, 4.5), '#000', 5.74, 6.42, 0, { z: 0.54 });
     for (const z of [-2.67, 2.67]) win.box(1.9, 1.5, 0.1, '#000', 3.6, 6.1, z);
     return { body: k.geometry(), win: win.geometry(), front, rear };
@@ -248,10 +258,13 @@ const avTractor = color =>
         [-3.85, 1.7, -0.9],
         [-3.85, 1.7, 0.9],
       ],
+      AHEAD,
     );
     const win = new Kit();
+    win.ahead = AHEAD;
     win.add(new THREE.BoxGeometry(0.14, 2.7, 4.3), '#000', 6.78, 6.72, 0, { z: 0.84 });
     const glow = new Kit();
+    glow.ahead = AHEAD;
     glow.box(0.1, 0.12, 4.6, '#fff', 10.2, 3.75, 0);
     for (const z of [-2.2, 2.2]) glow.tube(0.47, 0.14, '#fff', 4.3, 9.35, z, {}, 12);
     for (const z of [-2.76, 2.76]) glow.box(6.4, 0.1, 0.06, '#fff', 3.9, 2.55, z);
@@ -316,7 +329,7 @@ export function makeTractor(kind, color) {
   g.add(mesh(p.body, paint), mesh(p.win, glass, false), mesh(p.front, lampFront, false), mesh(p.rear, lampRear, false));
   if (p.glow) g.add(mesh(p.glow, sensorGlow, false));
   const b = new THREE.Mesh(beamGeo(), beam);
-  b.position.x = 9;
+  b.position.x = kind.startsWith('yard') ? 7 : CAB_FRONT - 1;
   b.renderOrder = 3;
   b.layers.set(2);
   g.add(b);
@@ -338,7 +351,17 @@ const running = k => {
     k.wheel(-12.9, z, 1.05, 1.2);
     k.box(0.45, 2.1, 0.45, '#777c83', 3.2, 1.2, z * 0.75);
   }
-  for (const z of [-2.7, 2.7]) k.box(9, 0.9, 0.08, '#d5d8dc', -5.5, 1.75, z);
+  for (const z of [-2.7, 2.7]) {
+    k.box(9, 0.9, 0.08, '#d5d8dc', -5.5, 1.75, z);
+    // red and white reflecting tape along the side
+    for (let i = 0; i < 13; i++)
+      k.box(1.1, 0.2, 0.05, i % 2 ? '#e9ecef' : '#c4211d', BACK + 1.2 + i * 2.2, FLOOR - 0.02, z * 1.077);
+  }
+  // the bar that keeps a car from sliding under, and the flaps behind the wheels
+  k.box(0.3, 0.35, 4.8, '#c9cdd2', BACK + 0.3, 1.25, 0);
+  for (const z of [-1.5, 1.5]) k.box(0.25, 1.1, 0.25, '#8d9299', BACK + 0.35, 1.85, z);
+  for (let i = 0; i < 6; i++) k.box(0.06, 0.22, 0.75, i % 2 ? '#e9ecef' : '#c4211d', BACK + 0.12, 1.25, -2 + i * 0.8);
+  for (const z of [-2.2, 2.2]) k.box(0.08, 1.7, 1.25, '#1c1e21', -17.3, 1.35, z);
   return k;
 };
 
@@ -351,6 +374,7 @@ const shell = type =>
       y = (TOP + FLOOR) / 2;
     k.box(LEN, 0.25, WIDE, '#7a6a55', MID, FLOOR, 0);
     k.box(0.2, h, WIDE, base, FRONT - 0.1, y, 0);
+    k.box(0.14, 0.7, 1.5, '#3b4046', FRONT + 0.05, 3.65, -0.5); // where the air and power lines go in
     for (const s of [-1, 1]) {
       const z = s * (WIDE / 2 - 0.08);
       k.box(LEN, h, 0.16, base, MID, y, z);
@@ -361,9 +385,9 @@ const shell = type =>
       k.box(LEN, 0.3, 0.3, type === 'floor' ? '#8f4227' : '#b9bec4', MID, FLOOR, z);
     }
     if (type === 'reefer') {
-      k.soft(1.9, 4.2, 4.2, 0.3, '#e3e7ea', FRONT + 0.9, 6.3, 0);
-      k.box(0.1, 1.7, 3.2, '#3b4046', FRONT + 1.88, 6.6, 0);
-      k.tube(0.8, 0.12, '#1d2024', FRONT + 1.9, 6.6, 0, { z: Math.PI / 2 }, 20);
+      k.soft(1.2, 4.2, 4.2, 0.3, '#e3e7ea', FRONT + 0.5, 6.4, 0);
+      k.box(0.1, 1.7, 3.2, '#3b4046', FRONT + 1.08, 6.7, 0);
+      k.tube(0.8, 0.12, '#1d2024', FRONT + 1.1, 6.7, 0, { z: Math.PI / 2 }, 20);
     }
     return k.geometry();
   });
@@ -378,10 +402,13 @@ const rearDoors = type =>
       .box(0.1, TOP - FLOOR, 0.12, '#8b9097', BACK - 0.1, (TOP + FLOOR) / 2, 0)
       .geometry(),
   );
-const bandGeo = once(() => {
-  const k = new Kit();
-  for (const z of [-1, 1]) k.box(LEN - 1, 1.5, 0.06, '#fff', MID, 5.2, z * (WIDE / 2 + 0.17));
-  return k.geometry();
+// Both long sides, with a picture each that reads from left to right.
+const sideGeo = once(() => {
+  const w = LEN - 1.4,
+    h = 5.3,
+    side = turn =>
+      new THREE.PlaneGeometry(w, h).rotateY(turn).translate(MID, 5.95, (turn ? -1 : 1) * (WIDE / 2 + 0.17));
+  return mergeGeometries([side(0), side(Math.PI)]);
 });
 
 const tail = once(() =>
@@ -390,13 +417,63 @@ const tail = once(() =>
     .box(0.1, 0.3, 0.9, '#f00', BACK - 0.12, FLOOR - 0.5, 2.2)
     .geometry(),
 );
-const BANDS = ['#5b7fa8', '#8d6aa8', '#b06d56', '#58837a', '#a08a3f', '#6b7078', '#9c5a72', '#4f7d4b'];
-const bandMaterial = name => {
-  let h = 0;
-  for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  const color = BANDS[h % BANDS.length];
-  return keep('band' + color, () => new THREE.MeshStandardMaterial({ color, roughness: 0.6 }));
-};
+const BANDS = ['#2f6db3', '#7a4fa3', '#c2562f', '#1f8577', '#b98a1e', '#4a5563', '#a83a5c', '#3f8a3a'],
+  NAMES = 40; // carriers that get their own lettering; a file with more than that keeps the plain stripes
+let lettered = 0;
+// What a carrier paints on its trailers: its name and a stripe, in one of four styles.
+function sidePaint(name, dark) {
+  let n = 0;
+  for (const c of name) n = (n * 31 + c.charCodeAt(0)) >>> 0;
+  const color = dark ? '#f4e9e2' : BANDS[n % BANDS.length],
+    style = dark ? 0 : (n >> 4) % 4,
+    known = keep(`letters${name}`, () => ++lettered) <= NAMES;
+  return keep(`side${known ? name : ''}${color}${style}`, () => {
+    const W = 1656,
+      H = 318,
+      c = Object.assign(document.createElement('canvas'), { width: W, height: H }),
+      g = c.getContext('2d'),
+      text = known ? name.toUpperCase().slice(0, 28) : '',
+      write = (x, y, size, fill, most) => {
+        g.font = `italic 700 ${size}px "Barlow Condensed","Arial Narrow",Arial,sans-serif`;
+        g.fillStyle = fill;
+        g.textBaseline = 'middle';
+        g.fillText(text, x, y, most);
+      };
+    g.fillStyle = color;
+    if (style === 0) {
+      write(70, 130, 190, color, 1100);
+      if (!dark) g.fillRect(0, 262, W, 26);
+    } else if (style === 1) {
+      g.fillRect(0, 96, W, 132);
+      write(80, 166, 126, '#fff', 1100);
+    } else if (style === 2) {
+      g.beginPath();
+      g.moveTo(1130, 0);
+      g.lineTo(W, 0);
+      g.lineTo(W, H);
+      g.lineTo(950, H);
+      g.fill();
+      write(70, 165, 170, color, 850);
+    } else {
+      for (let i = 0; i < 3; i++) {
+        g.globalAlpha = 1 - i * 0.28;
+        g.beginPath();
+        const x = 40 + i * 74;
+        g.moveTo(x + 60, 50);
+        g.lineTo(x + 112, 50);
+        g.lineTo(x + 52, 268);
+        g.lineTo(x, 268);
+        g.fill();
+      }
+      g.globalAlpha = 1;
+      write(350, 165, 176, color, 1200);
+    }
+    const map = new THREE.CanvasTexture(c);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 8;
+    return new THREE.MeshStandardMaterial({ map, transparent: true, roughness: 0.6, depthWrite: false });
+  });
+}
 
 export function makeTrailer(type, carrier) {
   const g = new THREE.Group(),
@@ -404,7 +481,7 @@ export function makeTrailer(type, carrier) {
     top = mesh(roof(type), paint),
     back = mesh(rearDoors(type), paint);
   g.add(body, top, back, mesh(tail(), lampRear, false));
-  if (type !== 'floor') g.add(mesh(bandGeo(), bandMaterial(carrier), false));
+  g.add(mesh(sideGeo(), sidePaint(String(carrier), type === 'floor'), false));
   g.userData.open = on => {
     top.visible = !on;
     back.visible = !on;

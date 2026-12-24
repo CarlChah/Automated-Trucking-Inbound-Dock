@@ -1,7 +1,9 @@
 // The place itself: roads, yard, building, gate and lamps. Rebuilt whenever a site setting changes.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { WORN, paintWear } from './wear.js';
 import { SITE, VAN, buildBays, buildDoors, buildPads, buildStalls, buildVanBays, buildVanSpots } from '../site.js';
+import { edgeShade } from './ambient.js';
 import { weathered } from './land.js';
 import { COLORS, Kit, glass, guide, paint, personGeometry, sensorGlow } from './models.js';
 import { snowed } from './snow.js';
@@ -60,7 +62,7 @@ function speckle(g, w, h, base, spread, n, size = 1) {
 const surfaces = {
   asphalt: () =>
     new THREE.MeshStandardMaterial({
-      map: canvasTexture(256, 256, (g, w, h) => speckle(g, w, h, '#5b616a', 0.08, 5000), [14, 10]),
+      map: canvasTexture(256, 256, (g, w, h) => speckle(g, w, h, '#5f6266', 0.08, 5000), [14, 10]),
       roughness: 0.95,
     }),
   road: () =>
@@ -89,7 +91,7 @@ const surfaces = {
         256,
         256,
         (g, w, h) => {
-          speckle(g, w, h, '#767c84', 0.07, 4000);
+          speckle(g, w, h, '#7d8084', 0.07, 4000);
           g.strokeStyle = 'rgba(0,0,0,.18)';
           g.lineWidth = 2;
           g.strokeRect(0, 0, w, h);
@@ -130,7 +132,25 @@ const pool = new THREE.MeshBasicMaterial({
   blending: THREE.AdditiveBlending,
 });
 
-export const nightLights = { lampHead, pool };
+// what the lamp over a door throws down the wall
+const wash = new THREE.MeshBasicMaterial({
+  map: canvasTexture(128, 128, g => {
+    const img = g.createImageData(128, 128);
+    for (let y = 0; y < 128; y++)
+      for (let x = 0; x < 128; x++) {
+        const down = y / 127,
+          v = Math.abs(x - 63.5) / 63.5 / (0.25 + down * 0.75),
+          a = Math.max(0, 1 - v * v) ** 1.5 * (1 - down) ** 1.3 * Math.min(1, y / 5);
+        img.data.set([255, 222, 170, 255 * a], (y * 128 + x) * 4);
+      }
+    g.putImageData(img, 0, 0);
+  }),
+  transparent: true,
+  opacity: 0,
+  depthWrite: false,
+  blending: THREE.AdditiveBlending,
+});
+export const nightLights = { lampHead, pool, wash };
 
 export function label(text, { size = 5, color = '#fff', back = null, weight = 700, pad = 0.3 } = {}) {
   // a flat sign, `size` units high
@@ -494,6 +514,24 @@ export function buildGrounds(cfg) {
           : [d.wx - a, d.wy + s, d.wx - b, d.wy + s, 0.35],
       );
   }
+  const washes = [],
+    glow = (x, y, turn, w) => {
+      // turn: which way the wall looks. 0 is towards the trucks
+      const at = [X(x) + Math.sin(turn) * 0.75, WALL * 0.5 + 0.3, Z(y) + Math.cos(turn) * 0.75];
+      washes.push(new THREE.PlaneGeometry(w * 1.7, WALL - 0.6).rotateY(turn).translate(...at));
+      const spot = add(new THREE.PlaneGeometry(w * 3, w * 3).rotateX(-Math.PI / 2), pool, 0, 0.17, 0);
+      spot.position.set(X(x) + Math.sin(turn) * w * 0.8, 0.17, Z(y) + Math.cos(turn) * w * 0.8);
+      spot.receiveShadow = false;
+      spot.renderOrder = 2;
+      spot.layers.set(2);
+    };
+  for (const d of doors) glow(d.wx, d.wy, d.wall === 'S' ? 0 : Math.PI / 2, 11);
+  for (const b of vanBays) glow(b.x, by0, Math.PI, 8);
+  const lit = add(mergeGeometries(washes), wash, 0, 0, 0);
+  lit.receiveShadow = false;
+  lit.renderOrder = 2;
+  lit.layers.set(2);
+
   const vanSeal = new Kit(),
     vanLamps = vanBays.map(b => {
       for (const s of [-2.75, 2.75]) vanSeal.box(0.5, 6.4, 1.3, '#1c1e22', X(b.x) + s, 3.8, Z(by0) - 0.7);
@@ -578,6 +616,27 @@ export function buildGrounds(cfg) {
     root.add(inst);
     own.push(geo, inst.material, inst);
   }
+
+  /* the soft dark at the foot of walls, racks and the office */
+  const foot = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }),
+    dim = (list, h) => {
+      const m = add(edgeShade(list), foot, 0, h, 0);
+      m.receiveShadow = false;
+      m.renderOrder = 1;
+      m.layers.set(2);
+    };
+  own.push(foot);
+  dim(
+    [
+      [bx0, by0, bx1, by1, 9, 0.5],
+      [58, 67, 82, 125, 7, 0.5],
+    ],
+    0.075,
+  );
+  dim(
+    rows.map(y => [free.x0 + 5, y - 1.2, free.x1 - 3, y + 1.2, 2.6, 0.42]),
+    0.345,
+  );
 
   /* office and staff car park */
   const office = new Kit(),

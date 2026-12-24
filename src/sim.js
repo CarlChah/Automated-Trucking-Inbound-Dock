@@ -13,6 +13,7 @@ const FEET = 1.5; // one unit of the site plan
 const DRIVER_STOP = 8; // s a driver waits for somebody on foot: a wave, and they go
 const HOOK = 4,
   UNHOOK = 3; // min to couple or uncouple a trailer: lines, landing gear, checks
+export const WALK = 2; // min for a person in the yard to get to a trailer and check that it is safe to touch
 const SEAL = 5; // min after the last pallet of a load going out: straps, seal, papers
 const SETUP = 5; // min per trailer before pallets move: door, plate, first count
 const COLD = 8; // more min for a refrigerated trailer: temperature check and log
@@ -86,8 +87,8 @@ const hash = s => {
 const overlap = (a, b, lo, hi) => Math.max(0, Math.min(b, hi) - Math.max(a, lo));
 
 // Two short breaks and a meal in every 8 hours, as [minutes into the shift, length]. Every second crew goes half an hour later, so the dock never empties.
-const breaks = (cfg, k) =>
-  Array.from({ length: cfg.shiftHours / 8 }, (_, s) =>
+const breaks = (hours, k) =>
+  Array.from({ length: hours / 8 }, (_, s) =>
     [
       [105, 15],
       [225, 30],
@@ -116,7 +117,7 @@ export class DockSim {
         unit: null,
         out: -Infinity,
         jobs: [],
-        breaks: kind === 'crew' && cfg.breaks ? breaks(cfg, k) : [],
+        breaks: kind === 'crew' && cfg.breaks ? breaks(cfg.shiftHours, k) : [],
       }));
     this.unloaders = [
       ...team(cfg.crews, 'Crew', 'crew'),
@@ -124,6 +125,13 @@ export class DockSim {
       ...team(cfg.caseRobots, 'Case robot', 'case'),
     ];
     this.loaders = cfg.crews + cfg.robots > 0;
+    // without a robot arm, somebody has to connect and disconnect trailers for vehicles that have no driver
+    const nobody = cfg.autoYard || day.some(a => a.driverless && a.mode === 'drop');
+    this.hands = nobody && !cfg.arm ? team(cfg.yardHands, 'Yard hand', 'crew') : [];
+    if (cfg.nightHands)
+      for (const w of this.hands) Object.assign(w, { always: true, breaks: cfg.breaks ? breaks(24, w.k) : [] });
+    this.toJoin = []; // trailers that wait for one of them
+    this.joins = { n: 0, wait: 0, longest: 0 };
     this.staging = { stock: 0, coming: 0, t: -DAY, put: 0, peak: 0, blocked: 0, wake: null, log: [] };
     this.storm =
       cfg.weather === 'clear'
@@ -164,7 +172,7 @@ export class DockSim {
     const wakes = new Set([
       0,
       cfg.shiftHours * 60,
-      ...this.unloaders.flatMap(w => w.breaks.map(([from, min]) => from + min)),
+      ...[...this.unloaders, ...this.hands].flatMap(w => w.breaks.map(([from, min]) => from + min)),
     ]);
     for (const m of wakes) this.daily(cfg.shiftStart * 60 - DAY + m);
     if (cfg.doorsDown)
@@ -239,7 +247,7 @@ export class DockSim {
   }
 
   ready(w) {
-    return !w.unit && this.t >= w.out && (w.robot || (this.onShift() && !this.onBreak(w)));
+    return !w.unit && this.t >= w.out && (w.robot || ((w.always || this.onShift()) && !this.onBreak(w)));
   }
 
   note(u, text, kind) {
@@ -617,7 +625,7 @@ export class DockSim {
       s.unit = u;
       this.freeBay(u);
       this.clearGate(u);
-      this.drive(u, s, () => this.after(u.assist + UNHOOK, () => this.dropped(u, s)));
+      this.drive(u, s, () => this.after(u.assist, () => this.join(u, UNHOOK, () => this.dropped(u, s))));
       return;
     }
     if (u.mode === 'drop') {
@@ -700,7 +708,7 @@ export class DockSim {
     box.st = 'claimed';
     u.st = 'hooking';
     this.drive(u, e, () =>
-      this.after(HOOK, () => {
+      this.join(u, HOOK, () => {
         e.unit = null;
         box.st = 'gone';
         u.bare = false;
@@ -710,6 +718,52 @@ export class DockSim {
         this.leave(u);
       }),
     );
+  }
+
+  // Connects or disconnects a trailer: air and power lines, legs, a last look. A driver or a robot arm starts at once.
+  // u: the vehicle that needs it. u.join says who does it, for the 3D view: { t0, t1, by }, with t1 null while it waits
+  join(u, min, then) {
+    if (!selfDriving(u, this.cfg) || this.cfg.arm) {
+      u.join = { t0: this.t, t1: this.t + min, by: selfDriving(u, this.cfg) ? 'arm' : 'driver' };
+      this.after(min, () => {
+        u.join = null;
+        then();
+      });
+      return;
+    }
+    u.join = { t0: this.t, t1: null, by: 'hand' };
+    this.toJoin.push({ u, min, then, t: this.t });
+  }
+
+  startJoining() {
+    while (this.toJoin.length) {
+      const w = this.hands.find(w => this.ready(w));
+      if (!w) return;
+      const { u, min, then, t } = this.toJoin.shift(),
+        end = this.endOf(w, WALK + min);
+      if (t >= 0 && t < DAY) {
+        const wait = this.t - t,
+          k = this.joins;
+        k.n++;
+        k.wait += wait;
+        k.longest = Math.max(k.longest, wait);
+        if (wait >= 30)
+          this.note(
+            u.home ? null : u,
+            `${u.id} waited ${Math.round(wait)} min for somebody to connect or disconnect a trailer`,
+            'warn',
+          );
+      }
+      w.unit = u;
+      w.jobs.push([this.t, end]);
+      w.spot = { x: u.x, y: u.y, h: u.h, t0: this.t, t1: end };
+      u.join = { t0: this.t, t1: end, by: 'hand' };
+      this.at(end, () => {
+        w.unit = null;
+        u.join = null;
+        then();
+      });
+    }
   }
 
   // a parked trailer that may leave, one with a load first
@@ -1015,7 +1069,7 @@ export class DockSim {
     T.jobs.push([this.t, null]);
     const from = u.door && u.st === 'pulling' ? u.door : u.stall;
     this.drive(T, from, () =>
-      this.after(HOOK, () => {
+      this.join(T, HOOK, () => {
         u.tow = T;
         T.towing = u;
         T.st = 'tow';
@@ -1027,7 +1081,7 @@ export class DockSim {
           u.door = null;
         }
         this.drive(T, to, () =>
-          this.after(UNHOOK, () => {
+          this.join(T, UNHOOK, () => {
             this.finishMove(T, u, to);
             then();
           }),
@@ -1148,6 +1202,7 @@ export class DockSim {
     this.pullEmpties();
     this.assignDoors();
     this.holdWaiting();
+    this.startJoining();
     this.startLoading();
     this.startUnloading();
     this.lastMile.dispatch();
@@ -1195,7 +1250,7 @@ export class DockSim {
       toEmpty = emptied.map(u => u.tl.unloaded - u.tl.arrive);
 
     let duty = 0,
-      over = 0; // minutes on shift so far today; minutes worked past the end of a shift
+      over = 0; // minutes on shift so far today; minutes crews and yard hands worked past the end of a shift
     for (const d of [-1, 0])
       duty += overlap(d * DAY + c.shiftStart * 60, d * DAY + (c.shiftStart + c.shiftHours) * 60, 0, end);
     const busy = list =>
@@ -1205,7 +1260,7 @@ export class DockSim {
     const crews = this.unloaders.filter(w => !w.robot),
       robots = this.unloaders.filter(w => w.robot);
     if (c.shiftHours < 24)
-      for (const w of crews)
+      for (const w of [...crews, ...this.hands.filter(w => !w.always)])
         for (const [s, e] of w.jobs)
           for (const d of [-1, 0]) {
             const off = d * DAY + (c.shiftStart + c.shiftHours) * 60;
@@ -1218,7 +1273,7 @@ export class DockSim {
       checks = here.filter(u => u.driverless && u.tl.out != null).length * c.launchMin;
     const hours = {
       crews: (crews.length * duty + over) / 60,
-      yard: c.autoYard ? 0 : (this.tractors.length * duty) / 60,
+      yard: ((c.autoYard ? 0 : this.tractors.length) * duty + this.hands.length * (c.nightHands ? end : duty)) / 60,
       gate: c.autoGate ? 0 : (c.aroundClock ? end : duty) / 60,
       checks: checks / 60,
       putaway: (c.lifts * duty) / 60,
@@ -1230,7 +1285,7 @@ export class DockSim {
       ((robots.length * c.robotDay +
         c.carts * c.cartDay +
         c.sortRobots * c.sortDay +
-        (c.autoYard ? this.tractors.length * c.yardDay : 0) +
+        (c.autoYard ? this.tractors.length * (c.yardDay + (c.arm ? c.armDay : 0)) : 0) +
         (c.autoGate ? c.gateDay : 0)) *
         end) /
       DAY;
@@ -1276,6 +1331,14 @@ export class DockSim {
       care: {
         ...this.care,
         perTruck: here.length ? (this.care.stopped + this.care.slower + this.care.room) / here.length : 0,
+      },
+      // trailers that somebody had to walk over to: how many, and the minutes each one waited for that
+      joins: {
+        n: this.joins.n,
+        wait: this.joins.n ? this.joins.wait / this.joins.n : null,
+        longest: this.joins.longest,
+        now: this.toJoin.length,
+        by: this.hands.length,
       },
       assists: here.filter(u => u.assist).length,
       noShows: this.noShows,

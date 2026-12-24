@@ -103,6 +103,40 @@ export function mind(sim, u, t, near = []) {
       traffic(),
     );
   }
+  const connects = u.join && (u.home ? !u.towing : u.st === 'hooking');
+  if (u.join?.by === 'hand') {
+    const near = u.join.t1 != null;
+    return say(
+      connects ? 4 : 3,
+      near
+        ? `A person ${connects ? 'connects' : 'disconnects'} the trailer`
+        : `Waiting for somebody to ${connects ? 'connect' : 'disconnect'} the trailer`,
+      near
+        ? 'Its brakes are locked and it cannot move until that person is clear and says so.'
+        : 'It has no hands for the air and power lines. Everyone who can do it is busy or off duty.',
+      {
+        what: 'Person next to it',
+        state: near ? 'act' : 'watch',
+        text: near ? 'Between the cab and the trailer. It stays locked.' : 'Nobody yet. It looks out for them.',
+      },
+      link(),
+    );
+  }
+  if (u.join?.by === 'arm')
+    return say(
+      connects ? 4 : 3,
+      `Its robot arm ${connects ? 'connects' : 'disconnects'} the trailer`,
+      connects
+        ? 'The arm pushes the air and power lines on. Then it pulls against the locked trailer brakes to test the coupling.'
+        : 'The legs go down first. Then the arm takes the air and power lines off, which locks the trailer brakes.',
+      {
+        what: 'Air pressure',
+        state: 'watch',
+        text: connects ? 'It moves only when the trailer brakes have air.' : 'It drops, so the trailer cannot roll.',
+      },
+      people(),
+      link(),
+    );
   if (u.home) {
     const T = u.towing,
       to = u.at;
