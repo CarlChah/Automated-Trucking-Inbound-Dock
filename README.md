@@ -56,7 +56,7 @@ Drop in the file your yard, dock or warehouse system exports. A plain gate log i
 | ![The made-up month: when trucks wait, how many are on site, and one carrier that is held more often than others at the same hours](docs/today.jpg) | ![Every truck of one day as a block in the hour it is booked, before and after four calls](docs/day.jpg) |
 | **Your trucks today:** what the file says before anything is simulated | **Plan one day:** four calls tonight take 16 trucks that stay too long down to 7 |
 
-1. **Your trucks today.** When trucks wait, what that costs, and which carriers are slower than their hours explain. Nothing is simulated yet.
+1. **Your trucks today.** When trucks wait, what that costs, which carriers are slower than their hours explain, and a list to check their bills for waiting. Nothing is simulated yet.
 2. **The model learns your site.** It finds the crews and the gate time that give your times, and checks itself on days it has not seen.
 3. **Every answer is about your site,** and with several sites in the file, about which one to get ready first.
 4. **Plan tomorrow.** Which trucks will probably stay too long, who to call tonight, and a day sheet to print for the dock. One command does the same [every evening by itself](docs/your-data.md#every-evening-by-itself), and learns your site from last month's gate log.

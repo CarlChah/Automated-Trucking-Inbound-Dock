@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULTS } from '../src/config.js';
 import { buildDays, guessColumns } from '../src/data.js';
-import { SLOW, facts, sampleMonth } from '../src/facts.js';
+import { SLOW, bills, facts, sampleMonth } from '../src/facts.js';
 import { factsBrief, factsSteps, factsWords } from '../src/ui/facts.js';
 
 const FREE = { free: 120, rate: 75 };
@@ -35,6 +35,43 @@ test('times on site are counted from the arrival, not from the booking', () => {
     [2, 1, 1, 1],
   );
   assert.equal(f.site.usual[17], 1); // one on the first day, one on the second
+});
+
+test('a bill for waiting starts at the booking when a truck comes early', () => {
+  const days = [
+      {
+        date: '2026-11-16',
+        trucks: [
+          truck(480, 180, -40, 'South'), // 07:20 to 10:20: 60 minutes past two hours, 20 of them after its booking
+          truck(480, 130, -60, 'South'), // it left 70 minutes after its booking
+          truck(600, 150, 0),
+          truck(700, 240, 45),
+          truck(700, 90, 45),
+        ],
+      },
+    ],
+    list = bills(days, FREE);
+  assert.deepEqual(
+    list.map(b => [b.carrier, b.booked, b.came, b.left, b.past, b.why]),
+    [
+      ['North', 600, 600, 750, 30, ''],
+      ['North', 700, 745, 985, 120, 'late'],
+      ['South', 480, 440, 620, 20, 'early'],
+      ['South', 480, 420, 550, 0, 'early'],
+    ],
+  );
+  const f = facts(days, FREE),
+    owed = list.reduce((a, b) => a + b.dollars, 0);
+  assert.equal(owed, (170 / 60) * 75);
+  assert.ok(Math.abs(f.bill.owed - owed) < 1e-9 && Math.abs(f.bill.late - 150) < 1e-9);
+  assert.equal(f.cost, (220 / 60) * 75);
+  const said = factsSteps(f, 10, { matched: true }).find(s => s.act === 'bills');
+  assert.match(
+    said.text,
+    /Then \$60 of the \$300 a day is not owed\. The list says which trucks\. Another \$150 a day is from trucks that came/,
+  );
+  // a file without the booked times cannot say it
+  assert.equal(facts([{ date: '2026-11-16', trucks: [truck(480, 300), truck(500, 300)] }], FREE).bill, null);
 });
 
 test('a truck that stays past midnight is there the next morning, when that day is in the file', () => {

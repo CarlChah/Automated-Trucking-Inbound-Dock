@@ -8,7 +8,7 @@ import { account, makeCase, staffedSite } from './src/case.js';
 import { DEFAULTS, SETUPS, cleanConfig } from './src/config.js';
 import { across, buildDays, guessColumns, readTable, sitesIn, typicalDay, usual, workdays } from './src/data.js';
 import { askDay, sheet } from './src/dayplan.js';
-import { facts } from './src/facts.js';
+import { bills, facts } from './src/facts.js';
 import { defaults, unpackFigures } from './src/figures.js';
 import { handOver, judge, lanesOf, siteTakes, together } from './src/lanes.js';
 import { UNSEEN, canMatch, matchSite } from './src/match.js';
@@ -100,6 +100,7 @@ const codeOf = cfg =>
 const siteWords = ({ name, cfg }) =>
   `${name}: ${cfg.doors} doors, ${cfg.crews} crews${cfg.robots ? `, ${cfg.robots} pallet robots` : ''}, open ${cfg.shiftHours === 24 ? 'day and night' : `${clock(cfg.shiftStart * 60)} to ${clock(((cfg.shiftStart + cfg.shiftHours) % 24) * 60)}`}.`;
 
+const at = m => clock(((m % 1440) + 1440) % 1440);
 const longDate = d => d.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
 
 /* ---------- the four questions: → { data, text, page } ---------- */
@@ -115,7 +116,8 @@ const ASK = {
       page: () => factsBrief(f, words, steps, { source: file, date }),
       data: {
         ...{ days: f.days, trucks: f.trucks, heldPercent: f.held, medianMinutes: f.median, hoursPastFree: f.hours },
-        ...{ costPerDay: f.cost, busiest: f.when, carriers: f.carriers },
+        ...{ costPerDay: f.cost, costPerDayFromBooking: f.bill?.owed ?? null, busiest: f.when, carriers: f.carriers },
+        trucksHeld: bills(workdays(days), { free: cfg.free, rate: cfg.detRate }).map(b => ({ ...b, booked: at(b.booked), came: at(b.came), left: at(b.left) })), // prettier-ignore
       },
       text: [words, ...steps],
     };
