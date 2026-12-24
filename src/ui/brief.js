@@ -1,6 +1,7 @@
 // The business case in words, and the version that is printed or sent to somebody: one HTML file that stands on its own.
 import { CLOSE, weakest } from '../advisor.js';
 import { MACHINES, MOVES, RISKS, account, bought, invest, worthUpTo } from '../case.js';
+import { rosterOf } from '../config.js';
 import { FIGURES, PRICES } from '../figures.js';
 import { SAME } from '../match.js';
 
@@ -13,7 +14,8 @@ export const big = (v, short) => {
   if (short) return a < 500 ? '$0' : `${sign}$${Math.round(a / 1000)}k`;
   return `${sign}$${plain(a < 10000 ? Math.round(a / 100) * 100 : Math.round(a / 1000) * 1000)}`;
 };
-export const span = y => (y < 0.96 ? `${Math.max(1, Math.round(y * 12))} months` : `${y.toFixed(1)} years`);
+export const span = y =>
+  y < 0.96 ? (m => `${m} month${m === 1 ? '' : 's'}`)(Math.max(1, Math.round(y * 12))) : `${y.toFixed(1)} years`;
 const items = (a, b, f) => bought(a.cfg, b.cfg, f.price);
 const some = x => `${x.n} ${(x.n === 1 ? x.name : `${x.name}s`).toLowerCase()}`;
 export const listOf = list => {
@@ -193,7 +195,7 @@ export function nextSteps(c, { sample }) {
   if (gain > 0)
     out.push({
       title: 'Start with what is free: other booking times',
-      text: `Fewer trucks in the busy hours, and the number of people that suits that, save ${big(gain)} over five years without buying anything. Handoff lists the trucks to call.${c.risks.find(r => r.key === 'booked')?.net > 0 ? ' The plan still pays after that.' : ' After that, the plan has to be looked at again.'}`,
+      text: `Fewer trucks in the busy hours, and crews that start when the work is there, save ${big(gain)} over five years without buying anything. Handoff lists the trucks to call.${c.risks.find(r => r.key === 'booked')?.net > 0 ? ' The plan still pays after that.' : ' After that, the plan has to be looked at again.'}`,
       act: 'free',
     });
   if (words.length || c.years.some(y => y.share > 0))
@@ -262,15 +264,24 @@ export function nextSteps(c, { sample }) {
   return out;
 }
 
+// "6 from 06:00, 3 from 14:00", "4 all day" or "None"
+export function crewText(cfg) {
+  const starts = rosterOf(cfg);
+  if (!starts) return cfg.crews ? `${cfg.crews} all day` : 'None';
+  return [...new Set(starts)]
+    .map(h => `${starts.filter(x => x === h).length} from ${String(h).padStart(2, '0')}:00`)
+    .join(', ');
+}
+
 const good5 = rows => `${rows.filter(good).length} of ${rows.length}`;
 // One column for each option, one row for each number.
 export function optionTable(c) {
   const list = [
       { key: 'asIs', name: 'Keep it as it is', text: 'Same people, same site', rows: c.asIs },
       ...(c.booked
-        ? [{ key: 'booked', name: 'What is free', text: 'Better booking times, people to match', rows: c.booked }]
+        ? [{ key: 'booked', name: 'What is free', text: 'Better booking times, crews to match', rows: c.booked }]
         : []),
-      { key: 'people', name: 'People and doors', text: 'The usual way to grow', rows: c.people.rows },
+      { key: 'people', name: 'People and doors', text: 'The usual way to grow, well run', rows: c.people.rows },
       { key: 'steps', name: 'Step by step', text: 'The plan', rows: c.steps.rows },
       { key: 'once', name: 'All at once', text: 'The whole plan in year 1', rows: c.once },
       ...(c.yours ? [{ key: 'yours', name: 'Your set-up', text: 'The site you made, in year 1', rows: c.yours }] : []),
@@ -292,6 +303,7 @@ export function optionTable(c) {
       ],
       ['Most money out at once', o => o.m.most, short, 'low'],
       ['Staff hours a day, year 5', o => o.rows.at(-1).run.hours, plain, 'low'],
+      ['Unloading crews, year 5', o => o.rows.at(-1).cfg.crews, (v, o) => crewText(o.rows.at(-1).cfg)],
       ['Trucks held past free time, year 5', o => heldIn(o.rows.at(-1)), v => `${v}%`, 'low'],
       ['Years that meet your targets', o => o.rows.filter(good).length, (v, o) => good5(o.rows), 'high'],
     ],
@@ -527,6 +539,7 @@ export function sheet(c) {
       'Total since today $',
       'Staff hours a day',
       'Trucks held past free time %',
+      'Unloading crews',
     ];
   return [
     head,
@@ -551,6 +564,7 @@ export function sheet(c) {
             r.run.hours,
             r.k.all.heldPct ?? 0,
           ].map(Math.round),
+          crewText(r.cfg).replaceAll(',', ' and'),
         ];
       });
     }),

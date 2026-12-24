@@ -1,9 +1,9 @@
 // The business case: what the next years cost if the site stays as it is, and what to buy, when, and what that pays back.
 // Every year is simulated with its own number of trucks and its own share of driverless ones.
 import { CLOSE, TARGETS, handsOff, miss } from './advisor.js';
-import { RANGES, SETUPS } from './config.js';
+import { RANGES, SETUPS, rosterOf } from './config.js';
 import { BUILT, PRICES } from './figures.js';
-import { limitsFor } from './free.js';
+import { limitsFor, spreadCrews } from './free.js';
 import { average } from './score.js';
 
 // What somebody would do, in the words of a plan. Each one changes a few settings of the site.
@@ -236,8 +236,9 @@ export async function makeCase(
 
   // One site in one year. few: a quick look at a single day
   const look = async (c, y, set = {}, few = false) => {
-    const site = { ...c, share: y.share, volume: y.volume, ...set },
-      id = `${few ? 1 : ''}${JSON.stringify(site)}`;
+    const site = { ...c, share: y.share, volume: y.volume, ...set };
+    if (!rosterOf(site)) site.roster = ''; // other crews: all of them work the whole shift again
+    const id = `${few ? 1 : ''}${JSON.stringify(site)}`;
     if (!rows.has(id)) {
       let k = sims.get(id);
       if (!k) {
@@ -278,6 +279,34 @@ export async function makeCase(
         }
     }
     return here;
+  };
+
+  // Crews that start when the work is there. Every option gets this: next to people who all work the whole shift, machines would look too good.
+  // list: [row, year] → Map of row → the row with better starts, or itself
+  const spread = async list => {
+    const out = new Map(),
+      small = 10 * f.days;
+    for (const [r, y] of list) {
+      if (out.has(r)) continue;
+      const quick = await look(r.cfg, y, {}, true),
+        found = await spreadCrews(quick, c => look(c, y, {}, true), { small, coarse: true }),
+        full = found === quick ? r : await look(found.cfg, y);
+      out.set(r, full.worth < r.worth - small ? full : r);
+    }
+    return out;
+  };
+  const spreadPlan = async p => {
+    const to = await spread([
+        ...p.rows.map((r, i) => [r, years[i]]),
+        ...p.list.flatMap(s => [s.before, s.after].map(r => [r, years[s.y]])),
+      ]),
+      rows = p.rows.map(r => to.get(r));
+    return {
+      ...p,
+      rows,
+      list: p.list.map(s => ({ ...s, before: to.get(s.before), after: to.get(s.after) })),
+      worth: sum(rows, r => r.worth),
+    };
   };
 
   // The same steps from today on. Each year starts with the people of the year before.
@@ -356,7 +385,7 @@ export async function makeCase(
       c = here.cfg;
       onPart(name, { rows: [...rows], list: [...list] });
     }
-    if (!todo.length) return { rows, list, near };
+    if (!todo.length) return { ...(await spreadPlan({ rows, list })), near };
     let best = await build(merged(todo));
     const better = async next => {
       const b = await build(merged(next));
@@ -384,7 +413,16 @@ export async function makeCase(
         }
       for (const { next } of ways.sort((a, b) => b.gain - a.gain).slice(0, 3)) if (!more) more = await better(next);
     }
-    return best;
+    let last = await spreadPlan(best);
+    // A machine that only paid because people started at the wrong hours has to go.
+    for (let i = last.list.length - 1; i >= 0; i--) {
+      const s = last.list[i];
+      if (!s || s.before.worth - s.after.worth > 5000) continue;
+      const without = await spreadPlan(await build(merged(last.list.toSpliced(i, 1))));
+      if (without.worth < last.worth - 1000) last = without;
+    }
+    onPart(name, last);
+    return last;
   };
   // The same purchases in other years. People are only moved around where a target is missed.
   const again = async (list, ys, set = {}) => {
@@ -424,7 +462,9 @@ export async function makeCase(
       out.push(next.worth < same.worth ? next : same);
       c = out.at(-1).cfg;
     }
-    return sum(out, r => r.worth) < sum(asIs, r => r.worth) - 5000 ? out : null;
+    const to = await spread(out.map((r, i) => [r, years[i]])),
+      last = out.map(r => to.get(r));
+    return sum(last, r => r.worth) < sum(asIs, r => r.worth) - 5000 ? last : null;
   };
 
   // From which share of driverless trucks a purchase pays, after the ones before it. 0: also without any.

@@ -548,7 +548,7 @@ export class Case {
                 h('th', name),
                 list.map((o, i) =>
                   h(
-                    `td${o.key === 'steps' ? '.mine' : ''}${v[i] != null && known.length > 1 && v[i] === best && name !== 'Money to buy' ? '.best' : ''}`,
+                    `td${o.key === 'steps' ? '.mine' : ''}${better && v[i] != null && known.length > 1 && v[i] === best && name !== 'Money to buy' ? '.best' : ''}`,
                     h('b', v[i] == null ? '–' : show(v[i], o)),
                   ),
                 ),
