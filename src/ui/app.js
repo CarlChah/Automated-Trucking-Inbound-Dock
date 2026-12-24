@@ -1233,11 +1233,12 @@ function resize() {
 }
 
 /* ---------- start ---------- */
+// everything a link or this browser gives back is checked before it is used
 const saved =
   location.hash.length > 1 ? Object.fromEntries(new URLSearchParams(location.hash.slice(1))) : store.get('cfg');
 if (saved) state.cfg = cleanConfig(saved);
-state.livery = store.get('livery') ?? state.livery;
-state.goal = QUESTIONS[store.get('goal')] ? store.get('goal') : null;
+if (/^#[0-9a-f]{6}$/i.test(store.get('livery'))) state.livery = store.get('livery');
+state.goal = Object.hasOwn(QUESTIONS, String(store.get('goal'))) ? store.get('goal') : null;
 try {
   scene = createScene($('scene'));
   scene.colors({ av: state.livery });

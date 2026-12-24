@@ -253,7 +253,10 @@ export class Dash {
     this.store = store;
     this.badge = 0;
     const saved = store.get('cards');
-    this.cards = Array.isArray(saved) && saved.length && saved.every(k => CARDS[k]) ? saved : [...ROLES.site.cards];
+    this.cards =
+      Array.isArray(saved) && saved.length && saved.every(k => Object.hasOwn(CARDS, String(k)))
+        ? saved
+        : [...ROLES.site.cards];
     this.tab = 'inbound';
   }
 
