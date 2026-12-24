@@ -160,13 +160,14 @@ test('a plan only ever adds, year after year, and the money follows from the sit
   close(later.years[0].saves, 0);
   assert.ok(later.put <= m.put + 1 && later.net < m.net);
   assert.match(verdict(c).text, /Start a year later, and .+ is gone\./);
-  assert.doesNotMatch(verdict(c).text, /people, other hours and doors alone/); // here they bring nothing
-  // when they bring a good part of the gain, the machines do not get the credit for it
-  const helped = { ...c, people: { rows: c.steps.rows } };
+  // what the site could have without a machine is not the machines' to claim
+  const rows = c.steps.rows;
+  assert.doesNotMatch(verdict({ ...c, booked: null, people: null }).text, /would also come from/);
   assert.match(
-    verdict(helped).text,
-    /People, other hours and doors alone would bring as much|would also come from more people/i,
+    verdict({ ...c, booked: null, people: { rows } }).text,
+    /As much would also come from more people, other hours and doors alone\./,
   );
+  assert.match(verdict({ ...c, booked: rows }).text, /As much would also come from better booking times/);
   // a site that cannot take its own trucks is not a site to save money on
   const first = c.asIs[0],
     swamped = {
@@ -277,6 +278,9 @@ test('the printed business case holds the plan, the risks and the sources, and s
   ])
     assert.ok(html.includes(part), part);
   for (const w of riskWords(c)) assert.ok(html.includes(w.name), w.name);
+  const snow = net => riskWords({ ...c, risks: [{ key: 'snow', net }] })[1].text;
+  assert.match(snow(-1e9), /Careful trucks slow down/);
+  assert.match(snow(1e9), /the site as it is back even further/);
   for (const url of html.matchAll(/href="([^"]+)"/g)) assert.match(url[1], /^https:\/\//);
   const { list } = optionTable(c),
     lines = sheet(c).split('\n');

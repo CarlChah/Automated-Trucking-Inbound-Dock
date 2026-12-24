@@ -628,6 +628,7 @@ export const RISKS = {
   snow: {
     name: 'One day in ten is a snow day',
     text: 'Six hours of snow. Careful trucks slow down more than drivers.',
+    better: 'Six hours of snow. It sets the site as it is back even further.', // when the plan gains from it
   },
   booked: {
     name: 'You fix what is free first',
