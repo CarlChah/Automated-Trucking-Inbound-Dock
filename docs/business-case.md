@@ -24,6 +24,7 @@ With the default inputs, for a conventional site with 40 trucks a day that goes 
 - **It says what could go wrong.** Trucks come two years late, everything costs half more, robots work a quarter slower: the plan still pays. If only half of the staff saving comes true, $190,000 is left, so check that number first.
 - **It is fair to people.** The options without robots get the best hours for every crew too, not only the plan. Otherwise the robots would get the credit for a better roster.
 - **It says what waiting costs.** The same purchases, each one a year later, leave $2.4M less after the same five years.
+- **Machines do not get the credit for people.** At a busy site, more people, other hours and doors can bring a good part of the gain by themselves. Then the first sentence says how much. If most trucks are stuck before anything changes, it asks you to make the site like yours first, because no saving counted from there would be real.
 - **It says how wrong it can be.** For each machine it shows the slowest it may work and the most it may cost before the plan is better off without it. That is the number to get into a contract.
 - **It also says no.** When nothing earns back its price, the answer is "Do not buy anything yet", with the purchase that comes closest and the price at which it would be worth it.
 - **Your own file comes first.** Load a gate log and see when trucks wait, what that costs, and which carriers are held more often than others at the same hours. Nothing is simulated for that. [More below](your-data.md#your-trucks-today).
