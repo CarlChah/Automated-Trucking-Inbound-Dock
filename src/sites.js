@@ -1,44 +1,9 @@
 // Which site first? Works out the business case of every site in a file, and where a limited amount of money does the most.
 import { account, makeCase, staffedSite } from './case.js';
-import { DEFAULTS, RANGES } from './config.js';
 import { workdays } from './data.js';
 import { ROW_HEAD, UNSEEN, canMatch, matchSite, rowsOf } from './match.js';
 import { rng, sampleDay } from './schedule.js';
-
-const within = (key, v) => Math.min(RANGES[key][1], Math.max(RANGES[key][0], Math.round(v)));
-// Doors, stalls and van bays that a site with this many trucks a day usually has here, until somebody says how many there are.
-export const roomFor = trucks => ({
-  doors: within('doors', trucks / 6),
-  stalls: within('stalls', trucks * 0.35),
-  vanBays: within('vanBays', trucks / 4),
-});
-
-// The most trucks a day that this many doors can take in here.
-export const MOST = 100;
-// The same kind of site for another number of trucks a day: more or fewer doors, stalls, people and machines.
-export function sizeFor(cfg, trucks) {
-  const by = trucks / DEFAULTS.volume,
-    room = roomFor(trucks),
-    out = { ...room, autoDoors: within('autoDoors', (cfg.autoDoors / cfg.doors) * room.doors), roster: '' };
-  for (const k of ['yardTractors', 'crews', 'lifts', 'sorters', 'robots', 'caseRobots', 'carts', 'sortRobots'])
-    if (cfg[k]) out[k] = within(k, Math.max(1, Math.ceil(cfg[k] * by - 0.2)));
-  return out;
-}
-
-// What a file with this many trucks a day does to a site whose doors nobody has set yet. → { set, text }, or null when they fit
-export function fitTo(cfg, trucks) {
-  const full = trucks > MOST;
-  if (trucks <= 8.5 * cfg.doors || (!full && (cfg.doors !== DEFAULTS.doors || cfg.stalls !== DEFAULTS.stalls)))
-    return null;
-  const set = sizeFor(cfg, trucks),
-    many = (n, one) => (n ? `, ${n} ${one}${n === 1 ? '' : 's'}` : '');
-  return {
-    set,
-    text: full
-      ? `${trucks} trucks a day are more than ${RANGES.doors[1]} doors can take, and Handoff has no bigger site. "Your trucks today" and "Which loads first?" count all of them. For the other answers, send one building or one group of doors.`
-      : `${trucks} trucks a day are too many for ${cfg.doors} doors. Handoff sizes the site for them: ${set.doors} doors${many(set.crews, 'crew')}${many(set.robots, 'pallet robot')}. Change that in Set up.`,
-  };
-}
+import { roomFor } from './size.js';
 
 // One site: what it is like today, and what the plan for it brings.
 // site: { name, days, room }. at(n, volume) → days to simulate. from: trucks a day. → null when it was stopped.

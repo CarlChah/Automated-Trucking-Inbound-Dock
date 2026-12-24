@@ -7,9 +7,10 @@ import { DemoFleet } from '../link/fleet.js';
 import { resizeDay, sampleDay } from '../schedule.js';
 import { average, buildDay } from '../score.js';
 import { canMatch, matchSite, withTimes } from '../match.js';
-import { buildDays, companyIn, guessColumns, across, typicalDay, workdays } from '../data.js';
+import { buildDays, companyIn, guessColumns, across, typicalDay, workdays, usual } from '../data.js';
 import { sampleMonth } from '../facts.js';
-import { fitTo, sampleCompany } from '../sites.js';
+import { sampleCompany } from '../sites.js';
+import { fitTo, setupFor } from '../size.js';
 import { sampleTrial } from '../trial.js';
 import { DockSim } from '../sim.js';
 import { clock } from '../time.js';
@@ -75,9 +76,6 @@ function days(n, volume) {
     seed: SEED + i,
   }));
 }
-
-// trucks a day, on average
-const usual = list => Math.max(1, Math.round(list.reduce((a, d) => a + d.trucks.length, 0) / list.length));
 
 function volumes() {
   // the numbers of trucks a day to try, from a quiet site to more than twice the plan
@@ -180,7 +178,7 @@ function aim(goal) {
       cleanConfig({
         ...state.cfg,
         outbound: DEFAULTS.outbound,
-        ...SETUPS[QUESTIONS[goal].start].set,
+        ...setupFor(QUESTIONS[goal].start, state.cfg.volume),
         ...QUESTIONS[goal].set,
       }),
     );
@@ -236,12 +234,17 @@ function tell(key) {
 
 const untouched = () => Object.entries(BUSINESSES[state.story].cfg).every(([k, v]) => state.cfg[k] === v);
 
+// Is the site one of the ready-made ones, as it is or with the people for these trucks?
+const isSetup = key =>
+  [SETUPS[key].set, setupFor(key, volumes().from)].some(set =>
+    Object.entries(set).every(([k, v]) => state.cfg[k] === v),
+  );
+
 const mixName = () => {
-  const c = state.cfg,
-    b = BUSINESSES[state.story];
+  const b = BUSINESSES[state.story];
   if (b) return untouched() ? b.name : `${b.name}, changed`;
-  const own = Object.values(SETUPS).find(x => Object.entries(x.set).every(([k, v]) => c[k] === v));
-  return own?.name ?? 'Your own set-up';
+  const own = Object.keys(SETUPS).find(key => isSetup(key));
+  return SETUPS[own]?.name ?? 'Your own set-up';
 };
 
 // What to expect from these settings, before the day starts.
@@ -501,11 +504,11 @@ function openData() {
       { date: '2026-11-17', trucks: withTimes(buildDay(sampleDay(2, 26), state.cfg, 2), state.cfg) },
     ],
     cfg: () => state.cfg,
-    fit: list => fitTo(ownSite(), typicalDay(list).trucks.length),
+    fit: list => fitTo(ownSite(), usual(workdays(list))),
     use: d => {
       tell(null);
       const before = ownSite(),
-        fits = !d.compare && fitTo(before, typicalDay(d.days).trucks.length);
+        fits = !d.compare && fitTo(before, usual(workdays(d.days)));
       state.cfg = fits ? cleanConfig({ ...before, ...fits.set }) : { ...before };
       state.data = { ...d, basis: { ...state.cfg }, ...(fits ? { before } : {}) };
       if (d.compare) {
@@ -1357,6 +1360,11 @@ const setup = new Setup({
     },
   },
   worth: () => mode('case'),
+  // the ready-made sites, with the people for the trucks there are
+  made: {
+    is: isSetup,
+    of: key => setupFor(key, state.data ? volumes().from : state.story ? DEFAULTS.volume : state.cfg.volume),
+  },
   story: {
     get value() {
       return state.story;

@@ -88,3 +88,10 @@ test('every slider and button changes its setting, unless it says why not', () =
   }
   assert.ok(n > 40, `${n} sliders checked`);
 });
+
+test('what the set-up is given does not take the name of one of its pages', () => {
+  const given = ['cfg', 'change', 'hasData', 'openData', 'match', 'livery', 'goal', 'worth', 'made', 'story'], // in app.js
+    deck = new Setup(Object.fromEntries(given.map(k => [k, () => {}])));
+  for (const k of given) assert.ok(k in deck, `${k} is used`);
+  for (const [step] of deck.steps()) assert.equal(deck[step], Setup.prototype[step], step);
+});

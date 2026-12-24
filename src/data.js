@@ -759,12 +759,15 @@ export function companyIn(table, map) {
 // The days a plan is made for: without weekends and holidays on which only a few trucks come.
 export const workdays = days => {
   const counts = days.map(d => d.trucks.length).sort((a, b) => a - b),
-    usual = counts[counts.length >> 1];
-  return days.filter(d => d.trucks.length >= usual / 2);
+    middle = counts[counts.length >> 1];
+  return days.filter(d => d.trucks.length >= middle / 2);
 };
 // n of them, from the whole file and not just its first week
 export const across = (days, n) =>
   days.length <= n ? days : Array.from({ length: n }, (_, i) => days[Math.floor(((i + 0.5) * days.length) / n)]);
+// trucks a day, on average
+export const usual = days =>
+  Math.max(1, Math.round(days.reduce((a, d) => a + d.trucks.length, 0) / Math.max(1, days.length)));
 export const typicalDay = all => {
   const days = workdays(all),
     mean = days.reduce((a, d) => a + d.pallets, 0) / days.length;

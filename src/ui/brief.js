@@ -94,13 +94,16 @@ export function verdict(c) {
         ? ` Handling a truck costs ${each(perTruck(account(asIs, asIs, f), c))} if nothing changes, and ${each(perTruck(m, c))} with the plan.`
         : '',
     lost = m.net - (c.risks?.find(r => r.key === 'wait')?.net ?? m.net), // by starting a year later
-    // what hiring, other hours and doors would bring by themselves, when that is a good part of it
-    hire = c.people ? account(c.people.rows, asIs, f).net : 0,
+    // what the site could have without a machine, when that is a good part of it
+    [other, way] = [
+      [c.booked, 'better booking times and other hours, without buying anything'],
+      [c.people?.rows, 'more people, other hours and doors alone'],
+    ]
+      .map(([rows, way]) => [rows ? account(rows, asIs, f).net : 0, way])
+      .reduce((a, b) => (b[0] > a[0] ? b : a)),
     alone =
-      hire > 0.25 * m.net
-        ? hire < m.net
-          ? ` Of that, ${big(hire)} would also come from more people, other hours and doors alone.`
-          : ' More people, other hours and doors alone would bring as much.'
+      other > 0.25 * m.net
+        ? ` ${other < m.net ? `Of that, ${big(other)}` : 'As much'} would also come from ${way}.`
         : '',
     wait =
       lost > 0.03 * m.put
@@ -153,7 +156,10 @@ export const riskWords = c => {
   const plan = account(c.steps.rows, c.asIs, c.f);
   return [
     { name: 'As planned', text: 'Nothing goes wrong', ...plan, held: Math.max(...c.steps.rows.map(heldIn)) },
-    ...c.risks.map(r => ({ ...RISKS[r.key], ...r })),
+    ...c.risks.map(r => {
+      const { better, ...risk } = RISKS[r.key];
+      return { ...risk, ...(better && r.net > plan.net ? { text: better } : {}), ...r };
+    }),
   ];
 };
 
