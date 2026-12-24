@@ -527,3 +527,75 @@ export function payback(box, series, { years, base, back, format }) {
     g,
   );
 }
+
+// Every day of a trial, with the average before and since the change, and where the days would be without it.
+// list: [{ date, value, note }], from: the first day of the change, r: { before, since, by, low, high }, pick(date): another first day
+export function trial(box, list, { from, r, format, name, day, pick }) {
+  const { W, H } = frame(box, 200),
+    L = 46,
+    R = 14,
+    T = 22,
+    B = 22,
+    most = Math.max(1, ...list.map(d => d.value)) * 1.06,
+    step = tidy(most / 3.6),
+    wide = (W - L - R) / list.length,
+    x = i => L + (i + 0.5) * wide,
+    y = v => T + (1 - Math.max(0, Math.min(most, v)) / most) * (H - T - B),
+    split = L + list.findIndex(d => d.date >= from) * wide,
+    g = [];
+  for (let v = 0; v <= most; v += step)
+    g.push(
+      s(v ? 'line.grid' : 'line.base', { x1: L, x2: W - R, y1: y(v), y2: y(v) }),
+      s('text.axis', { x: L - 7, y: y(v) + 3.5, 'text-anchor': 'end' }, format(v)),
+    );
+  const every = Math.ceil(list.length / Math.max(2, Math.floor((W - L - R) / 84)));
+  list.forEach((d, i) => {
+    if (i % every === 0 && x(i) < W - R - 30)
+      g.push(s('text.axis', { x: x(i), y: H - 5, 'text-anchor': 'middle' }, day(d.date)));
+  });
+  g.push(
+    s('rect.maybe', {
+      x: split,
+      y: y(r.since - r.low),
+      width: W - R - split,
+      height: Math.max(1, y(r.since - r.high) - y(r.since - r.low)),
+    }),
+    s('line.without', { x1: split, x2: W - R, y1: y(r.since - r.by), y2: y(r.since - r.by) }),
+    s('line.level', { x1: L, x2: split, y1: y(r.before), y2: y(r.before) }),
+    s('line.level.new', { x1: split, x2: W - R, y1: y(r.since), y2: y(r.since) }),
+  );
+  g.push(
+    s('line.budget', { x1: split, x2: split, y1: T - 8, y2: H - B }),
+    s(
+      'text.name',
+      { x: split + (split > W - 110 ? -7 : 7), y: T - 7, 'text-anchor': split > W - 110 ? 'end' : 'start' },
+      'The change',
+    ),
+  );
+  list.forEach((d, i) =>
+    g.push(
+      s(`circle.day${d.date >= from ? '.new' : ''}`, {
+        cx: x(i),
+        cy: y(d.value),
+        r: Math.min(4.5, Math.max(2.5, wide * 0.3)),
+      }),
+      hover(
+        s('rect', {
+          x: L + i * wide,
+          y: 0,
+          width: wide,
+          height: H - B,
+          fill: 'transparent',
+          class: 'pick',
+          onclick: () => pick(d.date),
+        }),
+        [day(d.date), `${format(d.value)} ${name}`, d.note, 'Click if the change started on this day'],
+      ),
+    ),
+  );
+  return s(
+    'svg.chart',
+    { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img', 'aria-label': box.title || null },
+    g,
+  );
+}

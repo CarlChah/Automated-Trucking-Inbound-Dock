@@ -204,7 +204,8 @@ export function nextSteps(c, { sample }) {
       },
       {
         title: 'Try it on one door for three months',
-        text: 'Write down two numbers before and after: staff hours a day, and trucks held past free time. Go on only if both get better, and the machine does its part. Where it stops being worth it is under "What could go wrong".',
+        text: 'Write down staff hours a day, and when each truck comes and leaves, some weeks before and after. Handoff then says if the change helped, or if it was chance. Where the machine stops being worth it is under "What could go wrong".',
+        act: 'trial',
       },
     );
   if (f.who === 'terminal')

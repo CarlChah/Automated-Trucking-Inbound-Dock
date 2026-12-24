@@ -27,6 +27,7 @@ import { hover, payback } from './charts.js';
 import { button, h, icon, put, saveFile } from './dom.js';
 import { handoffTerms, supplierRequest } from './papers.js';
 import { Sites } from './sites.js';
+import { Trial } from './trial.js';
 
 const TABS = [
   ['plan', 'The plan'],
@@ -34,6 +35,7 @@ const TABS = [
   ['risks', 'What could go wrong'],
   ['next', 'Next steps'],
   ['sites', 'Which site first?'],
+  ['trial', 'Did it work?'],
   ['figures', 'Every figure'],
 ];
 const LINES = {
@@ -51,6 +53,7 @@ export class Case {
     this.sims = new Map();
     this.now = {};
     this.several = new Sites({ app, page: this });
+    this.trial = new Trial({ app, page: this });
   }
 
   mount(tabs, body) {
@@ -62,7 +65,9 @@ export class Case {
     this.bar = h('i');
     this.line = h('div.progress.case-bar', this.bar);
     put(body, this.line, this.head, h('div.case-grid', this.side, this.main));
-    new ResizeObserver(() => (this.tab === 'sites' ? this.several.chart() : this.chart())).observe(this.main);
+    new ResizeObserver(() => ({ sites: this.several, trial: this.trial })[this.tab]?.chart() ?? this.chart()).observe(
+      this.main,
+    );
   }
 
   show(tab = this.tab) {
@@ -118,6 +123,11 @@ export class Case {
       return this.several.work();
     }
     this.several.stop();
+    if (this.tab === 'trial' && this.trial.enough) {
+      this.run = null;
+      this.line.classList.remove('on');
+      return;
+    }
     const app = this.app,
       cfg = app.config(),
       source = app.source(),
@@ -179,6 +189,12 @@ export class Case {
       this.main.classList.remove('old');
       put(this.head, ...this.several.head());
       this.several.draw(this.main);
+      return;
+    }
+    if (this.tab === 'trial') {
+      this.main.classList.remove('old');
+      put(this.head, ...this.trial.head());
+      this.trial.draw(this.main);
       return;
     }
     this.drawHead();
@@ -247,6 +263,7 @@ export class Case {
 
   // What the visitor decides: who is asking, how fast it goes, and where the site starts.
   drawSide() {
+    if (this.tab === 'trial' && this.trial.enough) return this.trial.side(this.side);
     const f = this.f,
       several = this.tab === 'sites', // each site has its own start
       cfg = this.app.config(),
@@ -661,6 +678,7 @@ export class Case {
         fleet: ['Fleet size', 'truck', () => app.answer('route')],
         supplier: ['Supplier request', 'download', () => this.paper('supplier')],
         terms: ['Handoff terms', 'download', () => this.paper('terms')],
+        trial: ['Did it work?', 'target', () => this.show('trial')],
       };
     put(
       this.main,
