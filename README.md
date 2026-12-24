@@ -131,7 +131,7 @@ The engine is a discrete-event simulation. It runs the day before, the day itsel
 | `build.js` | Bundles everything into the single file `index.html` |
 
 ```bash
-npm test        # hand-checked cases, queueing theory, plus hundreds of random sites checked for collisions, lost freight, double bookings and deadlocks
+npm test        # hand-checked cases, queueing theory, the main numbers in this README, and hundreds of random sites checked for collisions, lost freight and deadlocks
 npm run build   # writes index.html
 npm run format  # keeps the code tidy
 ```

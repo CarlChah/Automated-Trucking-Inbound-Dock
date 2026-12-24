@@ -75,7 +75,7 @@ const summary = (all, free) => ({
   held: (100 * all.filter(v => v > free).length) / all.length,
 });
 
-// Real and modelled times of the same trucks, and how far apart they are as a part of the average.
+// Real and modeled times of the same trucks, and how far apart they are as a part of the average.
 function compare(days, cfg) {
   const pairs = stays(days, cfg).flatMap((m, i) =>
       days[i].base.filter(t => t.fixedStay != null && m.has(t.id)).map(t => ({ ...t, model: m.get(t.id) })),

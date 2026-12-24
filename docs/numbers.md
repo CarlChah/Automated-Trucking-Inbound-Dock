@@ -4,7 +4,7 @@
 
 ## Four sites, the same trucks
 
-The same 40 trucks a day through four sites, averaged over ten simulated days with the default inputs:
+The same 40 trucks a day through four sites, averaged over ten simulated days with the default inputs. [A test](../test/docs.test.js) compares this table, the business case and the main numbers in the README with what the tool says today:
 
 | | Conventional site | First driverless lane | Driverless hub | Lights-out hub |
 |---|---:|---:|---:|---:|
@@ -12,7 +12,7 @@ The same 40 trucks a day through four sites, averaged over ten simulated days wi
 | Truck time on site | 96 min | 1 h 48 | 49 min | 44 min |
 | Trucks held past 2 h free time | 30% | 36% | 1% | 0% |
 | From truck gate to a leaving van | 2 h 51 | 2 h 35 | 2 h 51 | 3 h 05 |
-| Vans leaving on time | 89% | 88% | 95% | 93% |
+| Vans leaving on time | 89% | 88% | 96% | 93% |
 | Staff hours a day | 208 | 200 | 96 | 20 |
 | Cost a day | $9,190 | $9,250 | $6,800 | $4,620 |
 
@@ -75,7 +75,7 @@ Every one of them can be changed in the tool.
 - A robot arm or a person connects every trailer at the first try, in 3 to 4 minutes. A person also needs 2 minutes to walk there.
 - Freight going out stands ready behind the doors. Bringing it there from storage is not simulated.
 - Detention is charged the same way for driverless trucks as for trucks with a driver.
-- Sorting is modelled as a flow of pallets, not parcel by parcel.
+- Sorting is modeled as a flow of pallets, not parcel by parcel.
 - A carrier may not agree to another booking time, and a store may need its freight in the morning. Handoff does not know either.
 - People may not agree to other hours either, and a late shift may cost more. Handoff pays the same wage at any hour. Only unloading crews get their own hours. Forklift drivers and sorters stay on the whole shift. The five-year plan only looks at how many crews come early and how many late.
 - "Plan one day" counts how often a truck stays too long in 24 simulated versions of the day. The calls are found on other versions than the ones that are shown. It is as good as the site in Set up, so match that to your own times first. It has not been compared with a real site's day.

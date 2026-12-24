@@ -143,7 +143,7 @@ export async function planTrial(steps, at, free, { days = 24, pause = async () =
       ...Object.fromEntries(
         ['turn', 'held'].map(key => {
           const { by, sd } = fit(both, key);
-          return [key, { ...of(key), by, need: 2 * daysFor(by, sd) }]; // twice, because real days differ more than modelled ones
+          return [key, { ...of(key), by, need: 2 * daysFor(by, sd) }]; // twice, because real days differ more than modeled ones
         }),
       ),
       hours: of('hours'),
