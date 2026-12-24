@@ -6,8 +6,10 @@ import {
   big,
   brief,
   curve,
+  firstThing,
   headroom,
   heldIn,
+  matchWords,
   nextSteps,
   optionTable,
   pacing,
@@ -84,6 +86,11 @@ export class Case {
     this.set({});
   }
 
+  // Figures from a link somebody sent.
+  load(figures) {
+    this.f = figures;
+  }
+
   set(change, again = true) {
     Object.assign(this.f, change);
     this.f = cleanFigures(this.f);
@@ -153,6 +160,7 @@ export class Case {
     this.main.dataset.tab = this.tab;
     this.main.classList.toggle('old', !this.ready && !!this.stale && this.tab !== 'figures');
     const c = this.ready ?? this.stale;
+    this.drawToday(this.now);
     if (this.tab === 'figures') {
       if (this.main.querySelector('.figures') && this.main.contains(document.activeElement)) return; // somebody is typing
       this.figures();
@@ -197,13 +205,14 @@ export class Case {
 
   save() {
     const app = this.app,
-      own = app.source();
+      own = app.source() && !app.madeUp();
     saveFile(
       'handoff-business-case.html',
       brief(this.ready, {
         site: app.name(),
-        source: own ? 'from uploaded data' : 'sample data',
+        source: own ? 'from uploaded data' : app.source() ? 'from a made-up week' : 'sample data',
         sample: !own,
+        match: this.ready.mine ? app.matched() : null,
         cfg: this.ready.cfg,
         date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
       }),
@@ -282,7 +291,19 @@ export class Case {
         f.start === 'auto' ? (automated(cfg) ? 'staffed' : 'mine') : f.start,
         start => redo({ start }),
       ),
+      (this.today = h('div.today')),
       h('div.knobs', this.knob('growth'), this.knob('pace')),
+    );
+  }
+
+  // Two things to know about the site it starts from: how well it fits the file, and what to do before buying anything.
+  drawToday(c) {
+    const match = c.mine && this.app.matched(),
+      first = c.asIs && firstThing(c);
+    put(
+      this.today,
+      match ? h('p.note', matchWords(match).short) : null,
+      first ? h('p.note', h('b', `${first.title}. `), 'The plan starts from there. See the next steps.') : null,
     );
   }
 
@@ -377,12 +398,6 @@ export class Case {
           );
         }),
       ),
-      c.free
-        ? h(
-            'p.note',
-            `Before you buy anything: this site can do today's work with fewer people, which saves ${big(c.free.before.run.total - c.free.after.run.total)} a year. The plan starts from there, so robots do not get the credit for it.`,
-          )
-        : null,
     );
     this.chart();
   }
@@ -541,7 +556,7 @@ export class Case {
       this.main,
       h(
         'ol.next',
-        nextSteps(c, { sample: !app.source() }).map((s, i) =>
+        nextSteps(c, { sample: !app.source() || app.madeUp() }).map((s, i) =>
           h(
             'li',
             h('i', String(i + 1)),

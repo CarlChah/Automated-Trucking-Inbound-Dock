@@ -57,6 +57,26 @@ export const FIELDS = [
     ],
   },
   {
+    key: 'left',
+    label: 'Departure',
+    example: '09:41',
+    what: 'When the truck left the site. With the actual arrival, the model is checked against your real times.',
+    names: [
+      'departure',
+      'departed',
+      'actual departure',
+      'departure time',
+      'left',
+      'gate out',
+      'check out',
+      'check-out',
+      'checkout',
+      'check out time',
+      'time out',
+      'released',
+    ],
+  },
+  {
     key: 'id',
     label: 'Truck or load ID',
     example: 'PO-10482',
@@ -291,8 +311,10 @@ export function buildDays({ headers, rows, line }, map) {
     if (!date) undated++;
     const day = byDay.get(date ?? '') ?? byDay.set(date ?? '', new Map()).get(date ?? ''),
       id = blank(get(r, 'id')) ? null : String(get(r, 'id')).trim();
-    const was = id && day.get(id);
+    const was = id && day.get(id),
+      left = blank(get(r, 'left')) ? null : readTime(get(r, 'left'));
     if (was) {
+      if (left != null && was.left != null) was.left = left; // the last line of a truck is the one it left with
       was.pallets += pallets;
       was.appt = Math.min(was.appt, appt);
       joined++;
@@ -317,6 +339,7 @@ export function buildDays({ headers, rows, line }, map) {
             : null;
     if (
       (!blank(get(r, 'arrived')) && arrived == null) ||
+      (!blank(get(r, 'left')) && left == null) ||
       (dl && fixedDriverless == null) ||
       (md && !fixedMode) ||
       (ty && !fixedType)
@@ -329,6 +352,7 @@ export function buildDays({ headers, rows, line }, map) {
       appt,
       pallets,
       arrived,
+      left,
       fixedDriverless,
       fixedMode,
       fixedType,
@@ -350,8 +374,9 @@ export function buildDays({ headers, rows, line }, map) {
           let late = t.arrived == null ? null : t.arrived - t.appt;
           if (late > 720) late -= 1440;
           else if (late < -720) late += 1440; // across midnight
-          const { arrived, ...rest } = t;
-          return { ...rest, pallets: Math.min(30, p), fixedOffset: late };
+          const { arrived, left, ...rest } = t,
+            stay = arrived == null || left == null ? null : (left - arrived + 1440) % 1440; // also across midnight
+          return { ...rest, pallets: Math.min(30, p), fixedOffset: late, ...(stay ? { fixedStay: stay } : {}) };
         })
         .sort((a, b) => a.appt - b.appt);
       return { date: date || null, trucks, pallets: trucks.reduce((a, t) => a + t.pallets, 0) };
@@ -368,6 +393,8 @@ export function buildDays({ headers, rows, line }, map) {
         ? '1 truck had more than 30 pallets and was counted as 30, a full 53 ft trailer.'
         : `${capped} trucks had more than 30 pallets and were counted as 30, a full 53 ft trailer.`,
     );
+  if (map.left != null && map.arrived == null)
+    notes.push('Departures are only used together with the actual arrival. Choose that column too.');
   if (badExtra)
     notes.push(
       `${badExtra} ${badExtra === 1 ? 'row' : 'rows'} had an optional value that could not be read, so it was ignored.`,
@@ -402,6 +429,7 @@ const sampleRows = days =>
       date,
       clock(t.appt),
       clock((Math.round(t.arrive ?? t.appt) + 1440) % 1440),
+      t.left == null ? '' : clock((Math.round(t.left) + 1440) % 1440),
       t.pallets,
       { dry: 'dry', reefer: 'refrigerated', floor: 'floor-loaded' }[t.type],
       t.mode,
@@ -414,6 +442,7 @@ const HEAD = [
   'Date',
   'Appointment',
   'Actual arrival',
+  'Departure',
   'Pallets',
   'Trailer type',
   'Live or drop',
@@ -421,7 +450,7 @@ const HEAD = [
 ];
 export const templateXlsx = days =>
   writeXlsx([
-    { name: 'Receiving', headers: HEAD, widths: [18, 24, 13, 14, 15, 10, 14, 14, 12], rows: sampleRows(days) },
+    { name: 'Receiving', headers: HEAD, widths: [18, 24, 13, 14, 15, 12, 10, 14, 14, 12], rows: sampleRows(days) },
     {
       name: 'What to enter',
       headers: ['Column', 'Needed?', 'What to enter', 'Example'],

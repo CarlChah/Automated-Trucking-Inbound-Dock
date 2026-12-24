@@ -1,15 +1,17 @@
 // Ties the page together: settings, the running day, the 3D view and the panels around it.
 import { problems, nextMoves } from '../advisor.js';
 import { DAY, DEFAULTS, EVENTS, FLEETS, FREIGHT, SECURITY, SETUPS, WEATHER, cleanConfig } from '../config.js';
+import { packFigures, unpackFigures } from '../figures.js';
 import { DemoFleet } from '../link/fleet.js';
 import { resizeDay, sampleDay } from '../schedule.js';
 import { average, buildDay } from '../score.js';
+import { canMatch, matchSite, withTimes } from '../match.js';
 import { DockSim } from '../sim.js';
 import { clock } from '../time.js';
 import { Pace, density } from '../view/pace.js';
 import { VIEWS, createScene } from '../view/scene.js';
 import { CARDS, Dash, stateOf } from './dash.js';
-import { dataDialog, dialog, linkDialog, messageDialog, shareDialog } from './dialogs.js';
+import { dataDialog, dialog, linkDialog, matchDialog, messageDialog, shareDialog } from './dialogs.js';
 import { $, button, h, icon, minutes, money, percent, put, store, toast } from './dom.js';
 import { Case } from './case.js';
 import { Improve } from './improve.js';
@@ -452,13 +454,15 @@ function openData() {
   dataDialog({
     data: state.data,
     sample: () => [
-      { date: '2026-11-16', trucks: buildDay(sampleDay(1, 20), state.cfg, 1) },
-      { date: '2026-11-17', trucks: buildDay(sampleDay(2, 26), state.cfg, 2) },
+      { date: '2026-11-16', trucks: withTimes(buildDay(sampleDay(1, 20), state.cfg, 1), state.cfg) },
+      { date: '2026-11-17', trucks: withTimes(buildDay(sampleDay(2, 26), state.cfg, 2), state.cfg) },
     ],
+    cfg: () => state.cfg,
     use: d => {
       state.data = d;
       toast(`Your data is loaded: ${d.day.trucks.length} trucks.`, 'good');
       reload();
+      if (canMatch(d.days)) openMatch();
     },
     clear: () => {
       state.data = null;
@@ -466,6 +470,35 @@ function openData() {
     },
   });
 }
+
+// The site as it is today, found from the times in the client's file.
+function openMatch() {
+  let last = performance.now();
+  matchDialog({
+    find: onStep =>
+      matchSite(state.data.days, state.cfg, {
+        onStep,
+        pause: async () => {
+          if (performance.now() - last < 28) return;
+          await new Promise(r => setTimeout(r));
+          last = performance.now();
+        },
+      }),
+    use: (m, next) => {
+      const { site, ...rest } = m;
+      state.data.match = rest;
+      worth.set({ start: 'mine' }, false);
+      apply(site, true);
+      if (next) mode(next);
+      else toast('This is your site today. Change it, or watch it run.', 'good');
+    },
+  });
+}
+// How well the model fits the file, as long as nothing it found was changed.
+const matched = () => {
+  const m = state.data?.match;
+  return m?.found && Object.entries(m.found).every(([k, v]) => state.cfg[k] === v) ? m : null;
+};
 
 function picture() {
   // the site at noon, for the report
@@ -490,19 +523,25 @@ function reload() {
 }
 
 function share() {
-  const code = String(new URLSearchParams(Object.entries(state.cfg).filter(([k, v]) => v !== DEFAULTS[k]))),
+  const parts = Object.entries(state.cfg).filter(([k, v]) => v !== DEFAULTS[k]),
+    code = String(new URLSearchParams(state.mode === 'case' ? [...parts, ['case', packFigures(worth.f)]] : parts)),
     url = framed ? null : `${location.href.split('#')[0]}#${code}`;
   if (url) history.replaceState(null, '', url);
   shareDialog({
     code: code || 'share=0',
     url,
+    figures: state.mode === 'case',
     open: text => {
       const found = Object.fromEntries(new URLSearchParams(text.trim().replace(/^.*#/, '')));
-      if (!Object.keys(found).some(k => k in DEFAULTS)) return false;
+      if (!Object.keys(found).some(k => k in DEFAULTS || k === 'case')) return false;
       state.cfg = cleanConfig(found);
       store.set('cfg', state.cfg);
       history.replaceState(null, '', location.pathname + location.search);
-      reload();
+      if (found.case) worth.load(unpackFigures(found.case));
+      if (found.case && state.mode !== 'case') {
+        reload();
+        mode('case');
+      } else reload();
       return true;
     },
   });
@@ -1162,6 +1201,8 @@ const app = {
   source: () =>
     state.data ? `${state.data.name}|${state.data.day.date}|${state.data.pick}|${state.data.day.trucks.length}` : '',
   picture,
+  matched,
+  madeUp: () => !!state.data?.madeUp,
   openData,
   openLink: linkDialog,
   checksInUse: () => SECURITY[state.cfg.security].checks,
@@ -1176,6 +1217,8 @@ const setup = new Setup({
   change,
   hasData: () => state.data?.name ?? null,
   openData,
+  // null when the file does not say when trucks left
+  match: () => (state.data && canMatch(state.data.days) ? { on: !!matched(), open: openMatch } : null),
   livery: {
     get value() {
       return state.livery;
@@ -1364,6 +1407,7 @@ function resize() {
 const saved =
   location.hash.length > 1 ? Object.fromEntries(new URLSearchParams(location.hash.slice(1))) : store.get('cfg');
 if (saved) state.cfg = cleanConfig(saved);
+if (typeof saved?.case === 'string') worth.load(unpackFigures(saved.case));
 if (/^#[0-9a-f]{6}$/i.test(store.get('livery'))) state.livery = store.get('livery');
 state.goal = Object.hasOwn(QUESTIONS, String(store.get('goal'))) ? store.get('goal') : null;
 try {
@@ -1508,6 +1552,7 @@ new ResizeObserver(resize).observe($('stage'));
 resize();
 refresh(true);
 requestAnimationFrame(loop);
+if (typeof saved?.case === 'string') mode('case'); // a link to a business case opens there
 function restore(old) {
   // puts a visitor back where they were, after the page was replaced by a newer version
   state.cfg = cleanConfig(old.cfg);

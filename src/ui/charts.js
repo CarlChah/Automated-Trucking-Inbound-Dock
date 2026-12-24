@@ -281,6 +281,56 @@ export function strip(values, { target, format, better = 'low' }) {
 
 // Money back since today, next to a base line. Purchases are paid when a year starts, so the lines drop there.
 // lines: [{ name, color, points: [[year, $]], main }]. columns under it can line up with PAYBACK.left and PAYBACK.right
+// How two groups are spread, as pairs of bars. each: { name, color, values in % }, step: minutes in one pair
+export function spread(box, step, groups) {
+  const { W, H } = frame(box, 150),
+    L = 34,
+    B = 20,
+    T = 8,
+    n = groups[0].values.length,
+    top = Math.max(...groups.flatMap(g => g.values)) * 1.06,
+    every = [5, 10, 20, 25, 50].find(v => top / v <= 4.5) ?? 50,
+    w = (W - L) / n,
+    bar = Math.min(26, (w - 8) / groups.length),
+    y = v => T + (1 - v / top) * (H - B - T),
+    time = m =>
+      m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} h` : `${m / 60} h`,
+    g = [];
+  for (let v = 0; v <= top; v += every)
+    g.push(
+      s(v ? 'line.grid' : 'line.base', { x1: L, x2: W, y1: y(v), y2: y(v) }),
+      s('text.axis', { x: L - 6, y: y(v) + 3.5, 'text-anchor': 'end' }, `${v}%`),
+    );
+  for (let i = 0; i < n; i++) {
+    const x = L + i * w + (w - bar * groups.length - 2) / 2,
+      marks = groups.map((q, k) =>
+        q.values[i] > 0
+          ? s('rect', {
+              x: x + k * (bar + 2),
+              y: y(q.values[i]),
+              width: bar,
+              height: Math.max(1.5, y(0) - y(q.values[i])),
+              rx: Math.min(3, bar / 3),
+              fill: q.color,
+            })
+          : null,
+      );
+    g.push(
+      hover(s('g', s('rect', { x: L + i * w, y: 0, width: w, height: H - B, fill: 'transparent' }), marks), [
+        i < n - 1 ? `${time(i * step)} to ${time((i + 1) * step)} on site` : `More than ${time(i * step)} on site`,
+        ...groups.map(q => `${q.name}: ${Math.round(q.values[i])}% of trucks`),
+      ]),
+    );
+    if (w > 44 || i % 2 === 0)
+      g.push(s('text.axis', { x: L + i * w, y: H - 4, 'text-anchor': 'middle' }, i ? time(i * step) : ''));
+  }
+  return s(
+    'svg.chart',
+    { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img', 'aria-label': box.title || null },
+    g,
+  );
+}
+
 export const PAYBACK = { left: 58, right: 132 };
 export function payback(box, series, { years, base, back, format }) {
   const { W, H } = frame(box, 170),
