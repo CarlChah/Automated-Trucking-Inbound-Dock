@@ -8,8 +8,14 @@ import {
   SECURITY,
   SETUPS,
   WAVES,
+  TEAM,
   WEATHER,
+  atOnce,
   clampSetting,
+  rosterOf,
+  since,
+  startsAt,
+  wholeShift,
 } from '../config.js';
 import { QUESTIONS, STYLES } from '../answers.js';
 import { handsOff } from '../advisor.js';
@@ -177,7 +183,8 @@ export class Setup {
         const x = clampSetting(key, Math.round(n / step) * step);
         slide.value = x;
         paint(x);
-        this.change({ [key]: x }, focus);
+        this.change({ [key]: x, ...this.along(key, x) }, focus);
+        if (['crews', 'shiftStart', 'shiftHours'].includes(key)) this.showCrews?.(key);
       },
       paint = x => {
         out.textContent = format ? format(x) : String(x);
@@ -206,6 +213,88 @@ export class Setup {
       h('div.val', nudge(-1), out, nudge(1)),
       slide,
     );
+  }
+
+  // Crews with their own hours move along with the first shift.
+  along(key, x) {
+    const c = this.cfg(),
+      starts = key === 'shiftStart' && rosterOf(c);
+    return starts ? { roster: starts.map(h => (h - c.shiftStart + x + 24) % 24).join() } : {};
+  }
+
+  // One number of crews for the whole shift, or how many start at each hour. → the box and the switch between the two
+  crewPlan() {
+    const box = h('div.crewplan'),
+      side = h('div'), // where the switch is when every crew works the whole shift
+      say = h => `${hour(h)} to ${hour(h + TEAM / 60)}`,
+      use = starts => {
+        this.change(starts ? startsAt(this.cfg(), starts) : { roster: '' }, 'inside');
+        this.showCrews();
+      },
+      nudge = (text, label, starts) =>
+        h('button.nudge', { type: 'button', 'aria-label': label, disabled: !starts, onclick: () => use(starts) }, text),
+      flip = () => {
+        const c = this.cfg(),
+          on = !!rosterOf(c),
+          off = !c.crews || c.shiftHours * 60 <= TEAM;
+        return h(
+          `button.switch${off ? '.off' : ''}`,
+          {
+            type: 'button',
+            role: 'switch',
+            'aria-checked': String(on),
+            disabled: off,
+            title: off ? 'Needs crews and more than one shift of eight hours' : null,
+            onclick: () => use(on ? null : wholeShift(c)),
+          },
+          h('i'),
+          h('span', h('b', 'Crews start at different times'), h('small', 'Each works eight hours')),
+        );
+      };
+    this.showCrews = key => {
+      put(side, rosterOf(this.cfg()) ? null : flip());
+      if (key === 'crews') return; // the slider is in the visitor's hand
+      const c = this.cfg(),
+        starts = rosterOf(c);
+      box.classList.toggle('on', !!starts);
+      if (!starts) return put(box, this.dial('crews'));
+      const held = [...box.querySelectorAll('button')].indexOf(document.activeElement);
+      const hours = [...new Set(starts)],
+        room = c.shiftHours === 24 ? 23 : c.shiftHours - TEAM / 60,
+        free = Array.from({ length: room + 1 }, (_, i) => (c.shiftStart + i) % 24).filter(h => !hours.includes(h)),
+        middle = free[free.length >> 1],
+        fits = list => (list.length && atOnce(list) <= RANGES.crews[1] ? list : null),
+        // the next hour that no other crew starts at
+        move = (h, by) => {
+          const from = since(h, c.shiftStart),
+            to = free
+              .filter(x => (since(x, c.shiftStart) - from) * by > 0)
+              .sort((a, b) => by * (since(a, c.shiftStart) - since(b, c.shiftStart)))[0];
+          return to == null ? null : fits(starts.map(x => (x === h ? to : x)));
+        };
+      put(
+        box,
+        flip(),
+        hours.map(at => {
+          const n = starts.filter(x => x === at).length;
+          return h(
+            'div.crewrow',
+            nudge('‹', `${say(at)}: start earlier`, move(at, -1)),
+            h('span', say(at)),
+            nudge('›', `${say(at)}: start later`, move(at, 1)),
+            nudge('−', `${say(at)}: one crew less`, fits(starts.toSpliced(starts.indexOf(at), 1))),
+            h('output', String(n)),
+            nudge('+', `${say(at)}: one crew more`, fits([...starts, at])),
+          );
+        }),
+        middle != null && hours.length < 4 && fits([...starts, middle])
+          ? h('button.link', { type: 'button', onclick: () => use([...starts, middle]) }, 'Add a start')
+          : null,
+      );
+      box.querySelectorAll('button')[held]?.focus(); // so that a key can be pressed again
+    };
+    this.showCrews();
+    return [box, side];
   }
 
   locked(key) {
@@ -640,15 +729,17 @@ export class Setup {
   }
 
   team() {
+    const [plan, starts] = this.crewPlan();
     return [
       this.group('Robots, all 24 hours', this.dial('robots'), this.dial('caseRobots'), this.dial('carts')),
       this.group(
         'People, on shift',
-        this.dial('crews'),
+        plan,
         this.dial('lifts'),
         this.dial('shiftHours'),
         this.dial('shiftStart'),
         this.toggle('breaks', 'Breaks', 'Two short ones and a meal every 8 hours'),
+        starts,
       ),
       this.group(
         'Who gets the next door',
@@ -766,6 +857,7 @@ export class Setup {
       ),
     );
     this.parts.clear();
+    this.showCrews = null;
     this.body.className = `deck-body groups step-${this.step === 'ask' ? 'start' : this.step}`;
     put(this.body, ...[this[this.step]()].flat());
     if (at) document.getElementById(at)?.focus();

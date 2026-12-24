@@ -1,5 +1,5 @@
 // The live dashboard: a few numbers the user picks, and one panel beside them. Nothing here needs scrolling past the dock.
-import { CASES, CHECKS, DAY } from '../config.js';
+import { CASES, CHECKS, DAY, crewsAt } from '../config.js';
 import { clock } from '../time.js';
 import { doorPlan, hourLoad, hover, spark } from './charts.js';
 import { button, count, h, icon, put, minutes, money, percent } from './dom.js';
@@ -612,7 +612,7 @@ export class Dash {
       speed = (p, box) => (p || box ? 1 / ((1 - loose) / (p || 1e9) + (loose * CASES) / (box || 1e9)) : 0) || 0;
     for (let i = 0; i < 24; i++)
       able[i] =
-        (sim.onShift(i * 60 + 1) ? c.crews * speed(c.rate, c.caseRate) * 0.85 : 0) +
+        crewsAt(c)[i] * speed(c.rate, c.caseRate) * 0.85 +
         c.robots * c.robotRate * 0.85 +
         ((c.caseRobots * c.caseRobotRate) / CASES) * 0.85;
     const worst = parts.slice(0, 3).sort((a, b) => st[b[0]] - st[a[0]])[0],

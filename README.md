@@ -36,7 +36,7 @@ They are made up, and typical. You find them under **Start from**.
 
 | | The problem | What Handoff finds |
 |---|---|---|
-| **A grocer** with 52 trucks a day, most of them cold | One truck in three is held past two hours, and the carriers send the bill | Another time for 10 trucks a day, one crew more and one sorter less take it to 7%, and save $460 a day. Nothing is bought |
+| **A grocer** with 52 trucks a day, most of them cold | One truck in three is held past two hours, and the carriers send the bill | Another time for 10 trucks a day, one sorter less, and six crews early and four late in place of five all day take it to 8%, and save $970 a day. Nothing is bought |
 | **A trucking company** with 26 of its own trucks a day on a 280-mile route | Drivers have to rest, and an hour at the site is an hour off the road | 15 driverless trucks do the work of 25, if the site lets them go quickly. Getting it ready takes $2.3M and pays back in 1.7 years |
 | **A terminal operator** that handles 40 trucks a day for others | Driverless fleets ask for a price, and nobody knows what a truck costs | $235 a truck today. $141 pays for staff, fees and the whole plan |
 

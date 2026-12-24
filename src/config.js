@@ -45,6 +45,7 @@ export const DEFAULTS = {
   sortRobotRate: 18, // pallets an hour, one robot
   // people and robots
   crews: 4,
+  roster: '', // when each crew starts, such as 6,6,10,14, for eight hours each. Empty: all of them on the whole shift
   shiftStart: 6,
   shiftHours: 16,
   breaks: true, // 15 + 30 + 15 min in every 8 hours, half the crews at a time
@@ -194,6 +195,7 @@ const STAFFED = {
   robots: 0,
   caseRobots: 0,
   crews: 4,
+  roster: '',
   lifts: 3,
   carts: 0,
   sorters: 4,
@@ -386,6 +388,40 @@ export const clampSetting = (key, v) => {
   return Number.isFinite(+v) ? Math.min(r[1], Math.max(r[0], +v)) : DEFAULTS[key];
 };
 
+// The hours at which crews start, when they do not all work the whole shift. It only holds as long as it fits the rest:
+// as many crews at once as the set-up says, and all of them inside the shift. After any other change everyone works the shift again.
+export const TEAM = 480; // minutes
+export const since = (h, from) => (((h - from) % 24) + 24) % 24;
+export const atOnce = starts => Math.max(...starts.map(h => starts.filter(s => since(h, s) < TEAM / 60).length));
+export function rosterOf({ roster, crews, shiftStart, shiftHours }) {
+  if (!roster) return null;
+  const starts = roster.split(',').map(Number),
+    inside = shiftHours === 24 || starts.every(h => since(h, shiftStart) <= shiftHours - TEAM / 60);
+  return inside && atOnce(starts) === crews ? starts : null;
+}
+// The whole shift as teams of eight hours: where changing it begins.
+export const wholeShift = ({ crews, shiftStart, shiftHours }) =>
+  Array.from({ length: (shiftHours * 60) / TEAM }, (_, i) =>
+    Array(crews).fill((shiftStart + (i * TEAM) / 60) % 24),
+  ).flat();
+// The settings that give crews these starts.
+export const startsAt = (cfg, starts) => ({
+  crews: atOnce(starts),
+  roster: [...starts].sort((a, b) => since(a, cfg.shiftStart) - since(b, cfg.shiftStart)).join(),
+});
+// How many crews are at work in each hour of the day.
+export function crewsAt(cfg) {
+  const starts = rosterOf(cfg);
+  return Array.from({ length: 24 }, (_, h) =>
+    starts
+      ? starts.filter(s => since(h, s) < TEAM / 60).length
+      : since(h, cfg.shiftStart) < cfg.shiftHours
+        ? cfg.crews
+        : 0,
+  );
+}
+const ROSTER = /^([01]?\d|2[0-3])(,([01]?\d|2[0-3])){0,29}$/;
+
 // A full, valid configuration from anything: saved settings, a shared link, or a partial set.
 export function cleanConfig(raw = {}) {
   const options = {
@@ -398,12 +434,14 @@ export function cleanConfig(raw = {}) {
     weather: Object.keys(WEATHER),
     security: Object.keys(SECURITY),
   };
-  return Object.fromEntries(
+  const cfg = Object.fromEntries(
     Object.entries(DEFAULTS).map(([key, base]) => {
       const v = raw[key];
       if (v == null) return [key, base];
+      if (key === 'roster') return [key, typeof v === 'string' && ROSTER.test(v) ? v : base];
       if (options[key]) return [key, options[key].includes(v) ? v : base];
       return [key, typeof base === 'boolean' ? v === true || v === 'true' : clampSetting(key, v)];
     }),
   );
+  return rosterOf(cfg) ? cfg : { ...cfg, roster: '' };
 }

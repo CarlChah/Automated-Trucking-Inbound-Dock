@@ -116,11 +116,12 @@ test('the free fixes help the conventional site and buy nothing', async () => {
     'vanBays',
   ])
     assert.equal(r.both.cfg[k], today[k]);
+  const changed = Object.keys(today).filter(k => r.both.cfg[k] !== today[k]);
+  assert.deepEqual(Object.keys(r.set).sort(), [...changed].sort());
+  // how many crews is part of when they start
   assert.deepEqual(
     r.steps.map(s => s.key).sort(),
-    Object.keys(today)
-      .filter(k => r.both.cfg[k] !== today[k])
-      .sort(),
+    changed.filter(k => k !== 'crews' || !changed.includes('roster')).sort(),
   );
   for (const s of [r.title, r.text, ...r.steps.flatMap(x => [x.text, x.more ?? 'fine'])])
     assert.doesNotMatch(s, /undefined|NaN|null|Infinity|\.\.|  /, s);

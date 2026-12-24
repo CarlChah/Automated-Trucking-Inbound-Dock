@@ -1458,6 +1458,32 @@ body:is([data-mode='improve'], [data-mode='case']) {
 .dial.off {
   opacity: 0.45;
 }
+.crewplan.on {
+  grid-row: span 2;
+  display: grid;
+  gap: 5px;
+  align-content: start;
+}
+.crewplan .switch {
+  width: auto;
+}
+.crewplan .link {
+  justify-self: start;
+}
+.crewrow {
+  display: grid;
+  grid-template-columns: 28px 104px 28px 44px 34px 28px;
+  align-items: center;
+  text-align: center;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.crewrow .nudge:nth-of-type(3) {
+  justify-self: end;
+}
+.crewrow output {
+  font: 600 19px/1.15 var(--display);
+}
 .tiles {
   display: grid;
   gap: 7px;
@@ -1769,6 +1795,24 @@ body:is([data-mode='improve'], [data-mode='case']) {
   stroke: var(--warn);
   stroke-dasharray: 3 2.5;
   box-shadow: inset 0 0 0 1.5px var(--warn);
+}
+.crewbox:not(:empty) {
+  margin-top: 14px;
+}
+.crewday .here {
+  fill: var(--glow);
+  opacity: 0.75;
+}
+.crewday .was {
+  fill: none;
+  stroke: var(--ink2);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+.k.was::before {
+  height: 0;
+  border-top: 2px dashed var(--ink2);
+  border-radius: 0;
 }
 .bookings .manned {
   fill: rgba(255, 255, 255, 0.035);
@@ -3669,6 +3713,7 @@ pre.wrap {
     grid: auto/repeat(2, minmax(0, 1fr));
   }
   .items > .tiles,
+  .items > .crewplan.on,
   .items > .switch,
   .items > .note {
     grid-column: 1/-1;
