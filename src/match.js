@@ -23,6 +23,9 @@ const clamp = (key, v) => Math.min(RANGES[key][1], Math.max(RANGES[key][0], v));
 export const timed = days => days.flatMap(d => d.trucks).filter(t => t.fixedStay != null);
 export const canMatch = days => timed(days).length >= MIN_TRUCKS;
 
+// People a file says nothing about, because the trucks are gone before their work shows.
+export const UNSEEN = ['lifts', 'sorters'];
+
 // When the building works, from the times trucks left it.
 function shiftOf(trucks) {
   const outs = trucks.map(t => (t.appt + (t.fixedOffset ?? 0) + t.fixedStay + 2880) % 1440),
@@ -121,7 +124,10 @@ async function search(days, cfg, { onStep = () => {}, pause = async () => {} } =
         : learn,
     trucks = timed(days),
     knownModes = trucks.every(t => t.fixedMode != null);
-  const start = { ...staffedSite(cfg, learn), share: 0, ...shiftOf(trucks) },
+  const plain = staffedSite(cfg, learn),
+    ample = key => clamp(key, Math.ceil(plain[key] * 1.5) + 1),
+    // more than enough people behind the crews, so that they do not hide how fast the crews are
+    start = { ...plain, lifts: ample('lifts'), sorters: ample('sorters'), share: 0, ...shiftOf(trucks) },
     seen = new Map();
   let steps = 0;
   const look = async set => {
@@ -129,7 +135,8 @@ async function search(days, cfg, { onStep = () => {}, pause = async () => {} } =
       id = JSON.stringify(set);
     if (!seen.has(id)) {
       // the gate hardly shows in the times, so it only moves away from the usual one for a clearly better fit
-      const usual = 0.004 * Math.abs((set.gateManual ?? start.gateManual) - start.gateManual);
+      // and of two teams that fit the same, the smaller one is taken
+      const usual = 0.004 * Math.abs((set.gateManual ?? start.gateManual) - start.gateManual) + 0.006 * site.crews;
       seen.set(id, { set, off: compare(learn, site).off + usual });
       if (onStep(1 - Math.exp(-++steps / 55)) === false) throw STOP;
       await pause();
@@ -169,7 +176,15 @@ async function search(days, cfg, { onStep = () => {}, pause = async () => {} } =
           }
         }
   }
-  const site = { ...start, ...best.set },
+  // no more forklift drivers and sorters than these times need
+  for (const key of UNSEEN)
+    for (let n = start[key] - 1; n >= 1; n--) {
+      const r = await look({ ...best.set, [key]: n });
+      if (r.off > best.off + 0.004) break;
+      best = { ...r, off: Math.min(r.off, best.off) };
+    }
+  const { lifts = start.lifts, sorters = start.sorters, ...found } = best.set,
+    site = { ...start, ...found, lifts, sorters },
     { pairs, off } = compare(check, site),
     order = sameOrder(pairs),
     real = pairs.map(t => t.fixedStay),
@@ -184,7 +199,7 @@ async function search(days, cfg, { onStep = () => {}, pause = async () => {} } =
     };
   return {
     site,
-    found: { ...best.set, shiftStart: site.shiftStart, shiftHours: site.shiftHours },
+    found: { ...found, shiftStart: site.shiftStart, shiftHours: site.shiftHours },
     n: pairs.length,
     days: check.length,
     apart: all.length > 1, // checked on other days than those it was found on
@@ -206,7 +221,39 @@ export const withTimes = (trucks, cfg) => {
   return trucks.map(t => ({ ...t, left: left.get(t.id) }));
 };
 
-// One week at a site with three crews, a slow gate and a busy morning. The times come from the model, with everyday noise on top.
+// Rows of a receiving file for these days. The times come from the model of this site, with everyday noise on top.
+export const rowsOf = (days, site, R) =>
+  days.flatMap(d =>
+    withTimes(buildDay(d.base, site, d.seed), site)
+      .filter(u => u.left != null)
+      .map(u => {
+        const stay = Math.max(8, (u.left - u.arrive) * (0.9 + R() * 0.2) + (R() - 0.5) * 8);
+        return [
+          `${d.date.slice(-2)}-${u.id.slice(3)}`,
+          u.carrier,
+          d.date,
+          clock(u.appt),
+          clock((Math.round(u.arrive) + 1440) % 1440),
+          clock((Math.round(u.arrive + stay) + 1440) % 1440),
+          String(u.pallets),
+          { dry: 'dry', reefer: 'refrigerated', floor: 'floor-loaded' }[u.type],
+          u.mode,
+        ];
+      }),
+  );
+export const ROW_HEAD = [
+  'Truck or load ID',
+  'Carrier',
+  'Date',
+  'Appointment',
+  'Actual arrival',
+  'Departure',
+  'Pallets',
+  'Trailer type',
+  'Live or drop',
+];
+
+// One week at a site with four crews, a slow gate and a busy morning.
 export function sampleWeek(cfg) {
   const R = rng(404),
     days = ['2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20'].map((date, i) => ({
@@ -224,39 +271,5 @@ export function sampleWeek(cfg) {
       shiftStart: 6,
       shiftHours: 16,
     };
-  const rows = days.flatMap(d => {
-    return withTimes(buildDay(d.base, site, d.seed), site)
-      .filter(u => u.left != null)
-      .map(u => {
-        const stay = Math.max(8, (u.left - u.arrive) * (0.9 + R() * 0.2) + (R() - 0.5) * 8);
-        return [
-          `${d.date.slice(-2)}-${u.id.slice(3)}`,
-          u.carrier,
-          d.date,
-          clock(u.appt),
-          clock((Math.round(u.arrive) + 1440) % 1440),
-          clock((Math.round(u.arrive + stay) + 1440) % 1440),
-          String(u.pallets),
-          { dry: 'dry', reefer: 'refrigerated', floor: 'floor-loaded' }[u.type],
-          u.mode,
-        ];
-      });
-  });
-  return {
-    name: 'sample-week.csv',
-    madeUp: true,
-    headers: [
-      'Truck or load ID',
-      'Carrier',
-      'Date',
-      'Appointment',
-      'Actual arrival',
-      'Departure',
-      'Pallets',
-      'Trailer type',
-      'Live or drop',
-    ],
-    rows,
-    line: 2,
-  };
+  return { name: 'sample-week.csv', madeUp: true, headers: ROW_HEAD, rows: rowsOf(days, site, R), line: 2 };
 }

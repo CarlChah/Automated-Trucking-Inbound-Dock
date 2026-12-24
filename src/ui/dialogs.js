@@ -2,15 +2,19 @@
 import { CHECKS } from '../config.js';
 import {
   FIELDS,
+  MAX_SITES,
   buildDays,
   busiestDay,
+  companyIn,
   guessColumns,
   readTable,
+  sitesIn,
   templateCsv,
   templateXlsx,
   typicalDay,
 } from '../data.js';
 import { canMatch, sampleWeek } from '../match.js';
+import { sampleCompany } from '../sites.js';
 import { SITE_ID } from '../link/fleet.js';
 import { read } from '../link/protocol.js';
 import { matchWords } from './brief.js';
@@ -44,7 +48,8 @@ export function dataDialog({ data, sample, cfg, use, clear }) {
     map = data?.map ?? {},
     name = data?.name ?? '',
     error = '',
-    pick = data?.pick ?? 'typical';
+    pick = data?.pick ?? 'typical',
+    site = null; // one of several sites in the file, or null for all of them
   const body = h('div.data'),
     input = h('input', {
       type: 'file',
@@ -62,6 +67,7 @@ export function dataDialog({ data, sample, cfg, use, clear }) {
       table = await readTable(file.name, await file.arrayBuffer());
       map = guessColumns(table.headers);
       name = file.name;
+      site = null;
     } catch (e) {
       table = null;
       error = e.message;
@@ -120,7 +126,10 @@ export function dataDialog({ data, sample, cfg, use, clear }) {
       templates(),
     );
   function result() {
-    const r = buildDays(table, map),
+    const sites = sitesIn(table, map);
+    if (!sites.some(s => s.name === site)) site = null;
+    const all = sites.length > 1 && site == null,
+      r = buildDays(table, map, site),
       out = [
         h(
           'div.row.file',
@@ -182,7 +191,9 @@ export function dataDialog({ data, sample, cfg, use, clear }) {
           r.notes.map(n => h('li', n)),
         ),
       );
-    if (r.days.length) {
+    if (sites.length) out.push(...choose(sites));
+    if (all) out.push(...company(sites));
+    else if (r.days.length) {
       const t = typicalDay(r.days),
         b = busiestDay(r.days),
         many = r.days.length > 1,
@@ -245,6 +256,53 @@ export function dataDialog({ data, sample, cfg, use, clear }) {
     return out;
   }
 
+  // Several sites in one file: all of them, or one to look at.
+  const choose = sites => [
+    h('h3', `${sites.length} sites found`),
+    h(
+      'div.chips',
+      [null, ...sites.map(s => s.name)].map(name =>
+        h(
+          'button.chip',
+          {
+            type: 'button',
+            'aria-pressed': String(site === name),
+            onclick: () => {
+              site = name;
+              pick = 'typical';
+              draw();
+            },
+          },
+          name ?? 'All of them',
+        ),
+      ),
+    ),
+  ];
+  function company(sites) {
+    const found = companyIn(table, map);
+    if (!found) return [h('p.note', 'Only one of them has rows that can be used.')];
+    const usual = s => Math.round(s.days.reduce((a, d) => a + d.trucks.length, 0) / s.days.length);
+    return [
+      h(
+        'p',
+        `${found.sites.map(s => `${s.name}: ${usual(s)} trucks a day`).join('. ')}.`,
+        sites.length > MAX_SITES ? ` Only the ${MAX_SITES} busiest are compared.` : '',
+      ),
+      h(
+        'div.row.end',
+        h('p.note', 'Works out a plan for every site, and which one to get ready first.'),
+        button(
+          'Which site first?',
+          () => {
+            closeDialog();
+            use({ ...found, table, map, name, madeUp: !!table.madeUp, compare: true });
+          },
+          { cls: 'primary', ico: 'target' },
+        ),
+      ),
+    ];
+  }
+
   function draw() {
     put(
       body,
@@ -284,6 +342,21 @@ export function dataDialog({ data, sample, cfg, use, clear }) {
                   },
                 },
                 'Try a made-up week at a busy site',
+              ),
+              ' or ',
+              h(
+                'button.link',
+                {
+                  type: 'button',
+                  onclick: () => {
+                    table = sampleCompany(cfg());
+                    map = guessColumns(table.headers);
+                    name = table.name;
+                    site = null;
+                    draw();
+                  },
+                },
+                'a made-up company with five sites',
               ),
             ),
             error && h('div.issues', h('b', icon('alert', 16), error)),

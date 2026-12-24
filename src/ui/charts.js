@@ -331,7 +331,60 @@ export function spread(box, step, groups) {
   );
 }
 
+const FRONT = { left: 58, right: 14 };
 export const PAYBACK = { left: 58, right: 132 };
+// What each amount of money brings, one site after the other. points: [{ name, x: money put in, y: better off }], in order. at: { budget, x, y } is what is chosen.
+export function frontier(box, points, { at, format }) {
+  const { W, H } = frame(box, 170),
+    { left: L, right: R } = FRONT,
+    B = 20,
+    T = 20,
+    right = points.at(-1).x,
+    most = Math.max(...points.map(p => p.y)),
+    step = tidy(most / 3.4),
+    x = v => L + (v / right) * (W - L - R),
+    y = v => T + (1 - v / (most * 1.04)) * (H - B - T),
+    path = `M${x(0)} ${y(0)}${points.map(p => `L${x(p.x).toFixed(1)} ${y(p.y).toFixed(1)}`).join('')}`,
+    g = [];
+  for (let v = 0; v <= most; v += step)
+    g.push(
+      s(v ? 'line.grid' : 'line.base', { x1: L, x2: W - R, y1: y(v), y2: y(v) }),
+      s('text.axis', { x: L - 7, y: y(v) + 3.5, 'text-anchor': 'end' }, v ? format(v) : '$0'),
+    );
+  g.push(
+    s('text.axis', { x: L, y: H - 4 }, '$0'),
+    s('text.axis', { x: W - R, y: H - 4, 'text-anchor': 'end' }, `${format(right)} to buy`),
+    s('path.gain', { d: `${path}L${x(right)} ${y(0)}Z`, fill: 'var(--glow)' }),
+    s('path.line.main', { d: path, stroke: 'var(--glow)' }),
+  );
+  if (at)
+    g.push(
+      s('line.budget', { x1: x(Math.min(right, at.budget)), x2: x(Math.min(right, at.budget)), y1: T - 8, y2: H - B }),
+    );
+  points.forEach((p, i) => {
+    const before = points[i - 1] ?? { x: 0, y: 0 },
+      px = x(p.x),
+      wide = px - x(before.x);
+    g.push(
+      s('circle', { cx: px, cy: y(p.y), r: 4.5, fill: 'var(--glow)' }),
+      wide > 60 || i === points.length - 1
+        ? s('text.name', { x: px - 9, y: y(p.y) - 9, 'text-anchor': 'end' }, p.name)
+        : null,
+      hover(s('rect', { x: x(before.x), y: 0, width: Math.max(1, wide), height: H - B, fill: 'transparent' }), [
+        p.name,
+        `${format(p.x - before.x)} to buy`,
+        `${format(p.y - before.y)} better off after five years`,
+      ]),
+    );
+  });
+  if (at?.x) g.push(s('circle.back', { cx: x(at.x), cy: y(at.y), r: 7 }));
+  return s(
+    'svg.chart',
+    { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img', 'aria-label': box.title || null },
+    g,
+  );
+}
+
 export function payback(box, series, { years, base, back, format }) {
   const { W, H } = frame(box, 170),
     { left: L, right: R } = W < 560 ? { left: 46, right: 14 } : PAYBACK,

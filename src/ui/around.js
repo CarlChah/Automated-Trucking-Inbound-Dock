@@ -55,7 +55,7 @@ const STOPS = [
   },
   {
     title: 'Make the case',
-    text: 'What to buy in which year, what it costs and when it pays back, next to doing nothing. Set how fast driverless trucks come, then print the business case. Every price is yours to change.',
+    text: 'What to buy in which year, what it costs and when it pays back, next to doing nothing. Set how fast driverless trucks come, then print the business case. With several sites, it also says which one to get ready first.',
     at: '#case-tabs',
     go: a => a.mode('case'),
   },
