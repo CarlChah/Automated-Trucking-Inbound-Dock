@@ -115,6 +115,7 @@ let stack = null; // kept here, because a new dialog clears what the last one he
 export function toast(text, kind = 'info') {
   ($('dialog').open ? $('dialog') : document.body).append((stack ??= $('toasts')));
   const el = h(`div.toast.${kind}`, { role: 'status' }, text);
+  for (const old of [...stack.children]) if (old.textContent === text) old.remove(); // say the same thing once
   stack.append(el);
   setTimeout(() => el.classList.add('out'), 4200);
   setTimeout(() => el.remove(), 4800);

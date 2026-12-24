@@ -356,9 +356,22 @@ export function buildDays({ headers, rows, line }, map) {
         .sort((a, b) => a.appt - b.appt);
       return { date: date || null, trucks, pallets: trucks.reduce((a, t) => a + t.pallets, 0) };
     });
-  if (joined) notes.push(`${joined} rows shared a truck ID with another row and were added to that truck.`);
-  if (capped) notes.push(`${capped} trucks had more than 30 pallets and were counted as 30, a full 53 ft trailer.`);
-  if (badExtra) notes.push(`${badExtra} rows had an optional value that could not be read, so it was ignored.`);
+  if (joined)
+    notes.push(
+      joined === 1
+        ? '1 row shared a truck ID with another row and was added to that truck.'
+        : `${joined} rows shared a truck ID with another row and were added to that truck.`,
+    );
+  if (capped)
+    notes.push(
+      capped === 1
+        ? '1 truck had more than 30 pallets and was counted as 30, a full 53 ft trailer.'
+        : `${capped} trucks had more than 30 pallets and were counted as 30, a full 53 ft trailer.`,
+    );
+  if (badExtra)
+    notes.push(
+      `${badExtra} ${badExtra === 1 ? 'row' : 'rows'} had an optional value that could not be read, so it was ignored.`,
+    );
   const big = days.find(d => d.trucks.length > MAX_TRUCKS);
   if (big) {
     problems.unshift(
