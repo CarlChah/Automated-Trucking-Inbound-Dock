@@ -1,0 +1,238 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { MOVES, account, bought, invest, makeCase, staffedSite } from '../src/case.js';
+import { DEFAULTS, SETUPS } from '../src/config.js';
+import { FIGURES, PRICES, RAMPS, cleanFigures, defaults } from '../src/figures.js';
+import { sampleDay } from '../src/schedule.js';
+import { brief, curve, headroom, nextSteps, optionTable, riskWords, sheet, verdict } from '../src/ui/brief.js';
+
+const days = v => [{ base: sampleDay(5, v, 'morning'), seed: 5 }],
+  small = { ...DEFAULTS, volume: 14 },
+  close = (a, b, by = 1e-6) => assert.ok(Math.abs(a - b) < by, `${a} is not ${b}`);
+const run = (staff, trucks = 0, upkeep = 0) => ({
+  staff,
+  trucks,
+  upkeep,
+  fresh: upkeep,
+  total: staff + trucks + upkeep,
+  hours: 1,
+});
+const item = cost => [{ key: 'robot', n: 1, each: cost, cost }];
+const free = { ...defaults(), extra: 0, rate: 10 };
+
+test('payback, the most money out and the end result add up', () => {
+  const asIs = Array.from({ length: 5 }, () => ({ run: run(1000), added: [] })),
+    // 600 is spent at the start and 300 comes back every year
+    m = account(
+      asIs.map(() => ({ run: run(700), added: item(600) })),
+      asIs,
+      free,
+    );
+  assert.equal(m.put, 600);
+  assert.equal(m.back, 2);
+  assert.equal(m.net, 900);
+  assert.equal(m.most, 600);
+  close(m.now, -600 + [0.5, 1.5, 2.5, 3.5, 4.5].reduce((a, t) => a + 300 / 1.1 ** t, 0));
+  // a second purchase in year 4 puts it under water once more, so it is paid back later
+  const twice = account(
+    asIs.map((_, i) => ({ run: run(700), added: item(i < 3 ? 600 : 1500) })),
+    asIs,
+    free,
+  );
+  assert.equal(twice.put, 1500);
+  assert.equal(twice.net, 0);
+  close(twice.back, 5);
+  // half more for everything, and half of the staff saving
+  assert.equal(
+    account(
+      asIs.map(() => ({ run: run(700), added: item(600) })),
+      asIs,
+      free,
+      { dearer: 1.5 },
+    ).net,
+    600,
+  );
+  assert.equal(
+    account(
+      asIs.map(() => ({ run: run(700), added: item(600) })),
+      asIs,
+      free,
+      { kept: 0.5 },
+    ).net,
+    150,
+  );
+  // never earns it back
+  assert.equal(
+    account(
+      asIs.map(() => ({ run: run(990), added: item(600) })),
+      asIs,
+      free,
+    ).back,
+    null,
+  );
+  // nothing bought, and it still saves
+  assert.deepEqual(
+    (({ put, back, net }) => ({ put, back, net }))(
+      account(
+        asIs.map(() => ({ run: run(900), added: [] })),
+        asIs,
+        free,
+      ),
+    ),
+    { put: 0, back: 0, net: 500 },
+  );
+});
+
+test('every price and figure says where it is from', () => {
+  for (const [k, x] of [...Object.entries(FIGURES), ...Object.entries(PRICES)]) {
+    assert.ok(['source', 'assumption'].includes(x.kind), k);
+    if (x.kind === 'source') assert.ok(x.from && /^https:\/\//.test(x.url) && x.text, `${k} names its source`);
+    if (x.range) assert.ok(x.value >= x.range[0] && x.value <= x.range[1], k);
+  }
+  for (const r of Object.values(RAMPS)) assert.equal(r.shares.length, 5);
+});
+
+test('saved figures that make no sense are replaced', () => {
+  assert.deepEqual(cleanFigures(null), defaults());
+  assert.deepEqual(cleanFigures('x'), defaults());
+  const f = cleanFigures({
+    shares: ['a', 200, -5, 33.4],
+    ours: 'yes',
+    start: 'elsewhere',
+    growth: 1e9,
+    price: { robot: -4, gate: '<b>', door: NaN },
+    extra: { toString: () => 'boo' },
+    nonsense: 1,
+  });
+  assert.deepEqual(f.shares, [5, 100, 0, 33, 70]);
+  assert.equal(f.ours, false);
+  assert.equal(f.start, 'auto');
+  assert.equal(f.growth, 25);
+  assert.equal(f.price.robot, 0);
+  assert.equal(f.price.gate, PRICES.gate.value);
+  assert.equal(f.price.door, PRICES.door.value);
+  assert.equal(f.extra, FIGURES.extra.value);
+  assert.ok(!('nonsense' in f));
+});
+
+let made;
+const once = () =>
+  (made ??= makeCase(days, { ...small, ...SETUPS.dark.set }, { ...defaults(), shares: [10, 30, 60, 80, 100] }));
+
+test('a plan only ever adds, year after year, and the money follows from the sites', async () => {
+  const c = await once();
+  assert.equal(c.years.length, 5);
+  for (const rows of [c.asIs, c.steps.rows, c.people.rows, c.once, c.yours]) assert.equal(rows.length, 5);
+  assert.ok(
+    c.asIs.every(r => !r.added.length),
+    'keeping it as it is buys nothing',
+  );
+  let before = 0;
+  for (const [i, r] of c.steps.rows.entries()) {
+    assert.deepEqual([r.cfg.share, r.cfg.volume], [c.years[i].share, c.years[i].volume]);
+    const cost = bought(c.today, r.cfg, c.f.price).reduce((a, x) => a + x.cost, 0);
+    assert.ok(cost >= before, `year ${i + 1} sells nothing`);
+    before = cost;
+  }
+  for (const s of c.steps.list) {
+    assert.ok(MOVES[s.move]);
+    assert.ok(s.from >= 0 && s.from <= c.years[s.y].share);
+    assert.ok(c.steps.list.filter(x => x.y === s.y).length <= c.f.pace);
+  }
+  const m = account(c.steps.rows, c.asIs, c.f);
+  close(curve(c.steps.rows, c.asIs, c.f).at(-1)[1], m.net, 0.01);
+  assert.ok(m.net > 0, 'robots pay on a site that runs two shifts');
+  close(c.risks.find(r => r.key === 'dear').net, account(c.steps.rows, c.asIs, c.f, { dearer: 1.5 }).net, 0.01);
+  const room = headroom(c);
+  if (room < 10) close(account(c.steps.rows, c.asIs, c.f, { dearer: room }).net, 0, 10);
+});
+
+test('the same site gives the same plan, also from what was kept from an earlier search', async () => {
+  const sims = new Map(),
+    f = { ...defaults(), shares: [0, 20, 40, 60, 80] },
+    a = await makeCase(days, small, f, { sims }),
+    size = sims.size,
+    b = await makeCase(days, small, f, { sims });
+  assert.equal(sims.size, size);
+  assert.deepEqual(
+    a.steps.rows.map(r => r.cfg),
+    b.steps.rows.map(r => r.cfg),
+  );
+  assert.deepEqual(a.risks, b.risks);
+  assert.ok(a.free, 'four crews for 14 trucks a day are too many');
+  assert.ok(a.free.after.run.total < a.free.before.run.total);
+});
+
+test('when nothing is worth its price, it says so', async () => {
+  const f = defaults();
+  for (const k of Object.keys(f.price)) f.price[k] = 9e6;
+  const c = await makeCase(days, small, f),
+    v = verdict(c);
+  assert.equal(account(c.steps.rows, c.asIs, c.f).put, 0);
+  assert.match(v.title, /nothing|anything/i);
+  assert.ok(nextSteps(c, { sample: true }).length >= 2);
+});
+
+test('when every year is the same, waiting never pays: all is bought in year 1', async () => {
+  for (const volume of [28, 45]) {
+    const c = await makeCase(
+      days,
+      { ...small, volume },
+      { ...defaults(), shares: [40, 40, 40, 40, 40], growth: 0, pace: 9 },
+    );
+    assert.ok(c.steps.list.length, `something is worth buying for ${volume} trucks`);
+    assert.deepEqual([...new Set(c.steps.list.map(s => s.y))], [0]);
+    // the steps together cost what the plan costs
+    const cost = c.steps.list.reduce((a, s) => a + invest(bought(s.before.cfg, s.after.cfg, c.f.price), c.f), 0);
+    close(cost, account(c.steps.rows, c.asIs, c.f).put, 1);
+  }
+});
+
+test('machines that are there already need service and somebody to look after them', async () => {
+  const f = { ...defaults(), shares: [50, 50, 50, 50, 50], growth: 0, start: 'mine' },
+    c = await makeCase(days, { ...small, ...SETUPS.dark.set }, f),
+    r = c.asIs[0].run;
+  assert.equal(r.fresh, 0);
+  assert.ok(r.upkeep > 100000 && r.hours > 24, JSON.stringify(r));
+});
+
+test('it stops when it is asked to', async () => {
+  let n = 0;
+  assert.equal(await makeCase(days, small, defaults(), { onStep: () => ++n < 20 }), null);
+  assert.equal(n, 20);
+});
+
+test('a conventional site gets about as many people as its freight takes', () => {
+  const at = v => staffedSite({ ...DEFAULTS, ...SETUPS.dark.set }, [{ base: sampleDay(3, v, 'morning'), seed: 3 }]);
+  assert.ok(at(80).crews > at(20).crews);
+  assert.equal(at(40).robots, 0);
+  assert.equal(at(40).autoGate, false);
+  assert.ok(staffedSite({ ...DEFAULTS, lastMile: 100 }, days(30)).lifts >= 1);
+});
+
+test('the printed business case holds the plan, the risks and the sources, and stays free of markup from outside', async () => {
+  const c = await once(),
+    html = brief(c, {
+      site: '<script>alert(1)</script>',
+      source: '"><img src=x>',
+      sample: true,
+      cfg: small,
+      date: 'December 24, 2026',
+    });
+  assert.ok(!/<script|<img/.test(html));
+  assert.ok(!/undefined|NaN|\[object|null/.test(html), html.match(/.{40}(undefined|NaN|\[object|null).{40}/)?.[0]);
+  for (const part of [
+    'Next steps',
+    'What could go wrong',
+    'Planning assumption',
+    'not quotes',
+    verdict(c).title.slice(0, 20),
+  ])
+    assert.ok(html.includes(part), part);
+  for (const w of riskWords(c)) assert.ok(html.includes(w.name), w.name);
+  for (const url of html.matchAll(/href="([^"]+)"/g)) assert.match(url[1], /^https:\/\//);
+  const { list } = optionTable(c),
+    lines = sheet(c).split('\n');
+  assert.equal(lines.length, 1 + 5 * list.length);
+  assert.ok(lines.every(l => l.split(',').length === 13));
+});
