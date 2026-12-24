@@ -10,6 +10,7 @@
 - **Compare two sites live.** Drag a line across the picture to see your site and another one side by side, with the same trucks on the same clock.
 - **Watch the film.** Two minutes, full screen, and it runs by itself: one load from the highway to its van, the rest of the day in 20 seconds, and the day's numbers.
 - **Follow one load.** A short tour plays one truck's day in about ten steps, from the highway to the van that delivers its parcels.
+- **Say when each crew starts** when they do not all work the whole shift. Each works eight hours.
 - **Decide who connects trailers** when a truck comes without a driver: its own robot arm, a person on shift, or a person day and night.
 - **Test it.** Break a door, stop a robot, start a snowstorm, cut the fleet link, or send a fake truck to the gate. Snow settles while the storm lasts, and driverless trucks wait it out.
 - **Make the case.** Five years of buying step by step, next to doing nothing, with payback, risks and next steps. Watch any year of the plan in 3D.

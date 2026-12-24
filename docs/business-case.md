@@ -39,7 +39,7 @@ They are made up, and typical. Each one has a problem, a site and a question. Yo
 
 | | The problem | The first answer | If nothing changes | The five-year case |
 |---|---|---|---|---|
-| **A grocer** with 52 trucks a day, most of them cold | One truck in three is held past two hours, and the carriers send the bill | Another time for 10 trucks a day, one crew more and one sorter less take it from 33% to 7%, and save $460 a day. Nothing is bought | 58% of trucks held by year 5 | $3.4M in, back in 2.7 years |
+| **A grocer** with 52 trucks a day, most of them cold | One truck in three is held past two hours, and the carriers send the bill | Another time for 10 trucks a day, one sorter less, and six crews early and four late in place of five all day take it from 33% to 8%, and save $970 a day. Nothing is bought | 58% of trucks held by year 5 | $3.4M in, back in 2.7 years |
 | **A trucking company** with 26 of its own trucks a day on a 280-mile route | Drivers have to rest, and an hour at the site is an hour off the road | 15 driverless trucks do the work of 25 | 41% of trucks held by year 5 | $2.3M in, back in 1.7 years |
 | **A terminal operator** that handles 40 trucks a day for others | Driverless fleets ask for a price, and nobody knows what a truck costs | $235 a truck as the site runs today | 72% of trucks held by year 5 | $141 a truck pays for staff, fees and the whole plan in five years. Rent and profit come on top |
 
@@ -58,11 +58,11 @@ Prices are planning figures, not quotes. Each one shows its source or says that 
 
 ## What can you fix for free?
 
-Before anybody buys a robot, somebody should ask what other booking times and shifts would do. Handoff tries limits on how many trucks are booked in an hour, when the shift starts, and how many people work. Nothing is bought.
+Before anybody buys a robot, somebody should ask what other booking times and shifts would do. Handoff tries limits on how many trucks are booked in an hour, when the shift starts, how many people work, and crews that start at different times. Nothing is bought.
 
 ![Six of 40 trucks get another time, which cuts the trucks held past free time from 29% to 11%](free.jpg)
 
-At the conventional site, moving 6 of 40 trucks out of the morning cuts the share of trucks held past free time by half, with the same people. One crew more and one sorter less take it to 11%, and the day costs $350 less. One click saves the list of trucks to call, with the old and the new time of each. It works the same with your own file.
+At the conventional site, moving 6 of 40 trucks out of the morning cuts the share of trucks held past free time by half, with the same people. Five crews from 06:00 and three from 14:00 in place of four all day, with one sorter less, take it to 11%, and the day costs $880 less. The crews still work 64 hours a day between them. It holds on days it was not worked out from: over 40 other sample days, the trucks held go from 30% to 11% and the day costs $870 less. One click saves the list of trucks to call, with the old and the new time of each. It works the same with your own file.
 
 ## Which site first?
 
