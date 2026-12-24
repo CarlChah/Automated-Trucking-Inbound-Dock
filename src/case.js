@@ -3,6 +3,7 @@
 import { CLOSE, TARGETS, handsOff, miss } from './advisor.js';
 import { RANGES, SETUPS } from './config.js';
 import { BUILT, PRICES } from './figures.js';
+import { limitsFor } from './free.js';
 import { average } from './score.js';
 
 // What somebody would do, in the words of a plan. Each one changes a few settings of the site.
@@ -201,7 +202,7 @@ export function staffedSite(cfg, days) {
 }
 
 // at(volume) → days. sims: a Map that keeps what was simulated, for the next time. onPart(name, value): each part as soon as it is known.
-// short: only the plan itself. unknown: roles of today's site that nobody counted, which get as many people as they need. → { today, years, asIs, steps, once, people, yours, risks }, or null when it was stopped.
+// short: only the plan itself. unknown: roles of today's site that nobody counted, which get as many people as they need. → { today, years, asIs, steps, once, people, booked, yours, risks }, or null when it was stopped.
 export async function makeCase(
   at,
   cfg,
@@ -225,6 +226,7 @@ export async function makeCase(
     years = f.shares.map((s, i) => ({ i, share: s, volume: trucks(i + 1) })),
     daysAt = v => kept.get(v) ?? kept.set(v, at(v)).get(v);
   let today,
+    asIs = [],
     phase = [0, 0.02, 5],
     steps = 0;
   const part = (a, b, expect) => {
@@ -400,6 +402,27 @@ export async function makeCase(
     return out;
   };
 
+  // Nothing is bought: fewer trucks in the busy hours, and each year the number of people that suits it. → rows, or null when that does not help
+  const free = async () => {
+    const limits = cfg.cap ? [] : limitsFor(daysAt(years[0].volume), today),
+      out = [];
+    let best = null;
+    for (const cap of limits) {
+      const r = await staffed({ ...today, cap }, years[0], true, 3);
+      if (!best || r.worth < best.worth - 1000) best = r;
+    }
+    if (!best) return null;
+    let c = best.cfg;
+    for (const y of years) {
+      const same = await staffed(c, y),
+        more = c.cap < RANGES.cap[1] ? await staffed({ ...same.cfg, cap: c.cap + 1 }, y, true, 2) : null,
+        next = more && more.worth < (await look(same.cfg, y, {}, true)).worth ? await staffed(more.cfg, y) : same;
+      out.push(next.worth < same.worth ? next : same);
+      c = out.at(-1).cfg;
+    }
+    return sum(out, r => r.worth) < sum(asIs, r => r.worth) - 5000 ? out : null;
+  };
+
   // From which share of driverless trucks a purchase pays, after the ones before it. 0: also without any.
   const pays = async s => {
     const y = years[s.y],
@@ -449,24 +472,23 @@ export async function makeCase(
 
   try {
     const mine = f.start === 'mine' || (f.start === 'auto' && !automated(cfg)),
-      first = { i: -1, share: 0, volume: trucks(0) },
-      start = mine ? { ...cfg } : staffedSite(cfg, daysAt(first.volume)),
-      now = mine && unknown.length ? await staffed(start, first, false, 6, unknown) : await look(start, first),
-      lean = await staffed(now.cfg, first);
+      zero = { i: -1, share: 0, volume: trucks(0) },
+      start = mine ? { ...cfg } : staffedSite(cfg, daysAt(zero.volume)),
+      now = mine && unknown.length ? await staffed(start, zero, false, 6, unknown) : await look(start, zero),
+      lean = await staffed(now.cfg, zero);
     // Start from a site with the people it needs, no more and no less, so that robots do not get the credit for what a change of shift would do.
     today = lean.cfg;
     rows.clear();
     const other = lean.run.total < now.run.total * 0.98 || off(now.miss) > off(lean.miss) + 0.05,
-      free = mine && now.k.finished && other ? { before: now, after: lean, found: unknown.length > 0 } : null,
-      asIs = [];
+      first = mine && now.k.finished && other ? { before: now, after: lean, found: unknown.length > 0 } : null;
     for (const y of years) {
       const r = await look(today, y);
       asIs.push(r.k.finished ? r : await staffed(today, y)); // a dock that cannot finish its day has to hire
     }
-    onPart('asIs', { years, today, mine, free, rows: asIs });
+    onPart('asIs', { years, today, mine, free: first, rows: asIs });
     part(0.03, short ? 1 : 0.55, 260);
     const steps = await plan(Object.keys(MOVES), 'steps');
-    if (short) return { today, mine, free, years, asIs, steps, f };
+    if (short) return { today, mine, free: first, years, asIs, steps, f };
     part(0.55, 0.62, 30);
     const once = steps.list.length
       ? await again(
@@ -475,7 +497,9 @@ export async function makeCase(
         )
       : steps.rows;
     onPart('once', { rows: once });
-    part(0.62, 0.85, 180);
+    part(0.62, 0.66, 60);
+    const booked = await free();
+    part(0.66, 0.85, 180);
     const people = await plan(PEOPLE, 'people'),
       yours = automated(cfg) ? await same(cfg, years) : null;
     if (yours) onPart('yours', { rows: yours });
@@ -489,7 +513,7 @@ export async function makeCase(
     for (const kind of Object.keys(MACHINES)) if (kinds.has(kind)) limits[kind] = await limit(kind, last);
     part(0.94, 1, 60);
     const risks = await troubles();
-    return { today, mine, free, years, asIs, steps, once, people, yours, risks, limits, f };
+    return { today, mine, free: first, years, asIs, steps, once, people, booked, yours, risks, limits, f };
 
     // What the plan is worth when the world turns out differently.
     async function troubles() {
@@ -519,6 +543,7 @@ export async function makeCase(
           rows: mix(ys, await Promise.resolve(sameRows(ys, snow))),
           asIs: mix(asIs, await same(today, years, snow)),
         }),
+        booked: async () => ({ rows: await again(ys, years, { cap: booked[0].cfg.cap }), asIs: booked }),
       };
       async function sameRows(list, set) {
         const out = [];
@@ -526,7 +551,7 @@ export async function makeCase(
         return out;
       }
       const out = [];
-      for (const key of Object.keys(RISKS)) {
+      for (const key of Object.keys(RISKS).filter(k => k !== 'booked' || booked)) {
         const w = await make[key](),
           money = account(w.rows, w.asIs, f, w);
         out.push({ key, ...money, met: w.rows.filter(r => !off(r.miss)).length });
@@ -552,5 +577,9 @@ export const RISKS = {
   snow: {
     name: 'One day in ten is a snow day',
     text: 'Six hours of snow. Careful trucks slow down more than drivers.',
+  },
+  booked: {
+    name: 'You fix what is free first',
+    text: 'Next to a site with better booking times, there is less left to win.',
   },
 };

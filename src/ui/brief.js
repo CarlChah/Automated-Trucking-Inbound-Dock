@@ -179,6 +179,13 @@ export function nextSteps(c, { sample }) {
   );
   const early = firstThing(c);
   if (early) out.push(early);
+  const gain = c.booked && account(c.booked, asIs, f).net;
+  if (gain > 0)
+    out.push({
+      title: 'Start with what is free: other booking times',
+      text: `Fewer trucks in the busy hours, and the number of people that suits that, save ${big(gain)} over five years without buying anything. Handoff lists the trucks to call.${c.risks.find(r => r.key === 'booked')?.net > 0 ? ' The plan still pays after that.' : ' After that, the plan has to be looked at again.'}`,
+      act: 'free',
+    });
   if (top)
     out.push(
       {
@@ -230,6 +237,9 @@ const good5 = rows => `${rows.filter(good).length} of ${rows.length}`;
 export function optionTable(c) {
   const list = [
       { key: 'asIs', name: 'Keep it as it is', text: 'Same people, same site', rows: c.asIs },
+      ...(c.booked
+        ? [{ key: 'booked', name: 'What is free', text: 'Better booking times, people to match', rows: c.booked }]
+        : []),
       { key: 'people', name: 'People and doors', text: 'The usual way to grow', rows: c.people.rows },
       { key: 'steps', name: 'Step by step', text: 'The plan', rows: c.steps.rows },
       { key: 'once', name: 'All at once', text: 'The whole plan in year 1', rows: c.once },
@@ -375,7 +385,7 @@ export const paper = (title, body) => `<!DOCTYPE html>
 <style>
 body{margin:0;background:#fff;color:#14181d;font:14px/1.42 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}main{max-width:820px;margin:0 auto;padding:38px 28px 50px}h1{font-size:2.15em;line-height:1.1;margin:0 0 8px;letter-spacing:-.01em}h2{font-size:1.25em;margin:1.35em 0 .45em}p{margin:0}.sub{color:#5b6570;margin:0 0 6px}.lead{font-size:1.08em;margin:0 0 12px}
 svg{width:100%;height:auto;display:block}svg text{font:12px system-ui,sans-serif;fill:#3c4650}
-table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:.35em .8em .35em 0;border-bottom:1px solid #dfe3e7;font-weight:400;vertical-align:top}td{font-variant-numeric:tabular-nums}thead th{font-weight:600}.plan{background:#eef8f3;padding-left:.6em}td.plan{font-weight:600}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:.35em .8em .35em 0;border-bottom:1px solid #dfe3e7;font-weight:400;vertical-align:top}td{font-variant-numeric:tabular-nums}thead th{font-weight:600}.plan{background:#eef8f3;padding-left:.6em}td.plan{font-weight:600}.plan+th,.plan+td{padding-left:.6em}
 ol{margin:0;padding-left:20px}li{margin:0 0 .45em}small,.note{color:#5b6570;font-size:.87em}.note{margin-top:.6em}.years{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}.years>div{border-top:2px solid #14181d;padding-top:6px;break-inside:avoid}.years b,.years small{display:block;line-height:1.3}.years p{margin-top:7px;border-left:3px solid #0c8f5f;padding-left:7px}.years .later{border-color:#e0a100}.years .none{border:0;padding:0}a{color:#1f5fae}
 @media (max-width:640px){.years{grid-template-columns:1fr}.box{overflow-x:auto}}@media print{@page{margin:12mm}body{font-size:11.500px}main{padding:0;max-width:none}.box{overflow:visible}h2{break-after:avoid}table,ol{break-inside:avoid}.next{break-before:page}.last{break-before:page}}
 </style></head><body><main>

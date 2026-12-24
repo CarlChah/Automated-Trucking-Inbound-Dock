@@ -482,6 +482,15 @@ export class Case {
     this.app.say(`Year ${i + 1} of the plan. Your own site comes back when you return to "Make the case".`);
   }
 
+  // The site as it is today, with the question what it can fix for free. The visitor's own site comes back with this page.
+  free(c) {
+    const own = this.app.config();
+    this.app.apply(cleanConfig({ ...c.today, share: 0, volume: this.app.volumes().from }), true);
+    this.app.answer('free');
+    this.away = { own, seen: JSON.stringify(this.app.config()) };
+    this.app.say('This is the site as it is today. Your own comes back when you return to "Make the case".');
+  }
+
   /* ---------- the other pages ---------- */
   options(c) {
     const { list, rows } = optionTable(c);
@@ -636,6 +645,7 @@ export class Case {
       acts = {
         data: ['Your data', 'upload', () => app.openData()],
         figures: ['Every figure', 'tune', () => this.show('figures')],
+        free: ['Free fixes', 'clock', () => this.free(c)],
         supplier: ['Supplier request', 'download', () => this.paper('supplier')],
         terms: ['Handoff terms', 'download', () => this.paper('terms')],
       };
