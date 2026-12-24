@@ -68,5 +68,5 @@ Every one of them can be changed in the tool.
 - The check against your own times cannot tell five slow crews from four fast ones. Ask the people at the site about the numbers it found. It has only been tried on made-up files, not on a real site's.
 - In the ranking of sites, doors and stalls are estimated from the number of trucks until you enter them, and each year is simulated on one day.
 - A trial is compared with the days before it, not with a second site. Whatever else changed at the same time is part of the result.
-- The business case leaves out taxes, subsidies and what equipment is still worth after five years. How fast driverless trucks come is your choice, not a forecast.
+- The business case leaves out taxes, subsidies and what equipment is still worth after five years. That makes waiting a year look a little worse than it is, because the machines are a year younger in the end. How fast driverless trucks come is your choice, not a forecast.
 - Each year is simulated on one or two sample days. Use it to compare plans and to know which quotes to ask for, not as a budget.
