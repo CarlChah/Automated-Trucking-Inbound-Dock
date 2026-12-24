@@ -4,7 +4,7 @@ import { SITE, VAN } from '../site.js';
 import { LAYER } from './lidar.js';
 import { COLORS, Kit, glass, lampFront, lampRear, paint } from './models.js';
 import { snowOnGround, snowed } from './snow.js';
-import { NOISE, X, Z } from './terrain.js';
+import { NOISE, X, Z, clouds } from './terrain.js';
 
 // each lane: where, direction, speed in units a second
 const FREEWAY = {
@@ -25,6 +25,7 @@ export function weathered(material, size, amount, { tint = [1, 1, 1], snow = 0.5
   const white = snowOnGround(snow, tracks);
   material.onBeforeCompile = shader => {
     white.use(shader);
+    shader.uniforms.cloudMap = clouds;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec2 onLand;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nonLand = (modelMatrix * vec4(position, 1.0)).xz;');
@@ -41,6 +42,7 @@ export function weathered(material, size, amount, { tint = [1, 1, 1], snow = 0.5
 
 export function makeSky() {
   const u = {
+    cloudMap: clouds,
     top: { value: new THREE.Color() },
     low: { value: new THREE.Color() },
     sun: { value: new THREE.Vector3(0, 1, 0) },
@@ -68,6 +70,7 @@ export function makeSky() {
   );
   m.layers.set(LAYER.effects);
   m.frustumCulled = false;
+  m.renderOrder = 2; // only where nothing else is
   return m;
 }
 
@@ -152,6 +155,7 @@ export function buildLand(scene) {
   const flat = (x0, y0, x1, y1, mat, h) => {
     const m = add(new THREE.PlaneGeometry(x1 - x0, y1 - y0).rotateX(-Math.PI / 2), mat);
     m.position.set(X((x0 + x1) / 2), h, Z((y0 + y1) / 2));
+    m.renderOrder = 1 - h; // see `flat` in grounds.js
     return m;
   };
 

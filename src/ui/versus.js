@@ -67,9 +67,6 @@ export class Versus {
         }
       });
     }
-    if (!this.on) {
-      this.scene.effort(false, 2);
-    }
     this.key = key;
     for (const el of [this.canvas, this.grip, this.left, this.right]) el.hidden = false;
     stage.classList.add('comparing');
@@ -109,8 +106,10 @@ export class Versus {
     this.app.draw();
   }
 
-  resize(w, height, quality) {
-    if (this.on) this.scene.resize(w, height, quality);
+  resize(w, height, quality, ...effort) {
+    if (!this.on) return;
+    this.scene.effort(...effort);
+    this.scene.resize(w, height, quality);
   }
 
   draw(t, options) {

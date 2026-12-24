@@ -3,11 +3,23 @@ import * as THREE from 'three';
 import { X, Z } from './terrain.js';
 
 const EVERY = 12, // minutes of the day before the mirrored sky is drawn again
-  REST = 1500; // ms between two drawings, for a day that runs fast
+  REST = 1500, // ms between two drawings, for a day that runs fast
+  FACE = 64; // pixels along each side of the mirrored sky
+
+// three.js draws at least 256 pixels a side here and a new texture each time, which holds up the picture for longer than a whole
+// frame. A sky is soft enough for a sixteenth of that, and one texture kept for good means no material has to be looked at again.
+class SkyMirror extends THREE.PMREMGenerator {
+  _setSize() {
+    this._cubeSize = FACE;
+  }
+  _allocateTarget() {
+    return (this.kept ??= super._allocateTarget());
+  }
+}
 
 // The sky as every shiny surface sees it. It is drawn again when the light has changed enough to notice.
 export function skyLight(renderer, sky) {
-  const pmrem = new THREE.PMREMGenerator(renderer),
+  const pmrem = new SkyMirror(renderer),
     dome = new THREE.Scene(),
     above = new THREE.Mesh(sky.geometry, sky.material),
     below = new THREE.Mesh(
@@ -16,17 +28,13 @@ export function skyLight(renderer, sky) {
     );
   above.frustumCulled = below.frustumCulled = false;
   dome.add(above, below);
-  let target = null,
-    drawn = { t: Infinity, dull: 0, at: -Infinity };
+  let drawn = { t: Infinity, dull: 0, at: -Infinity };
   return (scene, t, dull) => {
     const now = performance.now(),
       moved = Math.abs(t - drawn.t) > EVERY || Math.abs(dull - drawn.dull) > 0.12;
-    if (target && (!moved || now - drawn.at < REST)) return;
+    if (!moved || now - drawn.at < REST) return;
     below.material.color.copy(sky.material.uniforms.low.value).multiplyScalar(0.42);
-    const last = target;
-    target = pmrem.fromScene(dome, 0.02, 1, 4000, { size: 128 });
-    scene.environment = target.texture;
-    last?.dispose();
+    scene.environment = pmrem.fromScene(dome, 0.02, 1, 4000).texture;
     drawn = { t, dull, at: now };
   };
 }
