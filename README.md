@@ -78,7 +78,7 @@ No file at hand? Try the [two made-up ones](examples). [What a file needs, and h
 | ![A robot arm on a self-driving yard tractor plugs the air and power lines into a trailer](docs/coupling.jpg) | ![Through the camera of a driverless truck that has stopped for a person in the yard](docs/truck-camera.jpg) |
 | **Nobody in the cab**, so a robot arm connects the air and power lines | **What the truck sees**, with its reasons and the risks it watches |
 
-New here? **Show me around** explains the page in nine stops. [Everything it does, with pictures](docs/guide.md)
+New here? The page opens with what it is for and a walkthrough in nine stops. [Everything it does, with pictures](docs/guide.md)
 
 ## What it found
 

@@ -2,6 +2,7 @@
 
 [Handoff](../README.md) · [The business case](business-case.md) · [Your data](your-data.md) · [Numbers and limits](numbers.md) · [Fleet Link](fleet-link.md)
 
+- **Know what it is for.** The page opens with its purpose, running driverless trucks and your drivers together, and with its questions in three groups. Start the walkthrough there, or pick a question to go straight to its answer. The logo brings that screen back.
 - **Start with a question.** Can my site take driverless trucks? What can I fix for free? Do careful trucks cause a jam? How many trucks a day can it take? Can it send loads out too? How many trucks does the route need? Does it survive a bad day? What is the cheapest way to run it?
 - **Set up the site** in short steps: trucks, how carefully they drive, security, doors and yard, last mile, robots and people, bad days, speeds and costs. Three made-up businesses and four ready-made sites get you started.
 - **Watch it run.** Every truck drives a real route: through the gate, across the yard, backing into a door. Vans load and leave on the other side of the building. Go to any minute of the day.

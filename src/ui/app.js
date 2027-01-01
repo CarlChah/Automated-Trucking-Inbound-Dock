@@ -25,6 +25,7 @@ import { Setup } from './setup.js';
 import { QUESTIONS } from '../answers.js';
 import { PLACES } from '../traffic.js';
 import { Versus } from './versus.js';
+import { WORTH, welcome } from './welcome.js';
 import { lookAround } from './around.js';
 import { Film, plan as planFilm } from './present.js';
 import { planTour, stepTour, tourSpeed } from './tour.js';
@@ -459,6 +460,25 @@ function both(on) {
     resize();
   }
   bothOn?.setAttribute('aria-pressed', String(on));
+}
+
+// What this is for, as the first thing anybody sees.
+let hello = null;
+function greet() {
+  if (hello || walk || tour || film) return;
+  hello = welcome({
+    around,
+    ask: key => {
+      if (key === WORTH.key) return mode('case');
+      aim(key);
+      setup.draw();
+      mode('improve');
+      improve.show(key);
+    },
+    done: () => {
+      hello = null;
+    },
+  });
 }
 
 let walk = null;
@@ -1678,7 +1698,7 @@ canvas.addEventListener('pointerleave', () => {
   state.hover = null;
 });
 addEventListener('keydown', e => {
-  if (film || e.target.closest('input,select,textarea,button,dialog') || state.mode !== 'live') return;
+  if (film || hello || e.target.closest('input,select,textarea,button,dialog') || state.mode !== 'live') return;
   if (tour) {
     if (e.key === 'Escape') endTour();
     else if (e.key === 'ArrowRight') showStep(tour.i + 1);
@@ -1697,9 +1717,12 @@ new ResizeObserver(resize).observe($('stage'));
 resize();
 refresh(true);
 requestAnimationFrame(loop);
+$('brand').addEventListener('click', greet);
+if (location.hash.length < 2) greet(); // a link goes straight to what it shows
 if (typeof saved?.case === 'string') mode('case'); // a link to a business case opens there
 function restore(old) {
   // puts a visitor back where they were, after the page was replaced by a newer version
+  hello?.end();
   state.cfg = cleanConfig(old.cfg);
   state.data = old.data ?? null;
   expect();

@@ -5,7 +5,7 @@ import { button, h, put } from './dom.js';
 const STOPS = [
   {
     title: 'What this is for',
-    text: 'Driverless trucks are coming. Handoff shows if your site can take them, what to change first, and when that pays back. Long-haul trucks come in on one side. Delivery vans go out on the other.',
+    text: 'Driverless trucks will arrive next to trucks with a driver. Handoff shows how the two blend at your site, how to manage them, and what the benefits are worth. Trucks come in on one side. Vans go out on the other.',
     go: a => a.mode('setup'),
   },
   {

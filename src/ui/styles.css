@@ -4876,3 +4876,107 @@ pre.wrap {
     grid-template-columns: 34px 104px 34px 48px 34px 34px;
   }
 }
+
+/* the opening screen */
+button.brand {
+  border: 0;
+  padding: 0;
+  background: none;
+  text-align: left;
+  color: inherit;
+}
+.welcome {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  overflow: auto;
+  padding: 24px;
+  background: rgba(8, 11, 15, 0.86);
+  outline: 0;
+}
+/* only the site itself shows behind it */
+body:has(> .welcome) :is(.hud, .views, .setup, .dash, .modes, .tools) {
+  visibility: hidden;
+}
+.welcome .inside {
+  width: min(1120px, 100%);
+  margin: auto;
+}
+.welcome h2 {
+  max-width: 18ch;
+  font-size: clamp(38px, 5.4vw, 72px);
+  line-height: 1;
+  text-wrap: balance;
+}
+.welcome p {
+  max-width: 66ch;
+  margin: 18px 0 24px;
+  color: var(--ink2);
+  font-size: 18px;
+  line-height: 1.5;
+}
+.welcome .row .btn {
+  padding: 12px 20px;
+  font-size: 16px;
+}
+.welcome h3 {
+  margin: 40px 0 14px;
+  font-size: 24px;
+}
+.columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px;
+}
+.columns section {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+.columns h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 2px;
+  color: var(--glow);
+  font-size: 19px;
+}
+.columns button {
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  background: var(--panel);
+  padding: 12px 14px;
+  text-align: left;
+  font-size: 15.5px;
+  font-weight: 500;
+}
+.columns button:hover {
+  border-color: var(--glow);
+  background: var(--panel2);
+}
+@media (max-height: 800px) and (min-width: 761px) {
+  .welcome h2 {
+    max-width: none;
+    font-size: 46px;
+  }
+  .welcome h3 {
+    margin-top: 26px;
+  }
+}
+@media (max-width: 760px) {
+  .welcome {
+    padding: 20px 16px;
+  }
+  .welcome p {
+    margin: 12px 0 18px;
+    font-size: 16px;
+  }
+  .welcome h3 {
+    margin-top: 28px;
+  }
+  .columns {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+}
