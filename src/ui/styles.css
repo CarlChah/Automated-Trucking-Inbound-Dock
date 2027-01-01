@@ -4980,3 +4980,11 @@ body:has(> .welcome) :is(.hud, .views, .setup, .dash, .modes, .tools) {
     gap: 20px;
   }
 }
+.brand svg {
+  flex: none;
+}
+@media (max-width: 1400px) {
+  .brand span {
+    display: none;
+  }
+}
