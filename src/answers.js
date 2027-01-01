@@ -237,6 +237,8 @@ export async function askJam(at, cfg, { values, from, onStep = () => true, pause
   const { person, yours, extra } = at0,
     adds = yours.all.turn - person.all.turn,
     worst = extra.all.turn - person.all.turn,
+    both = yours.driver.turn != null && yours.av.turn != null,
+    drivers = both ? yours.driver.turn - person.driver.turn : 0, // what the others' careful driving costs a truck with a driver
     jam = yours.care.queue > person.care.queue + 1.5 || adds > 0.15 * person.all.turn,
     parts = [
       ['its inspection', yours.av.turn != null ? used.launchMin : 0],
@@ -254,7 +256,7 @@ export async function askJam(at, cfg, { values, from, onStep = () => true, pause
   return {
     ...base,
     title: jam ? 'Yes, they slow the site down' : 'No, not at this size',
-    text: `Careful driving ${adds < 0.5 ? 'adds almost nothing to' : `adds about ${mins(adds)} to`} a visit of ${mins(yours.all.turn)}. Extra careful trucks would add ${mins(Math.max(0, worst))}. ${jam || parts[1] < 1 ? '' : `What really takes the time is ${parts[0]}, at ${mins(parts[1])}.`}`.trim(),
+    text: `Careful driving ${adds < 0.5 ? 'adds almost nothing to' : `adds about ${mins(adds)} to`} a visit of ${mins(yours.all.turn)}.${both ? ` ${drivers < 0.5 ? 'Your drivers lose almost no time' : `Your drivers lose about ${mins(drivers)}`}.` : ''} Extra careful trucks would add ${mins(Math.max(0, worst))}. ${jam || parts[1] < 1 ? '' : `What really takes the time is ${parts[0]}, at ${mins(parts[1])}.`}`.trim(),
     good: !jam,
   };
 }

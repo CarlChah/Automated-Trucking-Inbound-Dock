@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { CLOSE, LEVERS, TARGETS, growth, miss } from '../src/advisor.js';
 import { QUESTIONS, askBad, askGrowth, askJam, askReady, askRoute, routeTimes } from '../src/answers.js';
 import { DEFAULTS, SETUPS } from '../src/config.js';
+import { PAGES, PARTS } from '../src/ui/welcome.js';
 import { resizeDay, sampleDay } from '../src/schedule.js';
 import { average } from '../src/score.js';
 
@@ -85,4 +86,18 @@ test('at a site that is stuck, nobody can say what careful driving does', async 
     r = await askJam(days, site('today'), { values: [90], from: 90 });
   assert.equal(r.good, false);
   assert.match(r.title, /too full to tell/);
+});
+
+test('careful trucks: with both kinds on site, the answer says what it costs the drivers', async () => {
+  const at = (v, n) => Array.from({ length: n }, (_, i) => ({ base: sampleDay(2026 + i, v), seed: 2026 + i })),
+    ask = name => askJam(at, site(name), { values: [40], from: 40 }),
+    [mix, none] = [await ask('lane'), await ask('dark')];
+  assert.match(mix.text, /Your drivers lose (almost no time|about \d+ min)\./);
+  assert.doesNotMatch(none.text, /drivers/); // nobody there has one
+});
+
+test('the opening screen asks only what Handoff answers, and each question once', () => {
+  const keys = PARTS.flatMap(p => [p.lead, ...p.more]);
+  assert.equal(new Set(keys).size, keys.length);
+  for (const k of keys) assert.ok(k in QUESTIONS || k in PAGES, k);
 });

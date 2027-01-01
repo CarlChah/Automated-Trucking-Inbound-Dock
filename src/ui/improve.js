@@ -67,9 +67,8 @@ export class Improve {
       .map((x, i) => ({ name: String(x.name ?? `Saved ${i + 1}`).slice(0, 30), cfg: cleanConfig(x.cfg) }));
   }
 
-  mount(tabs, body) {
-    this.tabs = tabs;
-    this.body = body;
+  mount(tabs, about, body) {
+    Object.assign(this, { tabs, about, body });
   }
 
   show(tab = this.tab) {
@@ -94,6 +93,11 @@ export class Improve {
       ),
     );
     showTab(this.tabs);
+    put(
+      this.about,
+      h('span', 'Answers for ', h('b', this.app.name()), `: ${this.app.about()}`),
+      h('button.link', { type: 'button', onclick: () => this.app.site() }, 'Change the site'),
+    );
     put(this.body);
     this[tab]();
   }
@@ -593,6 +597,12 @@ export class Improve {
         high = Math.max(240, r.at.yours.all.turn * 2.5),
         rows = [
           ['Truck time on site', k => k.all.turn, minutes],
+          ...(r.at.yours.driver.turn != null && r.at.yours.av.turn != null
+            ? [
+                ['With a driver', k => k.driver.turn, minutes],
+                ['Driverless', k => k.av.turn, minutes],
+              ]
+            : []),
           ['Waiting for a clear path, all trucks', k => k.care.room, minutes],
           ['Stops for people on foot', k => k.care.stops, count],
           ['Standing still for them, all trucks', k => k.care.stopped, minutes],
