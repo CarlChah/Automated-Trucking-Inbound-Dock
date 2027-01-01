@@ -2,7 +2,9 @@
 
 [Handoff](../README.md) · [The business case](business-case.md) · [Your data](your-data.md) · [Numbers and limits](numbers.md) · [Fleet Link](fleet-link.md)
 
-- **Know what it is for.** The page opens with its purpose, running driverless trucks and your drivers together, and with its questions in three groups. Start the walkthrough there, or pick a question to go straight to its answer. The logo brings that screen back.
+![The opening screen: trucks with and without a driver at the same doors, next to the questions Handoff answers](opening.jpg)
+
+- **Know what it is for.** The page opens on a site that both kinds of trucks share, with the purpose on one side and the questions on the other: how they blend, how to manage both, and what it is worth. Start the walkthrough there, or pick a question to go straight to its answer. The logo brings that screen back.
 - **Start with a question.** Can my site take driverless trucks? What can I fix for free? Do careful trucks cause a jam? How many trucks a day can it take? Can it send loads out too? How many trucks does the route need? Does it survive a bad day? What is the cheapest way to run it?
 - **Set up the site** in short steps: trucks, how carefully they drive, security, doors and yard, last mile, robots and people, bad days, speeds and costs. Three made-up businesses and four ready-made sites get you started.
 - **Watch it run.** Every truck drives a real route: through the gate, across the yard, backing into a door. Vans load and leave on the other side of the building. Go to any minute of the day.
@@ -21,7 +23,7 @@
 - **Share a report.** One file with a picture of your site, the answers and the numbers. It opens in any browser and prints on three pages.
 - **Pick your numbers.** The dashboard shows six at a time, with ready-made sets for the whole site, doors, last mile, yard and money.
 
-New here? **Show me around** explains the page in nine stops. The 3D view shows full detail wherever the computer keeps up. Where it cannot, it times one picture, gives up just enough detail to run smoothly, and brings it back when there is room. The gem button above the view fixes the detail at full or light.
+New here? **Show me around** explains the page in nine stops, in the same order: how the trucks blend, how to manage them, and what it is worth. Every answer says which site it is for. The 3D view shows full detail wherever the computer keeps up. Where it cannot, it times one picture, gives up just enough detail to run smoothly, and brings it back when there is room. The gem button above the view fixes the detail at full or light.
 
 **The same trucks at the same minute: a conventional site on the left, a lights-out hub on the right**
 

@@ -2,54 +2,57 @@
 import { button, h, put } from './dom.js';
 
 // go: what to open first. at: the part to light up; without one the card stands in the middle.
+// The stops follow the purpose: how the two kinds of trucks blend, how to manage them, and what it is worth.
 const STOPS = [
   {
-    title: 'What this is for',
-    text: 'Driverless trucks will arrive next to trucks with a driver. Handoff shows how the two blend at your site, how to manage them, and what the benefits are worth. Trucks come in on one side. Vans go out on the other.',
-    go: a => a.mode('setup'),
-  },
-  {
-    title: 'Start with a question',
-    text: 'Pick what you want to find out. A site that suits the question is loaded for you.',
-    at: '#setup-body',
+    title: 'Two kinds of trucks, one site',
+    text: 'Blue cabs have a driver. White ones drive themselves. They share the gate, the yard and the doors, and Handoff shows what that does to your day.',
+    at: '#stage',
     go: a => {
       a.mode('setup');
-      a.step('ask');
+      a.step('trucks');
+      a.look('doors');
     },
   },
   {
-    title: 'Or start with a business',
-    text: 'A grocer, a trucking company and a terminal operator. All three are made up, and each has a problem. Pick one, press "Get the answer", then see its case under "Make the case".',
-    at: '#setup-body',
-    go: a => {
-      a.mode('setup');
-      a.step('start');
-    },
-  },
-  {
-    title: 'Make it your site',
-    text: 'Go through the steps to change trucks, doors, robots, security and costs. The 3D view follows. With "Your data" at the top you can load your own receiving file instead.',
-    at: '#setup-tabs',
+    title: 'Set the mix',
+    text: 'How many trucks come in a day, and how many of them have no driver. Move a slider: the panel over the site compares how long both kinds stay.',
+    at: '#setup-body .group',
     go: a => {
       a.mode('setup');
       a.step('trucks');
     },
   },
   {
-    title: 'Watch the day',
-    text: 'Pause, change the speed, or jump to any minute on the bar. "Test it" throws a problem at the site. "Traffic", top right, colors the ground where trucks drive, stop and wait.',
+    title: 'Make it your site',
+    text: 'Start from a ready-made site, or from one of three made-up businesses with a problem. The other tabs change doors, people, robots and costs. "Your data", top right, loads your own trucks.',
+    at: '#setup',
+    go: a => {
+      a.mode('setup');
+      a.step('start');
+    },
+  },
+  {
+    title: 'Watch them share a day',
+    text: 'On the bar, blue marks arrive with a driver and green ones without. Pause, change the speed or jump to any minute. "Test it" throws a problem at the site.',
     at: '#player',
-    go: a => a.mode('live'),
+    go: a => {
+      a.mode('live');
+      a.at(8.7 * 60);
+    },
   },
   {
-    title: 'Read the numbers that matter',
-    text: 'Green is on target, yellow is close and red is off. The tabs next to them show the reason. The button in the corner lets you choose other numbers.',
+    title: 'Manage both together',
+    text: 'Green is on target, yellow is close, red is off. "On the way" shows who comes next. "What to fix" names the change that helps most.',
     at: '#dash',
-    go: a => a.mode('live'),
+    go: a => {
+      a.mode('live');
+      a.at(14 * 60);
+    },
   },
   {
-    title: 'Look through a truck',
-    text: 'Click any vehicle. Ride along, or open its camera or its laser. A panel says what it is doing, why, and what it is watching for.',
+    title: 'Ask a truck what it is doing',
+    text: 'Click any vehicle to follow it. A driverless one also shows what its camera and its laser see, what it is doing, and why.',
     at: '#truck',
     go: a => {
       a.mode('live');
@@ -57,16 +60,21 @@ const STOPS = [
     },
   },
   {
-    title: 'Get the answer',
-    text: '"All answers" runs eight questions for your site and makes a report you can download. Three more are for the trucks you have now: what your gate log already says, who to call tonight, and which loads go driverless first.',
+    title: 'Get your answer',
+    text: 'One tab for each question, and a report with all of them. Three more work on the trucks you have now: what your gate log says, who to call tonight, and which loads go driverless first.',
     at: '#improve-tabs',
     go: a => a.mode('improve'),
   },
   {
-    title: 'Make the case',
-    text: 'What to buy in which year, what it costs and when it pays back, next to doing nothing. Set how fast driverless trucks come, then print the business case. With several sites, it also says which one to get ready first. After a trial, it says if it worked.',
+    title: 'Build the business case',
+    text: 'What to buy in which year, when it pays back and what could go wrong, next to keeping the site as it is. Say how fast driverless trucks come, then print it.',
     at: '#case-tabs',
     go: a => a.mode('case'),
+  },
+  {
+    title: 'Now it is your turn',
+    text: 'Start with what you want to find out, or make the site like yours first. "Show me around" brings this back.',
+    go: a => a.mode('setup'),
   },
 ];
 
@@ -110,7 +118,13 @@ export function lookAround(app) {
     app.done();
   };
 
+  const leave = then => {
+    end();
+    then();
+  };
+
   const keys = e => {
+    if (e.key !== 'Escape' && e.target.closest?.('input,select')) return; // the slider it lights up can be used
     if (e.key === 'Escape') end();
     else if (e.key === 'ArrowRight') show(i + 1);
     else if (e.key === 'ArrowLeft') show(i - 1);
@@ -149,17 +163,13 @@ export function lookAround(app) {
       h(
         'div.row',
         button('Back', () => show(i - 1), { cls: 'small', disabled: !i }),
-        button(last ? 'Done' : 'Next', () => show(i + 1), { cls: 'small primary' }),
         last
-          ? button(
-              'Follow one load',
-              () => {
-                end();
-                app.follow();
-              },
-              { cls: 'small', ico: 'route' },
-            )
-          : button('Close', end, { cls: 'small ghost' }),
+          ? [
+              button('Pick a question', () => leave(app.questions), { cls: 'small primary' }),
+              button('Set up my site', () => leave(app.site), { cls: 'small' }),
+            ]
+          : button('Next', () => show(i + 1), { cls: 'small primary' }),
+        button('Close', end, { cls: 'small ghost' }),
       ),
     );
     place();

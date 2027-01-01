@@ -25,7 +25,7 @@ import { Setup } from './setup.js';
 import { QUESTIONS } from '../answers.js';
 import { PLACES } from '../traffic.js';
 import { Versus } from './versus.js';
-import { WORTH, welcome } from './welcome.js';
+import { PAGES, welcome } from './welcome.js';
 import { lookAround } from './around.js';
 import { Film, plan as planFilm } from './present.js';
 import { planTour, stepTour, tourSpeed } from './tour.js';
@@ -33,12 +33,13 @@ import { STEPS, mind } from '../mind.js';
 
 const SEED = 2026,
   PREVIEW = 7.4 * 60,
+  MIXED = 8.7 * 60, // both kinds of trucks stand at the doors, and the next ones are about to move
   START = 5.6 * 60,
   SPEEDS = [3, 20, 60, 300];
 const framed = window.self !== window.top; // inside another page, a link to this address would not open there
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const state = {
-  cfg: { ...DEFAULTS, ...SETUPS.dark.set },
+  cfg: { ...DEFAULTS, ...SETUPS.lane.set }, // a mix of trucks with and without a driver, because that is what this is about
   data: null,
   mode: 'setup',
   t: PREVIEW,
@@ -279,11 +280,20 @@ function expect() {
     ),
     h(
       'div.nums',
-      row('Truck time on site', x => x.all.turn, minutes, 1),
-      row('Held past free time', x => x.all.heldPct, percent, 1),
-      state.cfg.lastMile
-        ? row('From truck to van', x => x.vans.handoff, minutes, 2)
-        : row('Arrival to empty', x => x.toEmpty, minutes, 2),
+      // with both kinds of trucks, how they compare is what counts
+      k.av.turn != null && k.driver.turn != null
+        ? [
+            row('On site, with a driver', x => x.driver.turn, minutes, 1),
+            row('On site, driverless', x => x.av.turn, minutes, 1),
+            row('Held past free time', x => x.all.heldPct, percent, 1),
+          ]
+        : [
+            row('Truck time on site', x => x.all.turn, minutes, 1),
+            row('Held past free time', x => x.all.heldPct, percent, 1),
+            state.cfg.lastMile
+              ? row('From truck to van', x => x.vans.handoff, minutes, 2)
+              : row('Arrival to empty', x => x.toEmpty, minutes, 2),
+          ],
       row('Cost a day', x => x.cost, money, 25),
     ),
     issues.length ? h('p.warn', icon('alert', 15), issues[0]) : null,
@@ -464,21 +474,38 @@ function both(on) {
 
 // What this is for, as the first thing anybody sees.
 let hello = null;
-function greet() {
+// leave: what the button out of here says
+function greet(leave) {
   if (hello || walk || tour || film) return;
+  const stage = state.mode === 'setup'; // a day that runs goes on behind it
+  if (stage) {
+    opening = 0;
+    scene?.orbit(0);
+    jump(MIXED);
+  }
   hello = welcome({
+    leave,
+    seen: !!store.get('around'),
     around,
     ask: key => {
-      if (key === WORTH.key) return mode('case');
-      aim(key);
-      setup.draw();
+      if (key === 'case') return mode('case');
+      if (QUESTIONS[key]) {
+        aim(key);
+        setup.draw();
+      }
       mode('improve');
-      improve.show(key);
+      if (improve.tab !== key) improve.show(key);
     },
     done: () => {
       hello = null;
+      resize();
+      if (!stage) return;
+      scene?.view('overview', still, 2600);
+      if (!still) scene?.orbit(0.25);
     },
   });
+  resize();
+  if (stage) scene?.look([196, 30, 150], [120, 62, 286], 0);
 }
 
 let walk = null;
@@ -487,10 +514,7 @@ function around() {
   walk = lookAround({
     mode,
     step: s => setup.go(s),
-    follow: () => {
-      mode('live');
-      startTour();
-    },
+    look: view => scene?.view(view),
     done: () => {
       walk = null;
       select(null);
@@ -499,6 +523,9 @@ function around() {
       mode('setup');
       setup.go('ask');
     },
+    at: t => jump(t),
+    questions: () => greet('Go to the set-up'),
+    site: () => app.site(),
     pick: () => {
       const on = u => !['scheduled', 'planned', 'approach', 'gone'].includes(u.st),
         u =
@@ -1312,6 +1339,15 @@ const app = {
   },
   config: () => ({ ...state.cfg }),
   name: () => mixName(),
+  // the trucks in one line: how many come, and how many of them have no driver
+  about: () => {
+    const n = volumes().from;
+    return `${n}${state.data ? '' : ' sample'} ${n === 1 ? 'truck' : 'trucks'} a day, ${state.cfg.share}% driverless`;
+  },
+  site: () => {
+    mode('setup');
+    setup.go('start');
+  },
   source: () =>
     state.data
       ? `${state.data.name}|${state.data.site ?? ''}|${state.data.day.date}|${state.data.pick}|${state.data.day.trucks.length}`
@@ -1599,7 +1635,7 @@ drawTools();
 drawPlayer();
 setup.mount($('setup-tabs'), $('setup-body'));
 dash.mount($('cards'), $('dash-tabs'), $('panel'));
-improve.mount($('improve-tabs'), $('improve-body'));
+improve.mount($('improve-tabs'), $('improve-about'), $('improve-body'));
 worth.mount($('case-tabs'), $('case-body'));
 expect();
 $('dash').append(
@@ -1717,8 +1753,9 @@ new ResizeObserver(resize).observe($('stage'));
 resize();
 refresh(true);
 requestAnimationFrame(loop);
-$('brand').addEventListener('click', greet);
-if (location.hash.length < 2) greet(); // a link goes straight to what it shows
+$('brand').addEventListener('click', () => greet('Go back'));
+// a link goes straight to what it shows
+if (location.hash.length < 2) greet(store.get('cfg') ? 'Back to my set-up' : 'Skip the introduction');
 if (typeof saved?.case === 'string') mode('case'); // a link to a business case opens there
 function restore(old) {
   // puts a visitor back where they were, after the page was replaced by a newer version
